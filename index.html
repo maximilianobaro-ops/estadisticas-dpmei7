@@ -46,6 +46,9 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Roboto,Arial,s
 .cab-sub{font-size:12.5px;color:#d7deea;margin-top:3px}
 .cab-der{margin-left:auto;text-align:right}
 .usuario .cargo{font-weight:400;opacity:.85;margin-left:6px;padding-left:7px;border-left:1px solid rgba(201,162,39,.5)}
+.salir{margin-left:6px;vertical-align:middle;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:16px;padding:4px 10px;font-size:12px;cursor:pointer}
+.salir:hover{background:rgba(255,255,255,.1)}
+.salir[hidden]{display:none}
 .usuario{display:inline-block;max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;background:rgba(255,255,255,.12);border:1px solid rgba(201,162,39,.6);color:var(--gold-soft);border-radius:16px;padding:4px 12px;font-size:12.5px;font-weight:600}
 .actualizado{font-size:11.5px;color:#c3cbe0;margin-top:6px}
 .actualizado button{margin-left:6px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:2px 8px;font-size:11.5px;cursor:pointer}
@@ -160,7 +163,8 @@ html,body{overflow-x:hidden}
   .cab-tit{font-size:17px}
   .cab-sub{font-size:11px}
   .cab-sub #fuente{display:none}
-  .usuario{font-size:11px;padding:2px 8px;max-width:52vw}
+  .usuario{font-size:11px;padding:2px 8px;max-width:40vw}
+  .salir{font-size:11px;padding:2px 8px}
   .usuario .cargo{display:none}
   .actualizado{font-size:10.5px}
   .actualizado #actualizado{display:block}
@@ -219,7 +223,7 @@ html,body{overflow-x:hidden}
     <div class="cab-sub">Defensoría Pública de Menores e Incapaces N° 7<span id="fuente"></span></div>
   </div>
   <div class="cab-der">
-    <span class="usuario" id="usuario">—</span>
+    <span class="usuario" id="usuario">—</span><button id="salir" class="salir" type="button" title="Cerrar la sesión en este navegador" hidden>Salir</button>
     <div class="actualizado"><span id="actualizado"></span><button id="recargar" type="button" title="Volver a leer la planilla">↻ Actualizar</button><span id="cuenta" class="cuenta" title="Próxima actualización automática"></span></div>
   </div>
 </header>
@@ -338,7 +342,7 @@ function pedirDatos(silencioso){
       var d; try { d=JSON.parse(t); } catch(e){ throw new Error('Respuesta inesperada del servidor.'); }
       if (d.error){ if (d.reingresar){ TOKEN=null; sesion(null); } throw new Error(d.error); }
       if (d.sesion) sesion(d.sesion);
-      TOKEN=null;
+      TOKEN=null; $('salir').hidden=false;
       SEG = +d.segundos || 0;
       iniciar(d, silencioso && !!D);
       programar();
@@ -351,7 +355,7 @@ function pedirDatos(silencioso){
     .then(function(){ $('recargar').classList.remove('girando'); });
 }
 function salir(){
-  sesion(null); TOKEN=null; D=null; clearTimeout(RELOJ); PROXIMO=0;
+  sesion(null); TOKEN=null; D=null; clearTimeout(RELOJ); PROXIMO=0; $('salir').hidden=true;
   try { google.accounts.id.disableAutoSelect(); } catch(e){}
   $('usuario').textContent='—'; ingresar();
 }
@@ -754,7 +758,7 @@ $('fFuero').addEventListener('change',function(){ st.fuero=this.value; render();
 $('fJuz').addEventListener('change',function(){ st.juz=this.value; render(); });
 $('limpiar').addEventListener('click',function(){ st.rev=st.desp=st.fuero=st.juz=''; ['fRevisor','fDesp','fFuero','fJuz'].forEach(function(i){$(i).value='';}); render(); });
 $('recargar').addEventListener('click',function(){ if (window.API_URL && D && sesion()) pedirDatos(true); else cargar(); });
-$('usuario').addEventListener('click',function(){ if (window.API_URL && sesion() && confirm('¿Cerrar la sesión en este navegador?')) salir(); });
+$('salir').addEventListener('click',function(){ if (window.API_URL && sesion() && confirm('¿Cerrar la sesión en este navegador?')) salir(); });
 $('btnFiltros').addEventListener('click',function(){ document.querySelector('.filtros').classList.toggle('abiertos'); });
 document.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(!b) return; st.vista=b.dataset.v; st.limite=200; render(); });
 $('cuerpo').addEventListener('click',function(e){
