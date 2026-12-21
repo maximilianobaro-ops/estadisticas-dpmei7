@@ -203,6 +203,8 @@ html,body{overflow-x:hidden}
   table.lp td.c-ing{display:none}
 }
 .cargando{padding:80px;text-align:center;color:var(--ink2);font-size:14px}
+.girando{opacity:.6;pointer-events:none}
+.aviso{color:#e07a5f;margin-bottom:10px}
 .otraCuenta{margin-top:14px;padding:6px 14px;border:1px solid var(--line,#888);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
 .ingreso #botonGoogle{display:inline-block;margin-top:14px}
 </style>
@@ -292,21 +294,22 @@ var DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
 /* ===== Carga ===== */
-var TOKEN=null;
+var TOKEN=null, RELOJ=null, SEG=0, CLAVE_SES='estadDpmei7Sesion';
 function error(msg){ $('cuerpo').innerHTML='<div class="cargando">'+esc(msg)+'</div>'; }
+function sesion(v){ try{ if (v===undefined) return localStorage.getItem(CLAVE_SES); if (v) localStorage.setItem(CLAVE_SES,v); else localStorage.removeItem(CLAVE_SES); }catch(e){ return null; } }
 function cargar(){
-  $('cuerpo').innerHTML='<div class="cargando">Cargando datos de la planilla…</div>';
   if (window.google && google.script && google.script.run){
+    $('cuerpo').innerHTML='<div class="cargando">Cargando datos de la planilla…</div>';
     google.script.run.withSuccessHandler(iniciar).withFailureHandler(function(e){
       error('No se pudieron leer los datos: '+(e && e.message || e));
     }).datosPanel();
   } else if (window.API_URL){
-    if (TOKEN && tokenVigente(TOKEN)) pedirDatos(); else ingresar();
+    if (sesion() || (TOKEN && tokenVigente(TOKEN))) pedirDatos(!!D); else ingresar();
   } else {
     iniciar(window.DATOS_EMBEBIDOS);
   }
 }
-/* Versión alojada (GitHub Pages): ingreso con la cuenta de Google y datos desde Apps Script. */
+/* Versión alojada (GitHub Pages): ingreso con Google la primera vez; después, sesión propia de 30 días. */
 function tokenVigente(t){
   try { var p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); return p.exp*1000 > Date.now()+60000; } catch(e){ return false; }
 }
@@ -315,7 +318,7 @@ function ingresar(){
   $('cuerpo').innerHTML='<div class="cargando ingreso"><p>Ingresá con tu cuenta de Google para ver las estadísticas.</p><div id="botonGoogle"></div></div>';
   google.accounts.id.initialize({
     client_id: window.CLIENT_ID,
-    callback: function(r){ TOKEN=r.credential; pedirDatos(); },
+    callback: function(r){ TOKEN=r.credential; pedirDatos(false); },
     auto_select: true,
     use_fedcm_for_prompt: true,
     itp_support: true
@@ -323,24 +326,46 @@ function ingresar(){
   google.accounts.id.renderButton($('botonGoogle'),{theme:'filled_blue',size:'large',text:'continue_with',locale:'es'});
   google.accounts.id.prompt();
 }
-function pedirDatos(){
-  $('cuerpo').innerHTML='<div class="cargando">Cargando datos de la planilla…</div>';
-  fetch(window.API_URL,{method:'POST',body:JSON.stringify({token:TOKEN})})
+function pedirDatos(silencioso){
+  if (!silencioso) $('cuerpo').innerHTML='<div class="cargando">Cargando datos de la planilla…</div>';
+  else $('recargar').classList.add('girando');
+  var cuerpo = TOKEN && tokenVigente(TOKEN) ? {token:TOKEN} : {sesion:sesion()};
+  fetch(window.API_URL,{method:'POST',body:JSON.stringify(cuerpo)})
     .then(function(r){ return r.text(); })
     .then(function(t){
       var d; try { d=JSON.parse(t); } catch(e){ throw new Error('Respuesta inesperada del servidor.'); }
-      if (d.error){ if (d.reingresar){ TOKEN=null; } throw new Error(d.error); }
-      iniciar(d);
+      if (d.error){ if (d.reingresar){ TOKEN=null; sesion(null); } throw new Error(d.error); }
+      if (d.sesion) sesion(d.sesion);
+      TOKEN=null;
+      SEG = +d.segundos || 0;
+      iniciar(d, silencioso && !!D);
+      programar();
     })
     .catch(function(e){
+      if (silencioso && D && sesion()){ programar(); return; } // falla momentánea: se reintenta en el próximo ciclo
+      if (!sesion()){ try { google.accounts.id.disableAutoSelect(); } catch(x){} ingresar(); var m=document.createElement('p'); m.className='aviso'; m.textContent=(e && e.message) || String(e); $('cuerpo').firstChild.insertBefore(m,$('cuerpo').firstChild.firstChild); return; }
       error('No se pudieron leer los datos: '+(e && e.message || e));
-      if (!TOKEN){
-        var b=document.createElement('button'); b.type='button'; b.className='otraCuenta'; b.textContent='Ingresar con otra cuenta';
-        b.addEventListener('click',function(){ google.accounts.id.disableAutoSelect(); ingresar(); });
-        $('cuerpo').firstChild.appendChild(document.createElement('br')); $('cuerpo').firstChild.appendChild(b);
-      }
-    });
+    })
+    .then(function(){ $('recargar').classList.remove('girando'); });
 }
+function salir(){
+  sesion(null); TOKEN=null; D=null; clearTimeout(RELOJ);
+  try { google.accounts.id.disableAutoSelect(); } catch(e){}
+  $('usuario').textContent='—'; ingresar();
+}
+/* Refresco automático: cada "Segundos" de la solapa Usuarios, solo con la página a la vista y sin estar escribiendo. */
+function programar(){
+  clearTimeout(RELOJ);
+  if (!window.API_URL || !SEG) return;
+  RELOJ=setTimeout(function(){
+    var ocupado = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && $('cuerpo').contains(document.activeElement);
+    if (document.hidden || ocupado){ programar(); return; }
+    pedirDatos(true);
+  }, SEG*1000);
+}
+document.addEventListener('visibilitychange',function(){
+  if (!document.hidden && window.API_URL && D && SEG && D._leido && Date.now()-D._leido > SEG*1000) pedirDatos(true);
+});
 
 function fueroDe(j){ return FAMILIA.indexOf(j)>=0?'Familia':PATRIMONIAL.indexOf(j)>=0?'Patrimonial':'Otros'; }
 function normRev(s){
@@ -355,9 +380,10 @@ function revisorDe(desp,nro,destino){
   return r;
 }
 
-function iniciar(datos){
+function iniciar(datos, refresco){
   if (typeof datos==='string') datos=JSON.parse(datos);
-  D=datos;
+  var prev = refresco ? { desde:$('desde').value, hasta:$('hasta').value, y:window.scrollY } : null;
+  D=datos; D._leido=Date.now();
   var b=D.base.split('-'); BASE_MS=Date.UTC(+b[0],+b[1]-1,+b[2]);
   HOY=deIso(D.hoy);
   MIN=1e9; ULT=0;
@@ -382,7 +408,6 @@ function iniciar(datos){
     return o;
   });
   MOV={}; F.forEach(function(r){ MOV[r.ing]=(MOV[r.ing]||0)+1; if(r.pjn!=null) MOV[r.pjn]=(MOV[r.pjn]||0)+1; });
-  if (/^#\w+/.test(location.hash)) st.vista=location.hash.slice(1);
   $('fuente').textContent = ' · '+D.fuente;
   $('usuario').textContent = D.usuario || 'Vista previa';
   if (D.cargo){ var c=document.createElement('span'); c.className='cargo'; c.textContent=D.cargo; $('usuario').appendChild(c); }
@@ -390,7 +415,12 @@ function iniciar(datos){
   $('actualizado').textContent = 'Datos al '+fmt(HOY)+(D.hora?' '+D.hora:'');
   $('pie').textContent = 'Pendiente = sin fecha de egreso (PJN). Vencido = pendiente con "Vence" anterior a hoy. Revisor = columna Destino; si todavía no tiene, el previsto según Gestión (marcado como "previsto"). Objeto: por palabras clave de la carátula, igual que el sheet anterior.';
   armarFiltros();
+  if (prev){
+    $('fRevisor').value=st.rev; $('fDesp').value=st.desp; $('fFuero').value=st.fuero; $('fJuz').value=st.juz;
+    if (st.p==='rango'){ $('desde').value=prev.desde; $('hasta').value=prev.hasta; }
+  } else if (/^#\w+/.test(location.hash)) st.vista=location.hash.slice(1);
   render();
+  if (prev) window.scrollTo(0, prev.y);
 }
 
 function armarFiltros(){
@@ -712,7 +742,8 @@ $('fDesp').addEventListener('change',function(){ st.desp=this.value; render(); }
 $('fFuero').addEventListener('change',function(){ st.fuero=this.value; render(); });
 $('fJuz').addEventListener('change',function(){ st.juz=this.value; render(); });
 $('limpiar').addEventListener('click',function(){ st.rev=st.desp=st.fuero=st.juz=''; ['fRevisor','fDesp','fFuero','fJuz'].forEach(function(i){$(i).value='';}); render(); });
-$('recargar').addEventListener('click',cargar);
+$('recargar').addEventListener('click',function(){ if (window.API_URL && D && sesion()) pedirDatos(true); else cargar(); });
+$('usuario').addEventListener('click',function(){ if (window.API_URL && sesion() && confirm('¿Cerrar la sesión en este navegador?')) salir(); });
 $('btnFiltros').addEventListener('click',function(){ document.querySelector('.filtros').classList.toggle('abiertos'); });
 document.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(!b) return; st.vista=b.dataset.v; st.limite=200; render(); });
 $('cuerpo').addEventListener('click',function(e){
