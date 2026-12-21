@@ -413,7 +413,7 @@ function iniciar(datos, refresco){
     o.obs = o.pase===-1;
     if (o.pend){
       if (o.obs) o.estado='Observado';
-      else if (o.pase!=null && o.pase>=0) o.estado='Pase a mesa';
+      else if (o.pase!=null) o.estado='Pase a mesa'; // fecha, o texto sin fecha (-2)
       else if (o.afirmar!=null) o.estado='A la firma';
       else o.estado='Sin despacho';
       o.venc = o.vence!=null && o.vence<HOY;
