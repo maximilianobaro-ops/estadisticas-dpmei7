@@ -164,6 +164,7 @@ html,body{overflow-x:hidden}
   .usuario .cargo{display:none}
   .actualizado{font-size:10.5px}
   .actualizado #actualizado{display:block}
+  .actualizado .cuenta{display:block;margin:3px 0 0}
   .filtros{padding:8px 14px;gap:8px}
   .seg{width:100%;overflow-x:auto}
   .seg button{flex:1;padding:0 8px;white-space:nowrap}
@@ -204,6 +205,7 @@ html,body{overflow-x:hidden}
 }
 .cargando{padding:80px;text-align:center;color:var(--ink2);font-size:14px}
 .girando{opacity:.6;pointer-events:none}
+.cuenta{margin-left:8px;font-variant-numeric:tabular-nums;color:#c3cbe0}
 .aviso{color:#e07a5f;margin-bottom:10px}
 .otraCuenta{margin-top:14px;padding:6px 14px;border:1px solid var(--line,#888);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
 .ingreso #botonGoogle{display:inline-block;margin-top:14px}
@@ -218,7 +220,7 @@ html,body{overflow-x:hidden}
   </div>
   <div class="cab-der">
     <span class="usuario" id="usuario">—</span>
-    <div class="actualizado"><span id="actualizado"></span><button id="recargar" type="button" title="Volver a leer la planilla">↻ Actualizar</button></div>
+    <div class="actualizado"><span id="actualizado"></span><button id="recargar" type="button" title="Volver a leer la planilla">↻ Actualizar</button><span id="cuenta" class="cuenta" title="Próxima actualización automática"></span></div>
   </div>
 </header>
 
@@ -294,7 +296,7 @@ var DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 
 /* ===== Carga ===== */
-var TOKEN=null, RELOJ=null, SEG=0, CLAVE_SES='estadDpmei7Sesion';
+var TOKEN=null, RELOJ=null, SEG=0, PROXIMO=0, CLAVE_SES='estadDpmei7Sesion';
 function error(msg){ $('cuerpo').innerHTML='<div class="cargando">'+esc(msg)+'</div>'; }
 function sesion(v){ try{ if (v===undefined) return localStorage.getItem(CLAVE_SES); if (v) localStorage.setItem(CLAVE_SES,v); else localStorage.removeItem(CLAVE_SES); }catch(e){ return null; } }
 function cargar(){
@@ -349,20 +351,29 @@ function pedirDatos(silencioso){
     .then(function(){ $('recargar').classList.remove('girando'); });
 }
 function salir(){
-  sesion(null); TOKEN=null; D=null; clearTimeout(RELOJ);
+  sesion(null); TOKEN=null; D=null; clearTimeout(RELOJ); PROXIMO=0;
   try { google.accounts.id.disableAutoSelect(); } catch(e){}
   $('usuario').textContent='—'; ingresar();
 }
 /* Refresco automático: cada "Segundos" de la solapa Usuarios, solo con la página a la vista y sin estar escribiendo. */
 function programar(){
-  clearTimeout(RELOJ);
+  clearTimeout(RELOJ); PROXIMO=0;
   if (!window.API_URL || !SEG) return;
+  PROXIMO=Date.now()+SEG*1000;
   RELOJ=setTimeout(function(){
     var ocupado = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && $('cuerpo').contains(document.activeElement);
     if (document.hidden || ocupado){ programar(); return; }
-    pedirDatos(true);
+    PROXIMO=0; pedirDatos(true);
   }, SEG*1000);
 }
+/* Cuenta regresiva hasta la próxima actualización automática. */
+setInterval(function(){
+  var el=$('cuenta'); if (!el) return;
+  if ($('recargar').classList.contains('girando')){ el.textContent='· actualizando…'; return; }
+  if (!PROXIMO){ el.textContent=''; return; }
+  var r=Math.max(0,Math.ceil((PROXIMO-Date.now())/1000));
+  el.textContent='· se actualiza en '+Math.floor(r/60)+':'+('0'+r%60).slice(-2);
+},1000);
 document.addEventListener('visibilitychange',function(){
   if (!document.hidden && window.API_URL && D && SEG && D._leido && Date.now()-D._leido > SEG*1000) pedirDatos(true);
 });
