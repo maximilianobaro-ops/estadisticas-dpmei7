@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; base-uri 'none'; form-action 'none'">
+<title>Panel · DPMEI N° 7</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="ingreso" class="ingreso" hidden>
+  <div class="ingreso-caja">
+    <img src="logo.png" alt="" width="84" height="84">
+    <h1>Defensoría Pública de Menores e Incapaces N° 7</h1>
+    <p id="ingresoTxt">Ingresá con tu cuenta de Google.</p>
+    <p id="ingresoAviso" class="aviso" role="alert" hidden></p>
+    <div id="botonGoogle"></div>
+  </div>
+</div>
+
+<div id="app" class="app" hidden>
+  <aside class="lado">
+    <div class="marca"><img src="logo.png" alt="" width="38" height="38"><div class="marca-t"><b>DPMEI N° 7</b><span>Panel de gestión</span></div></div>
+    <nav id="menu" aria-label="Secciones"></nav>
+    <button id="plegar" class="plegar" type="button"></button>
+  </aside>
+  <div class="centro">
+    <header class="barra">
+      <h1 id="titulo"></h1>
+      <div class="quien"><span id="usuario"></span><button id="salir" class="btn" type="button">Salir</button></div>
+    </header>
+    <main id="cuerpo" tabindex="-1"></main>
+  </div>
+  <nav id="abajo" class="abajo" aria-label="Secciones"></nav>
+</div>
+<div id="capa" class="capa" hidden></div>
+<div id="nota" class="nota-flot" role="status" hidden></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+</body>
+</html>
