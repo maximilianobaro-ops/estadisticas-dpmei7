@@ -144,6 +144,7 @@ tr:hover td{background:rgba(37,125,224,.05)}
 .copiar{border:0;background:none;color:var(--ink3);cursor:pointer;padding:3px 5px;margin-left:3px;border-radius:6px;vertical-align:middle;line-height:0}.copiar:hover{color:var(--ink);background:var(--h1)}.copiar.ok{color:#1e8e3e}
 td.c-nro{white-space:nowrap}.copiar{margin-top:-4px;margin-bottom:-2px}
 @media(min-width:761px){table.lf th,table.lf td{padding-left:6px;padding-right:6px}table.lf td.car{min-width:190px}}
+.hm .par{opacity:.75;font-weight:400}.hm td{white-space:nowrap}
 td.car{white-space:normal;min-width:260px;max-width:460px;text-align:left}
 td .mb{display:inline-block;height:8px;border-radius:0 4px 4px 0;background:var(--s1);vertical-align:middle;margin-left:8px;opacity:.85}
 .pill{display:inline-block;border-radius:12px;padding:1px 9px;font-size:11px;font-weight:700;white-space:nowrap}
@@ -674,22 +675,26 @@ function vFirma(R,P){
     th('k','Destino',1)+th('firma','A la firma')+th('esp','Espera máx.')+th('venc','Vencidos')+th('obs','Observados')+th('fir','Firmados')+th('dm','Demora media')+'</tr></thead><tbody>'+
     L.map(function(o){ return '<tr><td><b>'+esc(o.k)+'</b></td><td>'+nf(o.firma)+'</td><td>'+(o.esp==null?'—':o.esp+' d')+'</td><td class="'+(o.venc?'num-crit':'')+'">'+nf(o.venc)+'</td><td>'+nf(o.obs)+'</td><td>'+nf(o.fir)+'</td><td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td></tr>'; }).join('')+
     '</tbody></table></div></div>';
-  h+='<div class="card" style="margin-top:14px"><h3>Recibidos por día</h3><div class="nota">Expedientes que cada uno recibió para visar o firmar, según la fecha en "A firmar" (días hábiles).</div>'+mapaCalor(R,P,function(r){return r.afirmar;},function(r){return r.destino;})+'</div>';
+  h+='<div class="card" style="margin-top:14px"><h3>Recibidos y firmados por día</h3><div class="nota"><b>25 (55)</b> = recibió 25 para visar o firmar y firmó 55 ese día. Solo días hábiles; el color indica cuánto recibió.</div>'+mapaCalor(R,P,function(r){return r.afirmar;},function(r){return r.destino;},function(r){return r.pase!=null&&r.pase>=0?r.pase:null;})+'</div>';
   return h;
 }
 
-function mapaCalor(R,P,fd,fk){
+/** Cuadro por día. Con fd2 agrega un segundo dato entre paréntesis; el color sigue al primero. */
+function mapaCalor(R,P,fd,fk,fd2){
   var dias=diasActivos(P); if(dias.length>12) dias=dias.slice(-12);
   if(dias.length<6){ var todos={}; F.forEach(function(r){var d=fd(r); if(d!=null&&d<=P.b) todos[d]=1;}); dias=Object.keys(todos).map(Number).filter(habil).sort(function(a,b){return a-b;}).slice(-10); }
   var m={},tot={},mx=1;
   R.forEach(function(r){ var d=fd(r),k=fk(r); if(d==null||!k||dias.indexOf(d)<0) return; m[k]=m[k]||{}; m[k][d]=(m[k][d]||0)+1; tot[k]=(tot[k]||0)+1; if(m[k][d]>mx) mx=m[k][d]; });
+  var m2={},tot2={};
+  if(fd2) R.forEach(function(r){ var d=fd2(r),k=fk(r); if(d==null||!k||dias.indexOf(d)<0) return; m[k]=m[k]||{}; tot[k]=tot[k]||0; m2[k]=m2[k]||{}; m2[k][d]=(m2[k][d]||0)+1; tot2[k]=(tot2[k]||0)+1; });
+  function texto(v,w){ return fd2 ? (v||w ? v+' <span class="par">('+w+')</span>' : '') : (v||''); }
   var ks=Object.keys(tot).sort(function(a,b){return tot[b]-tot[a];});
   if(!ks.length) return '<div class="vacio">Sin movimientos.</div>';
   var cols=['--h1','--h2','--h3','--h4','--h5','--h6'];
   function color(v){ if(!v) return 'var(--h0)'; var i=Math.min(5,Math.floor((v/mx)*6-0.0001)); return 'var('+cols[Math.max(0,i)]+')'; }
   function tinta(v){ return v && v/mx>0.5 ? '#fff' : 'var(--ink)'; }
   var h='<div class="tabla-wrap"><table class="hm"><thead><tr><th></th>'+dias.map(function(d){return '<th>'+DIAS[dow(d)]+'<br>'+fmtc(d)+'</th>';}).join('')+'<th>Total</th></tr></thead><tbody>'+
-    ks.map(function(k){ return '<tr><td class="nom">'+esc(k)+'</td>'+dias.map(function(d){ var v=m[k][d]||0; return '<td data-tip="'+esc(k)+' · '+DIAS[dow(d)]+' '+fmt(d)+'<br><b>'+v+'</b> expediente'+(v===1?'':'s')+'" style="background:'+color(v)+';color:'+tinta(v)+'">'+(v||'')+'</td>'; }).join('')+'<td class="tot">'+tot[k]+'</td></tr>'; }).join('')+
+    ks.map(function(k){ return '<tr><td class="nom">'+esc(k)+'</td>'+dias.map(function(d){ var v=m[k][d]||0, w=(m2[k]||{})[d]||0; return '<td data-tip="'+esc(k)+' · '+DIAS[dow(d)]+' '+fmt(d)+'<br>'+(fd2?'Recibió <b>'+v+'</b> · firmó <b>'+w+'</b>':'<b>'+v+'</b> expediente'+(v===1?'':'s'))+'" style="background:'+color(v)+';color:'+tinta(v)+'">'+texto(v,w)+'</td>'; }).join('')+'<td class="tot">'+(fd2?texto(tot[k],tot2[k]||0):tot[k])+'</td></tr>'; }).join('')+
     '</tbody></table></div><div class="escala">menos '+['--h0'].concat(cols).map(function(c){return '<i style="background:var('+c+')"></i>';}).join('')+' más (máx. '+mx+' en un día)</div>';
   return h;
 }
