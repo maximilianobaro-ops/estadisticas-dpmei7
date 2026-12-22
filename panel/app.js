@@ -152,7 +152,7 @@ function usuarios() {
     .catch(function (e) { if (!e.reingresar && actual() === 'usuarios') $('cuerpo').innerHTML = '<div class="vacio"><b>No se pudieron cargar los usuarios</b><p>' + esc(e.message) + '</p></div>'; });
 }
 function dibujarUsuarios() {
-  var tabs = [['personas', 'Personas'], ['permisos', 'Permisos'], ['registro', 'Registro']];
+  var tabs = [['personas', 'Personas'], ['permisos', 'Roles'], ['registro', 'Registro']];
   $('cuerpo').innerHTML = '<div class="tabs" role="tablist">' + tabs.map(function (t) {
     return '<button type="button" class="tab" role="tab" data-t="' + t[0] + '" aria-selected="' + (t[0] === vistaU) + '">' + t[1] + '</button>';
   }).join('') + '</div><div id="vistaU"></div>';
@@ -171,26 +171,26 @@ function verPersonas() {
 function filasPersonas() {
   var q = norm(filtroU);
   var l = datosU.personas.filter(function (p) {
-    return (verBajas || p.Estado === 'Activo') && (!q || norm([p.Apellido, p.Nombres, p.Alias, p.Cargo, p.roles.join(' ')].join(' ')).indexOf(q) >= 0);
+    return (verBajas || p.Estado === 'Activo') && (!q || norm([p.Apellido, p.Nombres, p.Alias, p.Cargo, p.Rol].join(' ')).indexOf(q) >= 0);
   });
-  $('tablaU').innerHTML = l.length ? '<table class="personas"><thead><tr><th>Persona</th><th>Cargo</th><th>Roles</th><th>Cuenta de Google</th></tr></thead><tbody>' + l.map(function (p) {
+  $('tablaU').innerHTML = l.length ? '<table class="personas"><thead><tr><th>Persona</th><th>Cargo</th><th>Rol</th><th>Cuenta de Google</th></tr></thead><tbody>' + l.map(function (p) {
     var nom = esc(p.Apellido + ', ' + p.Nombres);
     return '<tr class="' + (p.Estado === 'Activo' ? '' : 'baja') + '"><td>' + (puedeEditar() ? '<button type="button" class="lnk" data-id="' + esc(p.ID) + '">' + nom + '</button>' : '<b>' + nom + '</b>') +
       (p.Alias ? ' <span class="gris">(' + esc(p.Alias) + ')</span>' : '') + (p.Estado === 'Activo' ? '' : ' <span class="pill">Inactivo</span>') + '</td><td>' + esc(p.Cargo) + '</td><td>' +
-      (p.roles.length ? p.roles.map(function (r) { return '<span class="pill info">' + esc(r) + '</span>'; }).join('') : '<span class="pill warn">Sin rol</span>') +
+      (p.Rol ? '<span class="pill info">' + esc(p.Rol) + '</span>' : '<span class="pill warn">Sin rol</span>') +
       '</td><td class="gris">' + (esc(p['Cuenta de Google']) || 'Sin cuenta') + '</td></tr>';
   }).join('') + '</tbody></table>' : '<p class="gris" style="padding:4px 14px">Nadie coincide con la búsqueda.</p>';
   $('tablaU').querySelectorAll('.lnk').forEach(function (b) { b.onclick = function () { ficha(datosU.personas.filter(function (p) { return p.ID === b.dataset.id; })[0]); }; });
 }
 function ficha(p) {
-  var campos = [['Apellido'], ['Nombres'], ['Alias'], ['Estado'], ['Cargo', 1], ['Cuenta de Google', 1, 'email'], ['Correo MPD', 1, 'email'], ['Nick Despacho'], ['Nick Firma'], ['A confirmar', 1]];
-  var v = p || { Estado: 'Activo', roles: [] };
+  var campos = [['Apellido'], ['Nombres'], ['Alias'], ['Estado'], ['Cargo', 1], ['Rol', 1], ['Cuenta de Google', 1, 'email'], ['Correo MPD', 1, 'email'], ['Nick Despacho'], ['Nick Firma'], ['A confirmar', 1]];
+  var v = p || { Estado: 'Activo' };
   abrirCapa('<form class="ficha" role="dialog" aria-label="Datos de la persona" novalidate><h2>' + (p ? esc(p.Nombres + ' ' + p.Apellido) : 'Agregar persona') + '</h2><div class="campos">' +
     campos.map(function (c) {
       var n = c[0], cl = 'c' + (c[1] ? ' ancho' : '');
-      if (n === 'Estado') return '<label class="' + cl + '">Estado<select name="Estado">' + ['Activo', 'Inactivo'].map(function (o) { return '<option' + (o === v.Estado ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></label>';
-      return '<label class="' + cl + '">' + n + '<input type="' + (c[2] || 'text') + '" name="' + n + '" autocomplete="off" maxlength="300" value="' + esc(v[n]) + '"></label>' +
-        (n === 'Correo MPD' ? '<fieldset class="ancho"><legend>Roles</legend>' + datosU.roles.map(function (r) { return '<label class="chk"><input type="checkbox" name="' + esc(r) + '" data-rol' + (v.roles.indexOf(r) >= 0 ? ' checked' : '') + '> ' + esc(r) + '</label>'; }).join('') + '</fieldset>' : '');
+      var op = n === 'Estado' ? ['Activo', 'Inactivo'] : n === 'Rol' ? [''].concat(datosU.roles.map(function (r) { return r.nombre; })) : null;
+      if (op) return '<label class="' + cl + '">' + n + '<select name="' + n + '">' + op.map(function (o) { return '<option value="' + esc(o) + '"' + (o === (v[n] || '') ? ' selected' : '') + '>' + (esc(o) || 'Sin rol (no puede entrar)') + '</option>'; }).join('') + '</select></label>';
+      return '<label class="' + cl + '">' + n + '<input type="' + (c[2] || 'text') + '" name="' + n + '" autocomplete="off" maxlength="300" value="' + esc(v[n]) + '"></label>';
     }).join('') + '</div><div class="pie"><div class="err" role="alert" hidden></div><button type="button" class="btn" data-x>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div></form>');
   var f = $('capa').firstChild, err = f.querySelector('.err'), ok = f.querySelector('[type=submit]');
   f.querySelector('[data-x]').onclick = cerrarCapa;
@@ -198,7 +198,7 @@ function ficha(p) {
     ev.preventDefault();
     var cambios = {}, antes = {};
     f.querySelectorAll('[name]').forEach(function (i) {
-      var rol = i.hasAttribute('data-rol'), nuevo = rol ? i.checked : i.value.trim(), viejo = rol ? v.roles.indexOf(i.name) >= 0 : (v[i.name] || '');
+      var nuevo = i.value.trim(), viejo = v[i.name] || '';
       if (nuevo !== viejo || (!p && nuevo)) { cambios[i.name] = nuevo; antes[i.name] = viejo; }
     });
     if (p && !Object.keys(cambios).length) { cerrarCapa(); return; }
@@ -210,16 +210,21 @@ function ficha(p) {
   };
 }
 function verPermisos() {
-  $('vistaU').innerHTML = '<p class="gris" style="margin-top:0">Cada cambio se guarda al elegirlo. Si una persona tiene más de un rol, los permisos se suman.</p><div class="tabla"><table class="perm"><thead><tr><th>Sección</th>' +
-    datosU.roles.map(function (r) { return '<th>' + esc(r) + '</th>'; }).join('') + '</tr></thead><tbody>' + datosU.permisos.map(function (s) {
-      return '<tr><td>' + esc(s.seccion) + '</td>' + datosU.roles.map(function (r) {
-        var fijo = !puedeEditar() || (s.seccion === 'Usuarios y permisos' && r === 'Administrador');
-        return '<td><select aria-label="' + esc(s.seccion + ', ' + r) + '" data-s="' + esc(s.seccion) + '" data-r="' + esc(r) + '"' + (fijo ? ' disabled' : '') + '>' + datosU.niveles.map(function (n) { return '<option' + (n === s.niveles[r] ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></td>';
+  var ed = puedeEditar();
+  $('vistaU').innerHTML = '<div class="fila-h"><span class="gris">' + (ed ? 'Elegí qué puede hacer cada rol en cada sección. Los cambios se guardan al elegirlos.' : 'Qué puede hacer cada rol en cada sección.') + '</span>' +
+    (ed ? '<button type="button" class="btn pri der" id="altaR">Crear rol</button>' : '') + '</div><div class="tabla"><table class="perm"><thead><tr><th>Rol</th>' +
+    datosU.secciones.map(function (s) { return '<th>' + esc(s) + '</th>'; }).join('') + '</tr></thead><tbody>' + datosU.roles.map(function (r) {
+      var n = datosU.personas.filter(function (p) { return p.Rol === r.nombre && p.Estado === 'Activo'; }).length;
+      return '<tr><td>' + (ed && r.nombre !== datosU.rolFijo ? '<button type="button" class="lnk" data-rol="' + esc(r.nombre) + '">' + esc(r.nombre) + '</button>' : esc(r.nombre)) + '<div class="gris chico">' + (n === 1 ? '1 persona' : n + ' personas') + '</div></td>' + datosU.secciones.map(function (s) {
+        var fijo = !ed || (s === 'Usuarios y permisos' && (r.nombre === datosU.rolFijo || r.nombre === perfil.usuario.rol));
+        return '<td data-t="' + esc(s) + '"><select aria-label="' + esc(r.nombre + ', ' + s) + '" data-s="' + esc(s) + '" data-r="' + esc(r.nombre) + '"' + (fijo ? ' disabled' : '') + '>' + datosU.niveles.map(function (x) { return '<option' + (x === r.niveles[s] ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></td>';
       }).join('') + '</tr>';
     }).join('') + '</tbody></table></div>';
+  if (ed) $('altaR').onclick = function () { fichaRol(null); };
+  $('vistaU').querySelectorAll('.lnk').forEach(function (b) { b.onclick = function () { fichaRol(b.dataset.rol); }; });
   $('vistaU').querySelectorAll('select').forEach(function (x) {
     x.onchange = function () {
-      var s = datosU.permisos.filter(function (y) { return y.seccion === x.dataset.s; })[0], antes = s.niveles[x.dataset.r];
+      var antes = datosU.roles.filter(function (r) { return r.nombre === x.dataset.r; })[0].niveles[x.dataset.s];
       $('vistaU').querySelectorAll('select').forEach(function (y) { y.disabled = true; });
       pedir('guardarPermiso', { seccion: x.dataset.s, rol: x.dataset.r, antes: antes, nivel: x.value }).then(function (d) {
         datosU = d; avisar('Permiso guardado');
@@ -227,6 +232,24 @@ function verPermisos() {
       }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { if (perfil && actual() === 'usuarios') dibujarUsuarios(); });
     };
   });
+}
+function fichaRol(rol) {
+  abrirCapa('<form class="ficha" role="dialog" aria-label="' + (rol ? 'Editar rol' : 'Crear rol') + '" novalidate><h2>' + (rol ? 'Editar rol' : 'Crear rol') + '</h2><div class="campos">' +
+    '<label class="c ancho">Nombre<input type="text" name="nombre" autocomplete="off" maxlength="40" value="' + esc(rol || '') + '"></label>' +
+    (rol ? '' : '<label class="c ancho">Empezar con los accesos de<select name="copiar"><option value="">Ninguno</option>' + datosU.roles.map(function (r) { return '<option value="' + esc(r.nombre) + '">' + esc(r.nombre) + '</option>'; }).join('') + '</select></label><p class="gris ancho" style="margin:0">Después podés cambiar cada acceso en la tabla. El de Usuarios y permisos no se copia.</p>') +
+    '</div><div class="pie"><div class="err" role="alert" hidden></div>' + (rol ? '<button type="button" class="btn borrar" data-b>Borrar rol</button>' : '') + '<button type="button" class="btn" data-x>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div></form>');
+  var f = $('capa').firstChild, err = f.querySelector('.err'), botones = f.querySelectorAll('.pie button'), b = f.querySelector('[data-b]');
+  function mandar(accion, datos, ok) {
+    botones.forEach(function (x) { x.disabled = true; }); err.hidden = true;
+    pedir(accion, datos).then(function (d) {
+      datosU = d; avisar(ok);
+      return pedir('entrar').then(function (q) { perfil = q; cerrarCapa(); dibujarMenu(); dibujarUsuarios(); });
+    }).catch(function (e) { err.textContent = e.message; err.hidden = false; botones.forEach(function (x) { x.disabled = false; }); });
+  }
+  f.querySelector('[data-x]').onclick = cerrarCapa;
+  // Primer toque: pide confirmación en el mismo botón.
+  if (b) b.onclick = function () { if (b.dataset.si) mandar('borrarRol', { rol: rol }, 'Rol borrado'); else { b.dataset.si = 1; b.textContent = 'Confirmar borrado'; } };
+  f.onsubmit = function (ev) { ev.preventDefault(); mandar('guardarRol', { rol: rol || '', nombre: f.nombre.value, copiar: rol ? '' : f.copiar.value }, rol ? 'Rol guardado' : 'Rol creado'); };
 }
 function verRegistro() {
   $('vistaU').innerHTML = '<p class="gris" style="margin-top:0">Últimos 100 cambios, del más nuevo al más viejo.</p><div class="tabla"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Acción</th><th>Persona o rol</th><th>Antes</th><th>Después</th></tr></thead><tbody>' +
