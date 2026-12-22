@@ -4,7 +4,7 @@ var CLAVE = 'panelDpmei7Sesion', CLAVE_PLEGADO = 'panelDpmei7Plegado';
 var lista = function (t) { return String(t || '').split(',').map(function (x) { return x.trim(); }).filter(String); };
 var $ = function (id) { return document.getElementById(id); };
 var perfil = null, datosU = null, vistaU = 'personas', filtroU = '', verBajas = false;
-var datosH = null, vistaH = 'semana', lunesH = null, modoH = 'Todos', personaH = '', datosL = null;
+var datosH = null, vistaH = 'semana', lunesH = null, modoH = 'Todos', personaH = '', datosL = null, vistaL = 'lista', mesL = null;
 
 var ICONOS = {
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -101,10 +101,22 @@ function avisoTurno() {
   function hay(a) { var b = mas(a, 4); return l.some(function (f) { return f.desde <= b && f.hasta >= a; }); }
   return hay(lunes) ? { clase: 'ya', texto: 'Esta semana de turno' } : hay(mas(lunes, 7)) ? { clase: 'prox', texto: 'Turno la próxima semana' } : null;
 }
+/** Aviso de licencias para el menú: las que empiezan o terminan entre hoy y los próximos 7 días. */
+function avisoLicencias() {
+  if (!permiso('licencias')) return null;
+  var hoy = hoyIso(), fin = mas(hoy, 7), l = [];
+  (datosL ? datosL.licencias : perfil.licencias || []).forEach(function (x) {
+    if (x.Desde >= hoy && x.Desde <= fin) l.push({ f: x.Desde, t: (x.Hasta === x.Desde ? x.alias + ', el ' : 'Empieza ' + x.alias + ' el ') });
+    else if (x.Desde < hoy && x.Hasta >= hoy && x.Hasta <= fin) l.push({ f: x.Hasta, t: 'Termina ' + x.alias + ' el ' });
+  });
+  if (!l.length) return null;
+  return { clase: l.some(function (x) { return x.f === hoy; }) ? 'ya' : 'prox', texto: l.length > 1 ? l.length + ' novedades en 7 días' : l[0].t + (+l[0].f.slice(8)) + '/' + (+l[0].f.slice(5, 7)) };
+}
+function avisoDe(id) { return id === 'homeoffice' ? avisoTurno() : id === 'licencias' ? avisoLicencias() : null; }
 function punto(a) { return a ? '<span class="punto ' + a.clase + '"></span>' : ''; }
 function opcion(s, corto) {
-  var on = s.id === actual(), a = s.id === 'homeoffice' ? avisoTurno() : null;
-  return '<a class="op' + (on ? ' on' : '') + '" href="#' + s.id + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(s.nombre + (a ? ' · ' + a.texto : '')) + '"><span class="ic">' + icono(s.id) + punto(a) + '</span><span class="t">' + esc(corto && s.corto || s.nombre) + (a ? '<small class="' + a.clase + '">' + a.texto + '</small>' : '') + '</span></a>';
+  var on = s.id === actual(), a = avisoDe(s.id);
+  return '<a class="op' + (on ? ' on' : '') + '" href="#' + s.id + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(s.nombre + (a ? ' · ' + a.texto : '')) + '"><span class="ic">' + icono(s.id) + punto(a) + '</span><span class="t">' + esc(corto && s.corto || s.nombre) + (a ? '<small class="' + a.clase + '">' + esc(a.texto) + '</small>' : '') + '</span></a>';
 }
 function dibujarMenu() {
   var v = visibles(), plegado = guardado(CLAVE_PLEGADO) === '1';
@@ -115,7 +127,7 @@ function dibujarMenu() {
   $('plegar').title = plegado ? 'Desplegar menú' : '';
   var directas = v.length > 5 ? v.slice(0, 4) : v, resto = v.slice(directas.length);
   $('abajo').innerHTML = directas.map(function (s) { return opcion(s, true); }).join('') +
-    (resto.length ? '<button type="button" id="mas" class="op' + (resto.some(function (s) { return s.id === actual(); }) ? ' on' : '') + '"><span class="ic">' + icono('mas') + punto(resto.some(function (s) { return s.id === 'homeoffice'; }) && avisoTurno()) + '</span><span class="t">Más</span></button>' : '');
+    (resto.length ? '<button type="button" id="mas" class="op' + (resto.some(function (s) { return s.id === actual(); }) ? ' on' : '') + '"><span class="ic">' + icono('mas') + punto(resto.map(function (s) { return avisoDe(s.id); }).filter(Boolean).sort(function (a) { return a.clase === 'ya' ? -1 : 1; })[0]) + '</span><span class="t">Más</span></button>' : '');
   if (resto.length) $('mas').onclick = function () { abrirCapa('<div class="hoja" role="dialog" aria-label="Más secciones">' + resto.map(function (s) { return opcion(s); }).join('') + '</div>'); };
 }
 function actual() {
@@ -420,7 +432,7 @@ function verFechas() {
 function editaL() { return permiso('licencias').nivel === 'Ver y editar'; }
 function licencias() {
   if (datosL) dibujarLicencias(); else $('cuerpo').innerHTML = '<p class="gris">Cargando licencias…</p>';
-  pedir('licencias').then(function (d) { datosL = d; if (actual() === 'licencias' && $('capa').hidden) dibujarLicencias(); })
+  pedir('licencias').then(function (d) { datosL = d; dibujarMenu(); if (actual() === 'licencias' && $('capa').hidden) dibujarLicencias(); })
     .catch(function (e) { if (!e.reingresar && actual() === 'licencias') $('cuerpo').innerHTML = '<div class="vacio"><b>No se pudieron cargar las licencias</b><p>' + esc(e.message) + '</p></div>'; });
 }
 function lapso(l) {
@@ -428,6 +440,44 @@ function lapso(l) {
   return 'desde el ' + periodo(l.Desde, l.Desde) + ', hasta nuevo aviso';
 }
 function dibujarLicencias() {
+  $('cuerpo').innerHTML = '<div class="tabs" role="tablist">' + [['lista', 'Lista'], ['calendario', 'Calendario']].map(function (t) {
+    return '<button type="button" class="tab" role="tab" data-t="' + t[0] + '" aria-selected="' + (t[0] === vistaL) + '">' + t[1] + '</button>';
+  }).join('') + '</div><div id="vistaL"></div>';
+  $('cuerpo').querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { vistaL = b.dataset.t; dibujarLicencias(); }; });
+  if (vistaL === 'calendario') verCalendario(); else verLicencias();
+}
+function abrirLicencia(b) { fichaLicencia(datosL.licencias.filter(function (l) { return l.id === b.dataset.id; })[0]); }
+/** Un mes, de lunes a viernes. Cada licencia es una barra que cruza los días que abarca. */
+function verCalendario() {
+  var hoy = hoyIso(), ed = editaL(); if (!mesL) mesL = hoy.slice(0, 7);
+  var a = +mesL.slice(0, 4), m = +mesL.slice(5), ultimo = aIso(new Date(Date.UTC(a, m, 0))), semanas = '';
+  function otro(n) { return aIso(new Date(Date.UTC(a, m - 1 + n, 1))).slice(0, 7); }
+  var lunes = mas(mesL + '-01', -((new Date(mesL + '-01T00:00:00Z').getUTCDay() + 6) % 7));
+  if (mas(lunes, 4) < mesL + '-01') lunes = mas(lunes, 7);
+  for (; lunes <= ultimo; lunes = mas(lunes, 7)) {
+    var dias = DIAS.map(function (d, i) { return mas(lunes, i); });
+    var enSemana = datosL.licencias.filter(function (l) { return l.Desde <= dias[4] && (!l.Hasta || l.Hasta >= dias[0]); }).sort(function (x, y) { return x.Desde < y.Desde ? -1 : 1; });
+    var turno = datosL.fechas.some(function (f) { return f.tipo === 'Turno' && f.desde <= dias[4] && f.hasta >= dias[0]; });
+    semanas += '<div class="sem">' + dias.map(function (f, i) {
+      var libre = datosL.fechas.filter(function (x) { return x.tipo === 'No laborable' && x.desde <= f && x.hasta >= f; })[0];
+      return '<div class="cel' + (f.slice(0, 7) !== mesL ? ' fuera' : '') + (f === hoy ? ' hoy' : '') + (libre ? ' libre' : '') + '" style="grid-column:' + (i + 1) + '"><b>' + (+f.slice(8)) + '</b>' + (libre ? '<span>' + esc(libre.detalle || 'No laborable') + '</span>' : turno && i === 0 ? '<span class="tur">Turno</span>' : '') + '</div>';
+    }).join('') + enSemana.map(function (l, n) {
+      var i = dias.filter(function (f) { return f < l.Desde; }).length, j = l.Hasta ? dias.filter(function (f) { return f <= l.Hasta; }).length : 5;
+      var cl = 'barra-l' + (l.Desde < dias[0] ? ' viene' : '') + (!l.Hasta || l.Hasta > mas(dias[4], 2) ? ' sigue' : ''), st = ' style="grid-column:' + (i + 1) + '/' + (j + 1) + ';grid-row:' + (n + 2) + '" title="' + esc(l.persona + ': ' + lapso(l)) + '"';
+      return ed ? '<button type="button" class="' + cl + '" data-id="' + esc(l.id) + '"' + st + '>' + esc(l.alias) + '</button>' : '<span class="' + cl + '"' + st + '>' + esc(l.alias) + '</span>';
+    }).join('') + '</div>';
+  }
+  var nombre = MESES[m - 1] + ' de ' + a;
+  $('vistaL').innerHTML = '<div class="fila-h"><button type="button" class="btn flecha" id="antesL" aria-label="Mes anterior">' + icono('plegar') + '</button><b class="semana" aria-live="polite">' + nombre.charAt(0).toUpperCase() + nombre.slice(1) + '</b><button type="button" class="btn flecha sig" id="sigL" aria-label="Mes siguiente">' + icono('plegar') + '</button>' +
+    (mesL !== hoy.slice(0, 7) ? '<button type="button" class="btn" id="hoyL">Volver a este mes</button>' : '') + (ed ? '<button type="button" class="btn pri der" id="altaL">Cargar licencia</button>' : '') + '</div>' +
+    '<div class="mes"><div class="sem cab">' + DIAS.map(function (d) { return '<div><span class="largo">' + d + '</span><span class="corto">' + d.slice(0, 3) + '</span></div>'; }).join('') + '</div>' + semanas + '</div>';
+  $('antesL').onclick = function () { mesL = otro(-1); verCalendario(); $('antesL').focus(); };
+  $('sigL').onclick = function () { mesL = otro(1); verCalendario(); $('sigL').focus(); };
+  if ($('hoyL')) $('hoyL').onclick = function () { mesL = null; verCalendario(); };
+  if (ed) $('altaL').onclick = function () { fichaLicencia(null); };
+  $('vistaL').querySelectorAll('button.barra-l').forEach(function (b) { b.onclick = function () { abrirLicencia(b); }; });
+}
+function verLicencias() {
   var hoy = hoyIso(), ed = editaL(), solo = permiso('licencias').nivel === 'Lo propio';
   function orden(a, b) { return a.Desde < b.Desde ? -1 : 1; }
   var vig = datosL.licencias.filter(function (l) { return l.Desde <= hoy && (!l.Hasta || l.Hasta >= hoy); }).sort(orden),
@@ -446,10 +496,10 @@ function dibujarLicencias() {
       return '<tr><td>' + (ed ? '<button type="button" class="lnk" data-id="' + esc(l.id) + '">' + esc(l.persona) + '</button>' : '<b>' + esc(l.persona) + '</b>') + '</td><td>' + (l.Hasta ? lapso(l) : 'Desde el ' + periodo(l.Desde, l.Desde)) + ' ' + estado(l) + '</td><td>' + [esc(l.Motivo), res].filter(String).join(' · ') + (l.Observaciones ? '<div class="gris chico">' + esc(l.Observaciones) + '</div>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="gris" style="margin:0">' + vacio + '</p>');
   }
-  $('cuerpo').innerHTML = '<div class="fila-h"><span class="gris">' + (solo ? 'Tus licencias.' : 'Los días de licencia también se ven en la grilla de Home office y turnos, sin el motivo.') + '</span>' + (ed ? '<button type="button" class="btn pri der" id="altaL">Cargar licencia</button>' : '') + '</div>' +
+  $('vistaL').innerHTML = '<div class="fila-h"><span class="gris">' + (solo ? 'Tus licencias.' : 'Los días de licencia también se ven en la grilla de Home office y turnos, sin el motivo.') + '</span>' + (ed ? '<button type="button" class="btn pri der" id="altaL">Cargar licencia</button>' : '') + '</div>' +
     tabla('Vigentes', vig, solo ? 'No tenés licencias vigentes.' : 'Hoy no hay nadie de licencia.') + tabla('Próximas', prox) + tabla('Anteriores', ant);
   if (ed) $('altaL').onclick = function () { fichaLicencia(null); };
-  $('cuerpo').querySelectorAll('.lnk').forEach(function (b) { b.onclick = function () { fichaLicencia(datosL.licencias.filter(function (l) { return l.id === b.dataset.id; })[0]); }; });
+  $('vistaL').querySelectorAll('.lnk').forEach(function (b) { b.onclick = function () { abrirLicencia(b); }; });
 }
 function fichaLicencia(l) {
   var v = l || {}, campos = ['Motivo', 'Desde', 'Hasta', 'Resolución', 'Enlace', 'Observaciones'];
@@ -463,7 +513,7 @@ function fichaLicencia(l) {
   campos.forEach(function (c) { antes[c] = v[c] || ''; });
   function mandar(accion, datos, ok) {
     botones.forEach(function (x) { x.disabled = true; }); err.hidden = true;
-    pedir(accion, datos).then(function (d) { datosL = d; cerrarCapa(); dibujarLicencias(); avisar(ok); })
+    pedir(accion, datos).then(function (d) { datosL = d; cerrarCapa(); dibujarMenu(); dibujarLicencias(); avisar(ok); })
       .catch(function (e) { err.textContent = e.message; err.hidden = false; botones.forEach(function (x) { x.disabled = false; }); });
   }
   f.querySelector('[data-x]').onclick = cerrarCapa;

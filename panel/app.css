@@ -35,7 +35,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .op.on{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
 .op.on svg{color:var(--gold)}
 .ic{position:relative;display:flex;flex:none}
-.op .t{line-height:1.2}.op small{display:block;font-size:11.5px;font-weight:600;color:var(--gold-soft)}
+.op .t{line-height:1.2}.op .t{min-width:0}.op small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:600;color:var(--gold-soft)}
 .punto{position:absolute;top:-3px;right:-4px;width:9px;height:9px;border-radius:50%;border:2px solid var(--gold);background:var(--navy)}
 .punto.ya{background:var(--gold)}
 .plegar{display:flex;align-items:center;gap:12px;border:0;border-top:1px solid rgba(255,255,255,.14);background:none;color:#c3cbe0;height:46px;padding:0 22px;white-space:nowrap;overflow:hidden}
@@ -121,6 +121,15 @@ tr.baja td{opacity:.6}
 .dia.lic{background:var(--warn-bg);color:var(--warn-ink);font-weight:600}
 .ayuda{font-weight:400;color:var(--ink2)}
 .lics td:first-child{width:30%}.lics td:nth-child(2){width:34%}.lics a{color:var(--azul)}.lics .pill{margin-left:6px}
+.mes{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sem{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:min-content;row-gap:3px;min-height:92px;padding-bottom:8px;border-top:1px solid var(--line);background:linear-gradient(var(--line2),var(--line2)) 20% 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) 40% 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) 60% 0/1px 100% no-repeat,linear-gradient(var(--line2),var(--line2)) 80% 0/1px 100% no-repeat}
+.sem.cab{min-height:0;padding:9px 0;border-top:0;background:none;font-weight:600;font-size:12.5px;color:var(--ink2);text-align:center}
+.cel{grid-row:1;display:flex;justify-content:space-between;gap:6px;padding:6px 9px 3px;font-size:12.5px;color:var(--ink2)}
+.cel b{color:var(--ink);font-size:13.5px}.cel.fuera b{color:var(--ink2);font-weight:400}
+.cel.hoy{box-shadow:inset 0 3px 0 var(--gold)}.cel .tur{color:var(--warn-ink);font-weight:600}.cel span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barra-l{border:0;background:var(--warn-bg);color:var(--warn-ink);font-weight:600;font-size:13px;text-align:left;border-radius:7px;margin:0 6px;padding:4px 9px;min-height:27px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barra-l.viene{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}.barra-l.sigue{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+button.barra-l:hover{text-decoration:underline}button.barra-l:focus-visible{outline-offset:-3px}
 .dia.cambio{border:2px dashed currentColor}
 button.dia:hover:not(:disabled){border-color:var(--azul)}
 .dia.espera{opacity:.45}
@@ -182,6 +191,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .grilla th:not(:first-child),.grilla td:not(:first-child){padding-left:3px;padding-right:3px;width:15%}
   .grilla th b{font-size:12.5px}.grilla th>span{font-size:11px;overflow-wrap:anywhere}
   .dia{min-height:36px;line-height:32px}
+  .cel{flex-direction:column;gap:0;padding:5px 5px 2px;font-size:10.5px}.barra-l{margin:0 2px;padding:4px 5px;font-size:12px}.sem{min-height:78px}
   .lics tr{display:block;padding:11px 14px;border-bottom:1px solid var(--line)}.lics tr:last-child{border-bottom:0}
   .lics td,.lics td:first-child,.lics td:nth-child(2){display:block;width:auto;border:0;padding:2px 0;overflow-wrap:anywhere}.lics td:empty{display:none}
   .fechas td{padding:10px 8px}.fechas td:first-child{padding-left:14px}

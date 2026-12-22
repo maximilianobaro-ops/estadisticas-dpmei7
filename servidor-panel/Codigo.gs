@@ -56,7 +56,7 @@ function doPost(e) {
 }
 
 var ACCIONES = {
-  entrar: function (ctx) { ctx.perfil.turnos = proximosTurnos_(ctx); return ctx.perfil; },
+  entrar: function (ctx) { ctx.perfil.turnos = proximosTurnos_(ctx); ctx.perfil.licencias = proximasLicencias_(ctx); return ctx.perfil; },
   usuarios: function (ctx) { exigir_(ctx, SECCION_USUARIOS, 'Ver todo'); return listarUsuarios_(ctx); },
   guardarPersona: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPersona_(identificar_(ctx.correo), b); }); },
   guardarPermiso: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPermiso_(identificar_(ctx.correo), b); }); },
@@ -449,19 +449,34 @@ function leerLicencias_() {
 }
 
 /** "Lo propio": las suyas. "Solo ausencias": además, las fechas de los demás. "Ver todo": el detalle de todas. */
-function verLicencias_(ctx) {
+function licenciasVisibles_(ctx) {
   var nivel = ctx.perfil.secciones.filter(function (s) { return s.seccion === SECCION_LIC; })[0].nivel, n = NIVELES.indexOf(nivel);
-  var edita = nivel === 'Ver y editar';
+  return leerLicencias_().filter(function (l) { return l.idPersona === ctx.persona.ID || n >= NIVELES.indexOf('Solo ausencias'); }).map(function (l) {
+    var p = ctx.padron.personas.filter(function (x) { return x.ID === l.idPersona; })[0];
+    var o = { id: l.id, idPersona: l.idPersona, persona: p ? p.Nombres + ' ' + p.Apellido : l.persona, alias: p ? p.Alias || p.Nombres : l.persona, Desde: l.Desde, Hasta: l.Hasta };
+    if (l.idPersona === ctx.persona.ID || n >= NIVELES.indexOf('Ver todo')) CAMPOS_LIC.forEach(function (c) { o[c] = l[c]; });
+    return o;
+  });
+}
+
+function verLicencias_(ctx) {
+  var edita = ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_LIC && s.nivel === 'Ver y editar'; });
   return {
-    licencias: leerLicencias_().filter(function (l) { return l.idPersona === ctx.persona.ID || n >= NIVELES.indexOf('Solo ausencias'); }).map(function (l) {
-      var p = ctx.padron.personas.filter(function (x) { return x.ID === l.idPersona; })[0];
-      var o = { id: l.id, idPersona: l.idPersona, persona: p ? p.Nombres + ' ' + p.Apellido : l.persona, Desde: l.Desde, Hasta: l.Hasta };
-      if (l.idPersona === ctx.persona.ID || n >= NIVELES.indexOf('Ver todo')) CAMPOS_LIC.forEach(function (c) { o[c] = l[c]; });
-      return o;
-    }),
+    licencias: licenciasVisibles_(ctx),
+    fechas: leerHomeOffice_(ctx.padron).fechas.map(function (f) { return { desde: f.desde, hasta: f.hasta, tipo: f.tipo, detalle: f.detalle }; }),
     personas: edita ? ctx.padron.personas.filter(function (p) { return p.Estado === 'Activo'; }).map(function (p) { return { id: p.ID, nombre: p.Nombres + ' ' + p.Apellido }; }) : []
   };
 }
+
+/** Licencias en curso o futuras que puede ver quien ingresa, para el aviso del menú. */
+function proximasLicencias_(ctx) {
+  if (!ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_LIC; })) return [];
+  try {
+    var hoy = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
+    return licenciasVisibles_(ctx).filter(function (l) { return l.Hasta >= hoy || l.Desde >= hoy; }).map(function (l) { return { alias: l.alias, Desde: l.Desde, Hasta: l.Hasta }; });
+  } catch (err) { console.error(err.stack || err); return []; }
+}
+
 function editarLicencias_(ctx, b, fn) {
   exigir_(ctx, SECCION_LIC, 'Ver y editar');
   return conCandado_(function () {
