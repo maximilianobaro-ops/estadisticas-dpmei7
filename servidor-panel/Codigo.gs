@@ -9,15 +9,15 @@ var CFG = {
   // ID del padrón: propiedad de script "padronId" (Configuración del proyecto → Propiedades).
   CLIENT_ID: '712318095805-kn9nb8vd23uai5bb4dv5an1diet29stv.apps.googleusercontent.com',
   DIAS_SESION: 30,
-  // Etapa de prueba: solo entran quienes tienen el rol Administrador. Poner en false para abrirlo a la oficina.
+  // Etapa de prueba: solo entran quienes pueden editar Usuarios y permisos. Poner en false para abrirlo a la oficina.
   SOLO_ADMINISTRADORES: true,
   // Último número de ID usado en la carga inicial del padrón (los ID no se reutilizan).
   ULTIMO_ID: 21
 };
 
-var ROLES = ['Despachante', 'Mesa de Entradas', 'Prosecretario', 'Secretario', 'Defensora', 'Administrador'];
+var ROL_FIJO = 'Administrador'; // el único que no se puede renombrar ni borrar
 var NIVELES = ['Sin acceso', 'Lo propio', 'Solo ausencias', 'Ver todo', 'Ver y editar']; // de menor a mayor
-var CAMPOS = ['Apellido', 'Nombres', 'Alias', 'Cargo', 'Estado', 'Cuenta de Google', 'Correo MPD', 'Nick Despacho', 'Nick Firma', 'A confirmar'];
+var CAMPOS = ['Apellido', 'Nombres', 'Alias', 'Cargo', 'Estado', 'Cuenta de Google', 'Correo MPD', 'Rol', 'Nick Despacho', 'Nick Firma', 'A confirmar'];
 var SECCION_USUARIOS = 'Usuarios y permisos';
 
 /** Error con un mensaje que se le puede mostrar al usuario. */
@@ -52,7 +52,9 @@ var ACCIONES = {
   entrar: function (ctx) { return ctx.perfil; },
   usuarios: function (ctx) { exigir_(ctx, SECCION_USUARIOS, 'Ver todo'); return listarUsuarios_(ctx); },
   guardarPersona: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPersona_(identificar_(ctx.correo), b); }); },
-  guardarPermiso: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPermiso_(identificar_(ctx.correo), b); }); }
+  guardarPermiso: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPermiso_(identificar_(ctx.correo), b); }); },
+  guardarRol: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarRol_(identificar_(ctx.correo), b); }); },
+  borrarRol: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return borrarRol_(identificar_(ctx.correo), b); }); }
 };
 
 function atender_(correo, body) {
@@ -69,17 +71,13 @@ function identificar_(correo) {
   var p = padron.personas.filter(function (x) { return x['Cuenta de Google'].toLowerCase() === correo && x.Estado === 'Activo'; })[0];
   var negado = 'Tu cuenta (' + correo + ') no está habilitada para usar el panel.';
   if (!p) throw aviso_(negado, { reingresar: true });
-  if (CFG.SOLO_ADMINISTRADORES && p.roles.indexOf('Administrador') < 0) throw aviso_('El panel todavía está en prueba. Te van a avisar cuando esté disponible.', { reingresar: true });
-  var secciones = padron.permisos.map(function (s) {
-    // Los permisos de varios roles se suman: se informan todos los niveles y el más alto.
-    var niveles = p.roles.map(function (r) { return s.niveles[r]; }).filter(function (n) { return NIVELES.indexOf(n) > 0; });
-    var max = niveles.reduce(function (m, n) { return Math.max(m, NIVELES.indexOf(n)); }, 0);
-    return { seccion: s.seccion, nivel: NIVELES[max], niveles: niveles.filter(function (n, i) { return niveles.indexOf(n) === i; }) };
-  }).filter(function (s) { return s.nivel !== 'Sin acceso'; });
+  var rol = padron.roles.filter(function (r) { return r.nombre === p.Rol; })[0];
+  var secciones = rol ? padron.secciones.map(function (s) { return { seccion: s, nivel: rol.niveles[s] }; }).filter(function (s) { return NIVELES.indexOf(s.nivel) > 0; }) : [];
+  if (CFG.SOLO_ADMINISTRADORES && !(rol && rol.niveles[SECCION_USUARIOS] === 'Ver y editar')) throw aviso_('El panel todavía está en prueba. Te van a avisar cuando esté disponible.', { reingresar: true });
   return {
     correo: correo, persona: p, padron: padron,
     perfil: {
-      usuario: { id: p.ID, nombre: p.Nombres, apellido: p.Apellido, alias: p.Alias, cargo: p.Cargo, roles: p.roles },
+      usuario: { id: p.ID, nombre: p.Nombres, apellido: p.Apellido, alias: p.Alias, cargo: p.Cargo, rol: p.Rol },
       secciones: secciones, enPrueba: CFG.SOLO_ADMINISTRADORES
     }
   };
@@ -103,24 +101,24 @@ function leerPadron_() {
     ranges: ["'Personas'!A1:Z", "'Permisos'!A1:Z"], valueRenderOption: 'UNFORMATTED_VALUE'
   }).valueRanges;
   var v = r[0].values || [], cab = (v[0] || []).map(texto_);
-  ['ID', 'Estado', 'Cuenta de Google'].concat(ROLES).forEach(function (c) {
+  ['ID', 'Estado', 'Cuenta de Google', 'Rol'].forEach(function (c) {
     if (cab.indexOf(c) < 0) throw new Error('Falta la columna "' + c + '" en Personas.');
   });
   var personas = [];
   for (var i = 1; i < v.length; i++) {
     var o = { fila: i + 1 };
-    cab.forEach(function (c, j) { if (c && ROLES.indexOf(c) < 0) o[c] = texto_(v[i][j]); });
-    if (!o.ID) continue;
-    o.roles = ROLES.filter(function (rol) { return v[i][cab.indexOf(rol)] === true; });
-    personas.push(o);
+    cab.forEach(function (c, j) { if (c) o[c] = texto_(v[i][j]); });
+    if (o.ID) personas.push(o);
   }
-  var w = r[1].values || [], cabP = (w[0] || []).map(texto_), permisos = [];
-  for (var k = 1; k < w.length && texto_(w[k][0]); k++) { // la tabla termina en la primera fila vacía
+  // Permisos: una fila por rol y una columna por sección. La tabla termina en la primera fila vacía.
+  var w = r[1].values || [], secciones = (w[0] || []).slice(1).map(texto_).filter(String), roles = [];
+  if (secciones.indexOf(SECCION_USUARIOS) < 0) throw new Error('Falta la columna "' + SECCION_USUARIOS + '" en Permisos.');
+  for (var k = 1; k < w.length && texto_(w[k][0]); k++) {
     var niveles = {};
-    ROLES.forEach(function (rol) { niveles[rol] = texto_(w[k][cabP.indexOf(rol)]) || 'Sin acceso'; });
-    permisos.push({ seccion: texto_(w[k][0]), fila: k + 1, niveles: niveles });
+    secciones.forEach(function (s, j) { var n = texto_(w[k][j + 1]); niveles[s] = NIVELES.indexOf(n) > 0 ? n : 'Sin acceso'; });
+    roles.push({ nombre: texto_(w[k][0]), fila: k + 1, niveles: niveles });
   }
-  return { cab: cab, filas: v.length, personas: personas, cabP: cabP, permisos: permisos };
+  return { cab: cab, filas: v.length, personas: personas, secciones: secciones, roles: roles };
 }
 
 function texto_(x) { return x === null || x === undefined ? '' : String(x).trim(); }
@@ -130,13 +128,13 @@ function nombre_(p) { return p.ID + ' ' + p.Apellido + ', ' + p.Nombres; }
 function listarUsuarios_(ctx) {
   var reg = Sheets.Spreadsheets.Values.get(padronId_(), "'Registro'!A2:F", { valueRenderOption: 'FORMATTED_VALUE' }).values || [];
   return {
-    roles: ROLES, niveles: NIVELES,
+    niveles: NIVELES, rolFijo: ROL_FIJO, secciones: ctx.padron.secciones,
+    roles: ctx.padron.roles.map(function (r) { return { nombre: r.nombre, niveles: r.niveles }; }),
     personas: ctx.padron.personas.map(function (p) {
-      var o = { ID: p.ID, roles: p.roles };
+      var o = { ID: p.ID };
       CAMPOS.forEach(function (c) { o[c] = p[c] || ''; });
       return o;
     }),
-    permisos: ctx.padron.permisos.map(function (s) { return { seccion: s.seccion, niveles: s.niveles }; }),
     registro: reg.slice(-100).reverse()
   };
 }
@@ -147,18 +145,17 @@ function conCandado_(fn) {
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
-/** b: { id (vacío = alta), antes: {campo: valor}, cambios: {campo: valor} }. Los roles van como campos con true/false. */
+/** b: { id (vacío = alta), antes: {campo: valor}, cambios: {campo: valor} }.  */
 function guardarPersona_(ctx, b) {
   exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); // de nuevo, con el padrón leído dentro del candado
   var pad = ctx.padron, alta = !b.id, cambios = {}, antes = b.antes || {};
   Object.keys(b.cambios || {}).forEach(function (c) {
-    if (ROLES.indexOf(c) >= 0) cambios[c] = b.cambios[c] === true;
-    else if (CAMPOS.indexOf(c) >= 0) cambios[c] = texto_(b.cambios[c]).slice(0, 300);
+    if (CAMPOS.indexOf(c) >= 0) cambios[c] = texto_(b.cambios[c]).slice(0, 300);
     else throw aviso_('Campo desconocido.');
   });
-  var p = alta ? { roles: [], Estado: 'Activo' } : pad.personas.filter(function (x) { return x.ID === b.id; })[0];
+  var p = alta ? { Estado: 'Activo' } : pad.personas.filter(function (x) { return x.ID === b.id; })[0];
   if (!p) throw aviso_('Esa persona ya no está en el padrón. Actualizá la página.', { conflicto: true });
-  function actual(c) { return ROLES.indexOf(c) >= 0 ? p.roles.indexOf(c) >= 0 : (p[c] || ''); }
+  function actual(c) { return p[c] || ''; }
   if (alta) { if (!cambios.Estado) cambios.Estado = 'Activo'; }
   else {
     Object.keys(cambios).forEach(function (c) {
@@ -171,6 +168,7 @@ function guardarPersona_(ctx, b) {
 
   if (!queda('Apellido') || !queda('Nombres')) throw aviso_('Completá apellido y nombres.');
   if (['Activo', 'Inactivo'].indexOf(queda('Estado')) < 0) throw aviso_('El estado tiene que ser Activo o Inactivo.');
+  if (cambios.Rol && !pad.roles.some(function (r) { return r.nombre === cambios.Rol; })) throw aviso_('Ese rol ya no existe. Actualizá la página.', { conflicto: true });
   ['Cuenta de Google', 'Correo MPD'].forEach(function (c) {
     if (!cambios[c]) return;
     cambios[c] = cambios[c].toLowerCase();
@@ -178,37 +176,39 @@ function guardarPersona_(ctx, b) {
     var otro = pad.personas.filter(function (x) { return x !== p && x[c].toLowerCase() === cambios[c]; })[0];
     if (otro) throw aviso_('Ese correo ya lo tiene ' + otro.Nombres + ' ' + otro.Apellido + '.');
   });
-  if (!alta && p.ID === ctx.persona.ID && (queda('Estado') !== 'Activo' || !queda('Administrador') || queda('Cuenta de Google').toLowerCase() !== ctx.correo)) {
-    throw aviso_('No podés quitarte a vos mismo el acceso de administrador. Tiene que hacerlo otro administrador.');
+  if (!alta && p.ID === ctx.persona.ID && (queda('Estado') !== 'Activo' || queda('Rol') !== p.Rol || queda('Cuenta de Google').toLowerCase() !== ctx.correo)) {
+    throw aviso_('No podés cambiar tu propio rol, estado ni cuenta, para que no te quedes sin acceso. Tiene que hacerlo otro administrador.');
   }
 
   var fila = p.fila;
   if (alta) {
     p.ID = nuevoId_(pad); fila = pad.filas + 1;
     p.Apellido = cambios.Apellido; p.Nombres = cambios.Nombres;
-    ROLES.forEach(function (r) { if (!(r in cambios)) cambios[r] = false; });
     // La fila nueva toma el formato y los desplegables de la primera.
-    var hoja = Sheets.Spreadsheets.get(padronId_(), { fields: 'sheets.properties' }).sheets.filter(function (h) { return h.properties.title === 'Personas'; })[0].properties.sheetId;
-    function rango(f) { return { sheetId: hoja, startRowIndex: f - 1, endRowIndex: f, startColumnIndex: 0, endColumnIndex: pad.cab.length }; }
-    Sheets.Spreadsheets.batchUpdate({ requests: ['PASTE_FORMAT', 'PASTE_DATA_VALIDATION'].map(function (t) {
-      return { copyPaste: { source: rango(2), destination: rango(fila), pasteType: t } };
-    }) }, padronId_());
+    copiarFormato_('Personas', fila, pad.cab.length);
   }
   var data = Object.keys(cambios).concat(alta ? ['ID'] : []).filter(function (c) { return pad.cab.indexOf(c) >= 0; }).map(function (c) {
     return { range: "'Personas'!" + letra_(pad.cab.indexOf(c)) + fila, values: [[c === 'ID' ? p.ID : cambios[c]]] };
   });
   var lineas = alta
     ? [['Alta', nombre_(p), '', describir_(cambios)]]
-    : Object.keys(cambios).map(function (c) { return [c === 'Estado' ? (cambios[c] === 'Activo' ? 'Reactivación' : 'Baja') : 'Cambio de ' + c, nombre_(p), siNo_(actual(c)), siNo_(cambios[c])]; });
+    : Object.keys(cambios).map(function (c) { return [c === 'Estado' ? (cambios[c] === 'Activo' ? 'Reactivación' : 'Baja') : 'Cambio de ' + c, nombre_(p), actual(c), cambios[c]]; });
   Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'RAW', data: data }, padronId_());
   registrar_(ctx, lineas);
   return listarUsuarios_(identificar_(ctx.correo));
 }
 
-function siNo_(v) { return v === true ? 'Sí' : v === false ? 'No' : v; }
-function describir_(c) {
-  var roles = ROLES.filter(function (r) { return c[r]; });
-  return [c['Cuenta de Google'] || 'sin cuenta', roles.length ? roles.join(' + ') : 'sin rol'].join(' · ');
+function describir_(c) { return (c['Cuenta de Google'] || 'sin cuenta') + ' · ' + (c.Rol || 'sin rol'); }
+function hojaId_(titulo) {
+  return Sheets.Spreadsheets.get(padronId_(), { fields: 'sheets.properties' }).sheets.filter(function (h) { return h.properties.title === titulo; })[0].properties.sheetId;
+}
+/** Copia a una fila nueva el formato y los desplegables de la fila 2. */
+function copiarFormato_(titulo, fila, columnas) {
+  var hoja = hojaId_(titulo);
+  function rango(f) { return { sheetId: hoja, startRowIndex: f - 1, endRowIndex: f, startColumnIndex: 0, endColumnIndex: columnas }; }
+  Sheets.Spreadsheets.batchUpdate({ requests: ['PASTE_FORMAT', 'PASTE_DATA_VALIDATION'].map(function (t) {
+    return { copyPaste: { source: rango(2), destination: rango(fila), pasteType: t } };
+  }) }, padronId_());
 }
 function nuevoId_(pad) {
   var pr = PropertiesService.getScriptProperties();
@@ -217,17 +217,60 @@ function nuevoId_(pad) {
   return 'P' + (n < 10 ? '0' : '') + n;
 }
 
-/** b: { seccion, rol, antes, nivel } */
+/* ===== Roles ===== */
+
+function rolDe_(ctx, nombre) {
+  var r = ctx.padron.roles.filter(function (x) { return x.nombre === nombre; })[0];
+  if (!r) throw aviso_('Ese rol ya no existe. Actualizá la página.', { conflicto: true });
+  return r;
+}
+
+/** b: { rol, seccion, antes, nivel } */
 function guardarPermiso_(ctx, b) {
   exigir_(ctx, SECCION_USUARIOS, 'Ver y editar');
-  var s = ctx.padron.permisos.filter(function (x) { return x.seccion === b.seccion; })[0];
-  if (!s || ROLES.indexOf(b.rol) < 0 || NIVELES.indexOf(b.nivel) < 0) throw aviso_('Permiso desconocido.');
-  if (b.seccion === SECCION_USUARIOS && b.rol === 'Administrador') throw aviso_('El Administrador siempre conserva el acceso a esta sección.');
-  if (b.antes !== s.niveles[b.rol]) throw aviso_('Ese permiso cambió mientras lo editabas. Actualizá y volvé a intentar.', { conflicto: true });
+  var r = rolDe_(ctx, b.rol), col = ctx.padron.secciones.indexOf(b.seccion);
+  if (col < 0 || NIVELES.indexOf(b.nivel) < 0) throw aviso_('Permiso desconocido.');
+  if (b.seccion === SECCION_USUARIOS && (r.nombre === ROL_FIJO || r.nombre === ctx.persona.Rol)) throw aviso_('Este acceso no se puede cambiar, para que siempre quede alguien que administre el panel.');
+  if (b.antes !== r.niveles[b.seccion]) throw aviso_('Ese permiso cambió mientras lo editabas. Actualizá y volvé a intentar.', { conflicto: true });
   if (b.nivel !== b.antes) {
-    Sheets.Spreadsheets.Values.update({ values: [[b.nivel]] }, padronId_(), "'Permisos'!" + letra_(ctx.padron.cabP.indexOf(b.rol)) + s.fila, { valueInputOption: 'RAW' });
+    Sheets.Spreadsheets.Values.update({ values: [[b.nivel]] }, padronId_(), "'Permisos'!" + letra_(col + 1) + r.fila, { valueInputOption: 'RAW' });
     registrar_(ctx, [['Permiso: ' + b.seccion, 'Rol ' + b.rol, b.antes, b.nivel]]);
   }
+  return listarUsuarios_(identificar_(ctx.correo));
+}
+
+/** b: { rol (vacío = nuevo), nombre, copiar (opcional, rol del que toma los permisos) } */
+function guardarRol_(ctx, b) {
+  exigir_(ctx, SECCION_USUARIOS, 'Ver y editar');
+  var pad = ctx.padron, nombre = texto_(b.nombre).replace(/\s+/g, ' '), r = b.rol ? rolDe_(ctx, b.rol) : null;
+  if (!nombre || nombre.length > 40) throw aviso_('El nombre del rol tiene que tener entre 1 y 40 caracteres.');
+  if (pad.roles.some(function (x) { return x !== r && x.nombre.toLowerCase() === nombre.toLowerCase(); })) throw aviso_('Ya existe un rol con ese nombre.');
+  if (r) {
+    if (r.nombre === ROL_FIJO) throw aviso_('El rol ' + ROL_FIJO + ' no se puede renombrar.');
+    if (r.nombre === nombre) return listarUsuarios_(ctx);
+    var col = letra_(pad.cab.indexOf('Rol'));
+    Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'RAW', data: [{ range: "'Permisos'!A" + r.fila, values: [[nombre]] }].concat(
+      pad.personas.filter(function (p) { return p.Rol === r.nombre; }).map(function (p) { return { range: "'Personas'!" + col + p.fila, values: [[nombre]] }; })) }, padronId_());
+    registrar_(ctx, [['Cambio de nombre de rol', 'Rol ' + nombre, r.nombre, nombre]]);
+  } else {
+    var base = b.copiar ? rolDe_(ctx, b.copiar) : null, fila = pad.roles.length + 2;
+    var niveles = pad.secciones.map(function (s) { return base && s !== SECCION_USUARIOS ? base.niveles[s] : 'Sin acceso'; });
+    copiarFormato_('Permisos', fila, pad.secciones.length + 1);
+    Sheets.Spreadsheets.Values.update({ values: [[nombre].concat(niveles)] }, padronId_(), "'Permisos'!A" + fila, { valueInputOption: 'RAW' });
+    registrar_(ctx, [['Rol nuevo', 'Rol ' + nombre, '', base ? 'Copia de ' + base.nombre : 'Sin accesos']]);
+  }
+  return listarUsuarios_(identificar_(ctx.correo));
+}
+
+/** b: { rol } */
+function borrarRol_(ctx, b) {
+  exigir_(ctx, SECCION_USUARIOS, 'Ver y editar');
+  var r = rolDe_(ctx, b.rol);
+  if (r.nombre === ROL_FIJO) throw aviso_('El rol ' + ROL_FIJO + ' no se puede borrar.');
+  var n = ctx.padron.personas.filter(function (p) { return p.Rol === r.nombre; }).length;
+  if (n) throw aviso_('No se puede borrar: ' + (n === 1 ? 'hay 1 persona' : 'hay ' + n + ' personas') + ' con este rol, contando inactivos. Asignales otro primero.');
+  Sheets.Spreadsheets.batchUpdate({ requests: [{ deleteDimension: { range: { sheetId: hojaId_('Permisos'), dimension: 'ROWS', startIndex: r.fila - 1, endIndex: r.fila } } }] }, padronId_());
+  registrar_(ctx, [['Rol borrado', 'Rol ' + r.nombre, ctx.padron.secciones.filter(function (s) { return r.niveles[s] !== 'Sin acceso'; }).map(function (s) { return s + ': ' + r.niveles[s]; }).join('; '), '']]);
   return listarUsuarios_(identificar_(ctx.correo));
 }
 
@@ -278,5 +321,5 @@ function verificarToken_(token) {
 function probar() {
   verificarToken_('x');
   var p = leerPadron_();
-  console.log(p.personas.length + ' personas, ' + p.permisos.length + ' secciones.');
+  console.log(p.personas.length + ' personas, ' + p.roles.length + ' roles, ' + p.secciones.length + ' secciones.');
 }

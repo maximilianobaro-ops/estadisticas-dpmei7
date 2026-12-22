@@ -88,7 +88,11 @@ tr:last-child td{border-bottom:0}
 .gris{color:var(--ink2)}.chico{font-size:12.5px}
 tr.baja td{opacity:.6}
 .perm select{min-width:112px;height:34px;padding:0 2px;font-size:13px}
-.perm th,.perm td{padding-left:7px;padding-right:7px}
+.perm th,.perm td{padding-left:5px;padding-right:5px}
+.perm th:first-child,.perm td:first-child{padding-left:14px}
+.perm th{white-space:normal;vertical-align:bottom}
+.perm .chico{font-weight:400}
+.btn.borrar{margin-right:auto;color:var(--crit-ink)}
 .perm td:first-child{font-weight:600;white-space:nowrap}
 
 .capa{position:fixed;inset:0;background:rgba(10,16,30,.45);z-index:20;display:flex;justify-content:flex-end}
@@ -98,8 +102,6 @@ tr.baja td{opacity:.6}
 .ficha label.c{display:block;font-weight:600;font-size:13px}
 .ficha label.c input,.ficha label.c select{margin-top:4px;font-weight:400;font-size:14px}
 .ancho{grid-column:1/-1}
-fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:10px 14px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-legend{font-weight:600;font-size:13px;padding:0 5px}
 .ficha .pie{border-top:1px solid var(--line);padding:14px 22px;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 .ficha .err{flex-basis:100%;color:var(--crit-ink);background:var(--crit-bg);border-radius:8px;padding:9px 12px}
 .nota-flot{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#14213d;color:#fff;border-radius:8px;padding:10px 16px;z-index:30;max-width:92vw}
@@ -126,6 +128,14 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .personas tr{display:block;padding:11px 14px;border-bottom:1px solid var(--line)}
   .personas tr:last-child{border-bottom:0}
   .personas td{display:block;border:0;padding:2px 0;overflow-wrap:anywhere}
+  .perm thead{display:none}
+  .perm tr{display:block;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .perm tr:last-child{border-bottom:0}
+  .perm td,.perm td:first-child{display:block;border:0;padding:0 0 8px;font-weight:400}
+  .perm td:first-child{font-size:16px;font-weight:600}
+  .perm td[data-t]{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 0}
+  .perm td[data-t]::before{content:attr(data-t)}
+  .perm select{width:150px;flex:none}
   .nota-flot{bottom:76px;width:max-content}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
