@@ -7,6 +7,11 @@ Código del proyecto de Apps Script que atiende a la página `panel/`. Se copia 
 3. Implementar como aplicación web: ejecutar como el propietario, acceso para cualquier usuario. La URL va en `panel/config.js`.
 4. Para actualizar, publicar una versión nueva en la misma implementación, así la URL no cambia.
 
+Audiencias (`Audiencias.gs`, un segundo archivo del mismo proyecto, después de `Código.gs`):
+
+- `audienciasId` = ID de la planilla de audiencias, con las solapas `Audiencias`, `Correos` y `Visado` (títulos en la primera fila).
+- Para guardar las fichas en Drive hace falta el servicio avanzado Drive v3 y el permiso `drive.file`, que se autoriza ejecutando `probarFichas` desde el editor. Sin eso todo lo demás funciona igual.
+
 Mientras `CFG.SOLO_ADMINISTRADORES` sea `true`, solo ingresan quienes pueden editar Usuarios y permisos.
 
 Para pasar a otra cuenta: compartir la planilla con ella, repetir los pasos desde esa cuenta y actualizar `panel/config.js`.

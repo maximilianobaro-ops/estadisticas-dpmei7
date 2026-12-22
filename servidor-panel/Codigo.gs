@@ -57,7 +57,7 @@ function doPost(e) {
 }
 
 var ACCIONES = {
-  entrar: function (ctx) { ctx.perfil.turnos = proximosTurnos_(ctx); ctx.perfil.licencias = proximasLicencias_(ctx); return ctx.perfil; },
+  entrar: function (ctx) { ctx.perfil.turnos = proximosTurnos_(ctx); ctx.perfil.licencias = proximasLicencias_(ctx); ctx.perfil.audiencias = proximasAudiencias_(ctx); return ctx.perfil; },
   usuarios: function (ctx) { exigir_(ctx, SECCION_USUARIOS, 'Ver todo'); return listarUsuarios_(ctx); },
   guardarPersona: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPersona_(identificar_(ctx.correo), b); }); },
   guardarPermiso: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPermiso_(identificar_(ctx.correo), b); }); },
