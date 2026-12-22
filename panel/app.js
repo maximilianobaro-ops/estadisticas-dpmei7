@@ -1105,7 +1105,7 @@ function aExtensionAud(evento, datos, espera) {
 function buscarMailAud(manual) {
   if (!perfil || !permiso('audiencias') || !editaA() || correoA.corriendo || !extAud() || (!manual && document.hidden)) return;
   correoA.corriendo = true; correoA.ultima = Date.now(); if (manual) diceCorreoA('Buscando el mail en el webmail…');
-  var cargados = 0, fallas = 0, hora = function () { return ahoraA(); };
+  var cargados = 0, fallas = 0, grandes = [],  hora = function () { return ahoraA(); };
   if (!diaA) diaA = hoyIso();
   aExtensionAud('audiencias-buscar', {}, 60000).then(function (r) {
     if (!r.abierto) { if (manual) diceCorreoA('Abrí el webmail en esta PC y probá de nuevo.', true); else correoA.texto = ''; return; }
@@ -1133,12 +1133,12 @@ function buscarMailAud(manual) {
             return aExtensionAud('audiencias-adjunto', { id: x.id }, 120000).then(function (y) {
               function subir() { return pedirA('audienciasFicha', { msg: x.msg, nombre: x.nombre, datos: y.datos, breve: true }); }
               return subir().catch(function (e) { if (e.reingresar) throw e; return new Promise(function (ok) { setTimeout(ok, 15000); }).then(subir); }); // Google a veces rechaza muchos pedidos seguidos
-            }).catch(function (e) { if (e.reingresar) throw e; fallas++; console.warn(x.nombre + ': ' + e.message); });
+            }).catch(function (e) { if (e.reingresar) throw e; if (/demasiado grande/.test(e.message)) grandes.push(x.nombre.replace(/\.\w+$/, '')); else { fallas++; console.warn(x.nombre + ': ' + e.message); } });
           }).then(function () { if (i % 5 === 4 || i === faltan.length - 1) return refrescar(); });
         }, Promise.resolve());
       });
     }).then(function () {
-      if (!fallas) diceCorreoA('Webmail revisado a las ' + hm(hora()) + (cargados ? '. ' + (cargados === 1 ? 'Se cargó 1 mail.' : 'Se cargaron ' + cargados + ' mails.') : r.correos.length ? '. No hay mails nuevos.' : '. No hay mails de audiencias de los últimos días.'));
+      if (!fallas) diceCorreoA('Webmail revisado a las ' + hm(hora()) + (cargados ? '. ' + (cargados === 1 ? 'Se cargó 1 mail.' : 'Se cargaron ' + cargados + ' mails.') : r.correos.length ? '. No hay mails nuevos.' : '. No hay mails de audiencias de los últimos días.') + (grandes.length ? ' Pesa más de 8 MB y hay que abrirla desde el mail: ' + grandes.join('; ') + '.' : ''));
       else if (!correoA.mal) diceCorreoA(fallas === 1 ? 'No se pudo guardar 1 ficha. Se vuelve a intentar en unos minutos.' : 'No se pudieron guardar ' + fallas + ' fichas. Se vuelve a intentar en unos minutos.', true);
     });
   }).catch(function (e) { if (!e.reingresar) diceCorreoA(e.message, true); }).then(function () { correoA.corriendo = false; correoA.avance = null; if (perfil) estadoCorreoA(); });
