@@ -26,7 +26,7 @@ var ICONOS = {
 var SECCIONES = [
   { id: 'inicio', nombre: 'Inicio' },
   { id: 'despacho', nombre: 'Despacho', desc: 'Pendientes, vencidos y rendimiento por despachante.', lista: true },
-  { id: 'firma', nombre: 'Firma y visado', corto: 'Firma', desc: 'A la firma, observados y firmas por día.', lista: true },
+  { id: 'firma', nombre: 'Firma y visado', corto: 'Firma', desc: 'A la firma, observados y recibidos por día.', lista: true },
   { id: 'audiencias', nombre: 'Audiencias', desc: 'Agenda, reparto, fichas y enlaces de conexión.', lista: true },
   { id: 'mesa', nombre: 'Mesa de Entradas', corto: 'Mesa', desc: 'Ingresos para revisar y aprobar.', lista: true },
   { id: 'homeoffice', nombre: 'Home office y turnos', corto: 'Home office', desc: 'Quién trabaja en forma remota y semanas de turno.', lista: true },
@@ -186,7 +186,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=30"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=31"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
