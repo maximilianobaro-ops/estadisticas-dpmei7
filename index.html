@@ -674,7 +674,7 @@ function vFirma(R,P){
     th('k','Destino',1)+th('firma','A la firma')+th('esp','Espera máx.')+th('venc','Vencidos')+th('obs','Observados')+th('fir','Firmados')+th('dm','Demora media')+'</tr></thead><tbody>'+
     L.map(function(o){ return '<tr><td><b>'+esc(o.k)+'</b></td><td>'+nf(o.firma)+'</td><td>'+(o.esp==null?'—':o.esp+' d')+'</td><td class="'+(o.venc?'num-crit':'')+'">'+nf(o.venc)+'</td><td>'+nf(o.obs)+'</td><td>'+nf(o.fir)+'</td><td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td></tr>'; }).join('')+
     '</tbody></table></div></div>';
-  h+='<div class="card" style="margin-top:14px"><h3>Firmas por día</h3><div class="nota">Expedientes con pase a mesa cada día, por destino.</div>'+mapaCalor(R,P,function(r){return r.pase!=null&&r.pase>=0?r.pase:null;},function(r){return r.destino;})+'</div>';
+  h+='<div class="card" style="margin-top:14px"><h3>Recibidos por día</h3><div class="nota">Expedientes que cada uno recibió para visar o firmar, según la fecha en "A firmar" (días hábiles).</div>'+mapaCalor(R,P,function(r){return r.afirmar;},function(r){return r.destino;})+'</div>';
   return h;
 }
 
