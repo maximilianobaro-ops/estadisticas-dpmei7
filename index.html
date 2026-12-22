@@ -257,6 +257,13 @@ html,body{overflow-x:hidden}
 .en-panel .actualizado button{border-color:#c3cad6;color:var(--ink)}
 .en-panel .actualizado button:hover{background:var(--line2)}
 .en-panel .cuenta{color:var(--ink2)}
+/* Los filtros van debajo de las solapas y en el mismo orden que en la vista partida: personas a la izquierda, período a la derecha */
+.en-panel .filtros{background:var(--bg);border-bottom:0;box-shadow:none;padding:13px 24px 9px}
+.en-panel .cuerpo{padding-top:0}.en-panel.partida .cuerpo{padding-top:14px}
+@media (min-width:701px){
+  .en-panel .filtros{gap:8px 9px}.en-panel .filtros label{letter-spacing:.3px;gap:5px}.en-panel .filtros select{max-width:96px;padding:0 4px}
+  .en-panel #periodo{order:1;margin-left:auto}.en-panel #rangoInputs{order:2}.en-panel #rangoTxt{display:none}
+}
 @media (max-width:700px){.en-panel .actualizado #actualizado,.en-panel .actualizado .cuenta{display:none}}
 </style>
 </head>
@@ -272,6 +279,14 @@ html,body{overflow-x:hidden}
     <div class="actualizado"><span id="actualizado"></span><button id="recargar" type="button" title="Volver a leer la planilla">↻ Actualizar</button><span id="cuenta" class="cuenta" title="Próxima actualización automática"></span></div>
   </div>
 </header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab on" data-v="resumen" role="tab">Resumen</button>
+  <button class="tab" data-v="ingresos" role="tab">Ingresos</button>
+  <button class="tab" data-v="despacho" role="tab">Despacho</button>
+  <button class="tab" data-v="firma" role="tab">Revisión y firma</button>
+  <button class="tab" data-v="pendientes" role="tab">Pendientes y vencidos</button>
+</nav>
 
 <div class="filtros">
   <div class="seg" id="periodo">
@@ -292,14 +307,6 @@ html,body{overflow-x:hidden}
   <button class="limpiar fx" id="limpiar" type="button">Limpiar filtros</button>
   <div class="rango" id="rangoTxt"></div>
 </div>
-
-<nav class="tabs" role="tablist">
-  <button class="tab on" data-v="resumen" role="tab">Resumen</button>
-  <button class="tab" data-v="ingresos" role="tab">Ingresos</button>
-  <button class="tab" data-v="despacho" role="tab">Despacho</button>
-  <button class="tab" data-v="firma" role="tab">Revisión y firma</button>
-  <button class="tab" data-v="pendientes" role="tab">Pendientes y vencidos</button>
-</nav>
 
 <main class="cuerpo" id="cuerpo"><div class="cargando">Cargando datos de la planilla…</div></main>
 <div class="pie" id="pie"></div>
@@ -563,6 +570,7 @@ function render(){
   var R=filtrar();
   var filtros=[st.rev&&('revisor '+st.rev),st.desp&&('despachante '+st.desp),st.fuero&&('fuero '+st.fuero),st.juz&&('Jdo. '+st.juz)].filter(Boolean);
   $('btnFiltros').textContent='Filtros'+(filtros.length?' ('+filtros.length+')':'');
+  $('periodo').title=P.t;
   $('rangoTxt').innerHTML='<b>'+esc(P.t)+'</b>'+(filtros.length?' · '+esc(filtros.join(' · ')):'');
   document.querySelectorAll('.tab').forEach(function(b){ b.classList.toggle('on', b.dataset.v===vistaActual()); });
   document.body.classList.toggle('partida',vistaActual()==='partido');
