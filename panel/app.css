@@ -72,6 +72,7 @@ main{flex:1;overflow:auto;padding:22px 24px 40px;outline:0}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
 .tab{border:0;background:none;padding:9px 14px;font-weight:600;color:var(--ink2);border-bottom:3px solid transparent;margin-bottom:-1px}
 .tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--gold)}
+.fila-h>.gris{flex:1;min-width:240px}
 .fila-h{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
 .fila-h .der{margin-left:auto}
 input[type=text],input[type=search],input[type=email],select{height:36px;border:1px solid #aeb6c2;border-radius:8px;padding:0 10px;background:var(--card);width:100%}
@@ -102,6 +103,8 @@ tr.baja td{opacity:.6}
 .ficha label.c{display:block;font-weight:600;font-size:13px}
 .ficha label.c input,.ficha label.c select{margin-top:4px;font-weight:400;font-size:14px}
 .ancho{grid-column:1/-1}
+fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:10px 14px 14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+legend{font-weight:600;font-size:13px;padding:0 5px}
 .ficha .pie{border-top:1px solid var(--line);padding:14px 22px;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 .ficha .err{flex-basis:100%;color:var(--crit-ink);background:var(--crit-bg);border-radius:8px;padding:9px 12px}
 .nota-flot{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#14213d;color:#fff;border-radius:8px;padding:10px 16px;z-index:30;max-width:92vw}

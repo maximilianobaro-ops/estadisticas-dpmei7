@@ -17,7 +17,7 @@ var CFG = {
 
 var ROL_FIJO = 'Administrador'; // el único que no se puede renombrar ni borrar
 var NIVELES = ['Sin acceso', 'Lo propio', 'Solo ausencias', 'Ver todo', 'Ver y editar']; // de menor a mayor
-var CAMPOS = ['Apellido', 'Nombres', 'Alias', 'Cargo', 'Estado', 'Cuenta de Google', 'Correo MPD', 'Rol', 'Nick Despacho', 'Nick Firma', 'A confirmar'];
+var CAMPOS = ['Apellido', 'Nombres', 'Alias', 'Cargo', 'Estado', 'Cuenta de Google', 'Correo MPD', 'Roles', 'Nick Despacho', 'Nick Firma', 'A confirmar'];
 var SECCION_USUARIOS = 'Usuarios y permisos';
 
 /** Error con un mensaje que se le puede mostrar al usuario. */
@@ -71,16 +71,27 @@ function identificar_(correo) {
   var p = padron.personas.filter(function (x) { return x['Cuenta de Google'].toLowerCase() === correo && x.Estado === 'Activo'; })[0];
   var negado = 'Tu cuenta (' + correo + ') no está habilitada para usar el panel.';
   if (!p) throw aviso_(negado, { reingresar: true });
-  var rol = padron.roles.filter(function (r) { return r.nombre === p.Rol; })[0];
-  var secciones = rol ? padron.secciones.map(function (s) { return { seccion: s, nivel: rol.niveles[s] }; }).filter(function (s) { return NIVELES.indexOf(s.nivel) > 0; }) : [];
-  if (CFG.SOLO_ADMINISTRADORES && !(rol && rol.niveles[SECCION_USUARIOS] === 'Ver y editar')) throw aviso_('El panel todavía está en prueba. Te van a avisar cuando esté disponible.', { reingresar: true });
+  var secciones = accesos_(padron, p.roles);
+  if (CFG.SOLO_ADMINISTRADORES && !administra_(padron, p.roles)) throw aviso_('El panel todavía está en prueba. Te van a avisar cuando esté disponible.', { reingresar: true });
   return {
     correo: correo, persona: p, padron: padron,
     perfil: {
-      usuario: { id: p.ID, nombre: p.Nombres, apellido: p.Apellido, alias: p.Alias, cargo: p.Cargo, rol: p.Rol },
+      usuario: { id: p.ID, nombre: p.Nombres, apellido: p.Apellido, alias: p.Alias, cargo: p.Cargo, roles: p.roles },
       secciones: secciones, enPrueba: CFG.SOLO_ADMINISTRADORES
     }
   };
+}
+
+/** Suma los accesos de varios roles: por sección, todos los niveles y el más alto. */
+function accesos_(padron, nombres) {
+  var roles = padron.roles.filter(function (r) { return nombres.indexOf(r.nombre) >= 0; });
+  return padron.secciones.map(function (s) {
+    var niveles = NIVELES.filter(function (n, i) { return i > 0 && roles.some(function (r) { return r.niveles[s] === n; }); });
+    return { seccion: s, nivel: niveles[niveles.length - 1] || 'Sin acceso', niveles: niveles };
+  }).filter(function (s) { return s.niveles.length; });
+}
+function administra_(padron, nombres) {
+  return accesos_(padron, nombres).some(function (s) { return s.seccion === SECCION_USUARIOS && s.nivel === 'Ver y editar'; });
 }
 
 function exigir_(ctx, seccion, nivel) {
@@ -101,13 +112,14 @@ function leerPadron_() {
     ranges: ["'Personas'!A1:Z", "'Permisos'!A1:Z"], valueRenderOption: 'UNFORMATTED_VALUE'
   }).valueRanges;
   var v = r[0].values || [], cab = (v[0] || []).map(texto_);
-  ['ID', 'Estado', 'Cuenta de Google', 'Rol'].forEach(function (c) {
+  ['ID', 'Estado', 'Cuenta de Google', 'Roles'].forEach(function (c) {
     if (cab.indexOf(c) < 0) throw new Error('Falta la columna "' + c + '" en Personas.');
   });
   var personas = [];
   for (var i = 1; i < v.length; i++) {
     var o = { fila: i + 1 };
     cab.forEach(function (c, j) { if (c) o[c] = texto_(v[i][j]); });
+    o.roles = lista_(o.Roles); // en la celda van separados por coma
     if (o.ID) personas.push(o);
   }
   // Permisos: una fila por rol y una columna por sección. La tabla termina en la primera fila vacía.
@@ -121,6 +133,7 @@ function leerPadron_() {
   return { cab: cab, filas: v.length, personas: personas, secciones: secciones, roles: roles };
 }
 
+function lista_(t) { return texto_(t).split(',').map(texto_).filter(String); }
 function texto_(x) { return x === null || x === undefined ? '' : String(x).trim(); }
 function letra_(i) { return i < 26 ? String.fromCharCode(65 + i) : letra_(Math.floor(i / 26) - 1) + letra_(i % 26); }
 function nombre_(p) { return p.ID + ' ' + p.Apellido + ', ' + p.Nombres; }
@@ -168,7 +181,11 @@ function guardarPersona_(ctx, b) {
 
   if (!queda('Apellido') || !queda('Nombres')) throw aviso_('Completá apellido y nombres.');
   if (['Activo', 'Inactivo'].indexOf(queda('Estado')) < 0) throw aviso_('El estado tiene que ser Activo o Inactivo.');
-  if (cambios.Rol && !pad.roles.some(function (r) { return r.nombre === cambios.Rol; })) throw aviso_('Ese rol ya no existe. Actualizá la página.', { conflicto: true });
+  if (cambios.Roles) {
+    var pedidos = lista_(cambios.Roles), validos = pad.roles.map(function (r) { return r.nombre; }).filter(function (n) { return pedidos.indexOf(n) >= 0; });
+    if (validos.length !== pedidos.length) throw aviso_('Alguno de esos roles ya no existe. Actualizá la página.', { conflicto: true });
+    cambios.Roles = validos.join(', ');
+  }
   ['Cuenta de Google', 'Correo MPD'].forEach(function (c) {
     if (!cambios[c]) return;
     cambios[c] = cambios[c].toLowerCase();
@@ -176,8 +193,8 @@ function guardarPersona_(ctx, b) {
     var otro = pad.personas.filter(function (x) { return x !== p && x[c].toLowerCase() === cambios[c]; })[0];
     if (otro) throw aviso_('Ese correo ya lo tiene ' + otro.Nombres + ' ' + otro.Apellido + '.');
   });
-  if (!alta && p.ID === ctx.persona.ID && (queda('Estado') !== 'Activo' || queda('Rol') !== p.Rol || queda('Cuenta de Google').toLowerCase() !== ctx.correo)) {
-    throw aviso_('No podés cambiar tu propio rol, estado ni cuenta, para que no te quedes sin acceso. Tiene que hacerlo otro administrador.');
+  if (!alta && p.ID === ctx.persona.ID && (queda('Estado') !== 'Activo' || !administra_(pad, lista_(queda('Roles'))) || queda('Cuenta de Google').toLowerCase() !== ctx.correo)) {
+    throw aviso_('No podés quitarte tu propio acceso de administrador ni cambiar tu cuenta. Tiene que hacerlo otro administrador.');
   }
 
   var fila = p.fila;
@@ -198,7 +215,7 @@ function guardarPersona_(ctx, b) {
   return listarUsuarios_(identificar_(ctx.correo));
 }
 
-function describir_(c) { return (c['Cuenta de Google'] || 'sin cuenta') + ' · ' + (c.Rol || 'sin rol'); }
+function describir_(c) { return (c['Cuenta de Google'] || 'sin cuenta') + ' · ' + (c.Roles || 'sin rol'); }
 function hojaId_(titulo) {
   return Sheets.Spreadsheets.get(padronId_(), { fields: 'sheets.properties' }).sheets.filter(function (h) { return h.properties.title === titulo; })[0].properties.sheetId;
 }
@@ -230,7 +247,8 @@ function guardarPermiso_(ctx, b) {
   exigir_(ctx, SECCION_USUARIOS, 'Ver y editar');
   var r = rolDe_(ctx, b.rol), col = ctx.padron.secciones.indexOf(b.seccion);
   if (col < 0 || NIVELES.indexOf(b.nivel) < 0) throw aviso_('Permiso desconocido.');
-  if (b.seccion === SECCION_USUARIOS && (r.nombre === ROL_FIJO || r.nombre === ctx.persona.Rol)) throw aviso_('Este acceso no se puede cambiar, para que siempre quede alguien que administre el panel.');
+  var otros = ctx.persona.roles.filter(function (n) { return n !== r.nombre; });
+  if (b.seccion === SECCION_USUARIOS && (r.nombre === ROL_FIJO || (b.nivel !== 'Ver y editar' && !administra_(ctx.padron, otros)))) throw aviso_('Este acceso no se puede cambiar, para que siempre quede alguien que administre el panel.');
   if (b.antes !== r.niveles[b.seccion]) throw aviso_('Ese permiso cambió mientras lo editabas. Actualizá y volvé a intentar.', { conflicto: true });
   if (b.nivel !== b.antes) {
     Sheets.Spreadsheets.Values.update({ values: [[b.nivel]] }, padronId_(), "'Permisos'!" + letra_(col + 1) + r.fila, { valueInputOption: 'RAW' });
@@ -244,13 +262,16 @@ function guardarRol_(ctx, b) {
   exigir_(ctx, SECCION_USUARIOS, 'Ver y editar');
   var pad = ctx.padron, nombre = texto_(b.nombre).replace(/\s+/g, ' '), r = b.rol ? rolDe_(ctx, b.rol) : null;
   if (!nombre || nombre.length > 40) throw aviso_('El nombre del rol tiene que tener entre 1 y 40 caracteres.');
+  if (nombre.indexOf(',') >= 0) throw aviso_('El nombre del rol no puede llevar comas.');
   if (pad.roles.some(function (x) { return x !== r && x.nombre.toLowerCase() === nombre.toLowerCase(); })) throw aviso_('Ya existe un rol con ese nombre.');
   if (r) {
     if (r.nombre === ROL_FIJO) throw aviso_('El rol ' + ROL_FIJO + ' no se puede renombrar.');
     if (r.nombre === nombre) return listarUsuarios_(ctx);
-    var col = letra_(pad.cab.indexOf('Rol'));
+    var col = letra_(pad.cab.indexOf('Roles'));
     Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'RAW', data: [{ range: "'Permisos'!A" + r.fila, values: [[nombre]] }].concat(
-      pad.personas.filter(function (p) { return p.Rol === r.nombre; }).map(function (p) { return { range: "'Personas'!" + col + p.fila, values: [[nombre]] }; })) }, padronId_());
+      pad.personas.filter(function (p) { return p.roles.indexOf(r.nombre) >= 0; }).map(function (p) {
+        return { range: "'Personas'!" + col + p.fila, values: [[p.roles.map(function (n) { return n === r.nombre ? nombre : n; }).join(', ')]] };
+      })) }, padronId_());
     registrar_(ctx, [['Cambio de nombre de rol', 'Rol ' + nombre, r.nombre, nombre]]);
   } else {
     var base = b.copiar ? rolDe_(ctx, b.copiar) : null, fila = pad.roles.length + 2;
@@ -267,8 +288,8 @@ function borrarRol_(ctx, b) {
   exigir_(ctx, SECCION_USUARIOS, 'Ver y editar');
   var r = rolDe_(ctx, b.rol);
   if (r.nombre === ROL_FIJO) throw aviso_('El rol ' + ROL_FIJO + ' no se puede borrar.');
-  var n = ctx.padron.personas.filter(function (p) { return p.Rol === r.nombre; }).length;
-  if (n) throw aviso_('No se puede borrar: ' + (n === 1 ? 'hay 1 persona' : 'hay ' + n + ' personas') + ' con este rol, contando inactivos. Asignales otro primero.');
+  var n = ctx.padron.personas.filter(function (p) { return p.roles.indexOf(r.nombre) >= 0; }).length;
+  if (n) throw aviso_('No se puede borrar: ' + (n === 1 ? 'hay 1 persona' : 'hay ' + n + ' personas') + ' con este rol, contando inactivos. Quitáselo primero.');
   Sheets.Spreadsheets.batchUpdate({ requests: [{ deleteDimension: { range: { sheetId: hojaId_('Permisos'), dimension: 'ROWS', startIndex: r.fila - 1, endIndex: r.fila } } }] }, padronId_());
   registrar_(ctx, [['Rol borrado', 'Rol ' + r.nombre, ctx.padron.secciones.filter(function (s) { return r.niveles[s] !== 'Sin acceso'; }).map(function (s) { return s + ': ' + r.niveles[s]; }).join('; '), '']]);
   return listarUsuarios_(identificar_(ctx.correo));
