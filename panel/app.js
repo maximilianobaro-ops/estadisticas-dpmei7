@@ -929,7 +929,7 @@ function selectorA(a) {
   function grupo(t, l) { return l.length ? '<optgroup label="' + t + '">' + l.map(op).join('') + '</optgroup>' : ''; }
   var libres = datosA.personas.filter(function (p) { return !impideA(a, p.id); }), no = datosA.personas.filter(function (p) { return impideA(a, p.id); });
   if (a.asignado && a.asignado !== 'NO' && !personaA(a.asignado)) no.unshift({ id: a.asignado, alias: a.quien });
-  return '<select data-q="' + esc(a.id) + '" aria-label="Quién va a la de las ' + hm(a.Hora) + '"><option value="">' + (a.asignado ? 'Sin asignar' : 'Elegir a otro…') + '</option><option value="NO"' + (a.asignado === 'NO' ? ' selected' : '') + '>No vamos</option>' +
+  return '<select data-q="' + esc(a.id) + '" aria-label="Quién va a la de las ' + hm(a.Hora) + '"><option value="">' + ((datosA.propuesta[a.id] || {}).persona ? 'Elegir a otro…' : 'Sin asignar') + '</option><option value="NO"' + (a.asignado === 'NO' ? ' selected' : '') + '>No vamos</option>' +
     grupo('Libres', libres.filter(function (p) { return p.grupo < 2; })) + grupo('Libres, resto del equipo', libres.filter(function (p) { return p.grupo === 2; })) + grupo('Con algún impedimento', no) + '</select>';
 }
 
