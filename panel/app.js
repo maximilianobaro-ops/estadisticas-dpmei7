@@ -127,7 +127,7 @@ function avisoDe(id) { return id === 'audiencias' ? avisoAudiencias() : id === '
 /** Vuelve a dibujar los avisos del menú y de Inicio si cambiaron. */
 var avisosVistos = '';
 function avisos() {
-  var t = JSON.stringify(visibles().map(function (s) { return avisoDe(s.id); }));
+  var t = JSON.stringify(visibles().map(function (s) { return avisoDe(s.id); }).concat(lecturaActiva()));
   if (t === avisosVistos) return;
   avisosVistos = t; dibujarMenu(); if (actual() === 'inicio') inicio();
 }
@@ -136,10 +136,18 @@ function vigilarMesa(siPasaron) {
   if (perfil && permiso('mesa') && actual() !== 'mesa' && !m.ocupado && !document.hidden && Date.now() - mesaLeida > siPasaron) { mesaLeida = Date.now(); pedirMesa(true); }
 }
 setInterval(function () { vigilarMesa(290000); }, 60000);
+/** Lectura del correo en esta PC: 'bien' si está encendida y funcionando, 'mal' si está encendida pero no puede leer, '' si está apagada o no hay extensión. */
+function lecturaActiva() {
+  var l, d = document.documentElement.dataset; if (!d.mesaEntradas || !permiso('mesa')) return '';
+  try { l = JSON.parse(d.mesaLectura); } catch (e) { return ''; }
+  return !l.carga ? '' : l.corriendo || l.webmail && !l.error ? 'bien' : 'mal';
+}
+var DICE_LECTURA = { bien: 'Lectura del correo activa en esta PC', mal: 'Lectura del correo encendida, pero sin funcionar: revisá el webmail' };
+function luz(id) { var x = id === 'mesa' && lecturaActiva(); return x ? '<span class="luz ' + x + '" role="img" aria-label="' + DICE_LECTURA[x] + '"></span>' : ''; }
 function punto(a) { return a ? '<span class="punto ' + a.clase + '"></span>' : ''; }
 function opcion(s, corto) {
   var on = s.id === actual(), a = avisoDe(s.id);
-  return '<a class="op' + (on ? ' on' : '') + '" href="#' + s.id + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(s.nombre + (a ? ' · ' + a.texto : '')) + '"><span class="ic">' + icono(s.id) + punto(a) + '</span><span class="t">' + esc(corto && s.corto || s.nombre) + (a ? '<small class="' + a.clase + '">' + esc(a.texto) + '</small>' : '') + '</span></a>';
+  return '<a class="op' + (on ? ' on' : '') + '" href="#' + s.id + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(s.nombre + (a ? ' · ' + a.texto : '') + (s.id === 'mesa' && lecturaActiva() ? ' · ' + DICE_LECTURA[lecturaActiva()] : '')) + '"><span class="ic">' + icono(s.id) + punto(a) + luz(s.id) + '</span><span class="t">' + esc(corto && s.corto || s.nombre) + (a ? '<small class="' + a.clase + '">' + esc(a.texto) + '</small>' : '') + '</span></a>';
 }
 function dibujarMenu() {
   var v = visibles(), plegado = guardado(CLAVE_PLEGADO) === '1';
@@ -178,7 +186,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=26"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=27"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -201,7 +209,7 @@ function inicio() {
     '<p class="sub">' + esc(fecha.charAt(0).toUpperCase() + fecha.slice(1)) + '</p>' +
     (secs.length ? '<div class="accesos">' + secs.map(function (s) {
       var a = avisoDe(s.id);
-      return '<a class="acceso" href="#' + s.id + '"><span class="ic">' + icono(s.id) + punto(a) + '</span><span><b>' + esc(s.nombre) + '</b><span class="d">' + esc(s.desc) + '</span>' + (a ? '<span class="pill ' + (a.clase === 'ya' ? 'fuerte' : 'warn') + '">' + esc(a.texto) + '</span>' : s.lista ? '' : '<span class="pill">En preparación</span>') + '</span></a>';
+      return '<a class="acceso" href="#' + s.id + '"><span class="ic">' + icono(s.id) + punto(a) + luz(s.id) + '</span><span><b>' + esc(s.nombre) + '</b><span class="d">' + esc(s.desc) + '</span>' + (a ? '<span class="pill ' + (a.clase === 'ya' ? 'fuerte' : 'warn') + '">' + esc(a.texto) + '</span>' : s.lista ? '' : '<span class="pill">En preparación</span>') + '</span></a>';
     }).join('') + '</div>' : '<div class="vacio"><b>Todavía no tenés secciones asignadas</b><p>Pedile al administrador del panel que te asigne un rol.</p></div>');
 }
 
@@ -633,6 +641,7 @@ function configurarM(cfg) {
 document.addEventListener('mesa-prueba', function () { if ($('pruebaM')) { $('pruebaM').textContent = document.documentElement.dataset.mesaPrueba; $('probarM').disabled = false; } });
 var lecturaVista = '';
 document.addEventListener('mesa-lectura', function () {
+  if (perfil) avisos();
   if (!perfil || actual() !== 'mesa' || !datosM) return;
   lecturaM();
   var l; try { l = JSON.parse(document.documentElement.dataset.mesaLectura); } catch (e) { return; }

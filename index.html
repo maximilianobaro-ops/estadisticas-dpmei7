@@ -654,7 +654,7 @@ function vDespacho(R,P){
 function vFirma(R,P){
   var per={};
   function g(k){ return per[k]=per[k]||{k:k,firma:0,obs:0,fir:0,dem:[],espera:[],venc:0}; }
-  R.forEach(function(r){ var k=r.destino, o; if(!k){ if(!EN||!r.pend) return; k='Sin destino'; }
+  R.forEach(function(r){ var k=r.destino, o; if(!k){ if(!EN||!r.pend) return; k=r.rev==='Sin revisor fijo'?'Sin destino':r.rev+' (previsto)'; }
     if(r.pase!=null&&r.pase>=0&&en(r.pase,P)){ o=g(k); o.fir++; var dm=r.pase-r.afirmar; if(r.afirmar!=null&&dm>=0&&dm<200) o.dem.push(dm); }
     if(r.pend&&r.estado==='A la firma'){ o=g(k); o.firma++; o.espera.push(HOY-r.afirmar); if(r.venc) o.venc++; }
     if(r.pend&&r.estado==='Observado'){ o=g(k); o.obs++; }
@@ -664,7 +664,7 @@ function vFirma(R,P){
   function th(k,t,izq){ return '<th data-ord="F:'+k+'" class="'+(izq?'izq':'')+'">'+t+(o.k===k?' <span class="ord">'+(o.d>0?'▲':'▼')+'</span>':'')+'</th>'; }
   var tf=L.reduce(function(s,o){s.f+=o.firma;s.fi+=o.fir;s.o+=o.obs;s.v+=o.venc;s.d=s.d.concat(o.dem);return s;},{f:0,fi:0,o:0,v:0,d:[]});
   var h='<div class="kpis">'+kpi('A la firma hoy',nf(tf.f),nf(tf.v)+' con plazo vencido','gold')+kpi('Firmados',nf(tf.fi),esc(P.t),'good')+kpi('Demora media de firma',(media(tf.d)==null?'—':String(media(tf.d)).replace('.',','))+' d','a la firma → pase a mesa')+kpi('Observados hoy',nf(tf.o),'devueltos al despachante','warn')+'</div>';
-  h+='<div class="card"><h3>Revisión y firma por destino</h3><div class="nota">Según la columna Destino. "Angie → Dra." = visa Angie y firma la Defensora.</div><div class="tabla-wrap"><table><thead><tr>'+
+  h+='<div class="card"><h3>Revisión y firma por destino</h3><div class="nota">Según la columna Destino. "Angie → Dra." = visa Angie y firma la Defensora.'+(EN?' "Previsto" = todavía no tiene Destino cargado; se toma el que corresponde según Gestión.':'')+'</div><div class="tabla-wrap"><table><thead><tr>'+
     th('k','Destino',1)+th('firma','A la firma')+th('esp','Espera máx.')+th('venc','Vencidos')+th('obs','Observados')+th('fir','Firmados')+th('dm','Demora media')+'</tr></thead><tbody>'+
     L.map(function(o){ return '<tr><td><b>'+esc(o.k)+'</b></td><td>'+nf(o.firma)+'</td><td>'+(o.esp==null?'—':o.esp+' d')+'</td><td class="'+(o.venc?'num-crit':'')+'">'+nf(o.venc)+'</td><td>'+nf(o.obs)+'</td><td>'+nf(o.fir)+'</td><td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td></tr>'; }).join('')+
     '</tbody></table></div></div>';
