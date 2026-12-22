@@ -1110,11 +1110,15 @@ function buscarMailAud(manual) {
         });
       }, Promise.resolve()).then(function () {
         if (!d.conDrive) return;
-        var faltan = []; r.correos.forEach(function (c) { (ya[c.msg] || []).forEach(function (n) { var x = c.adjuntos.filter(function (y) { return y.nombre === n; })[0]; if (x) faltan.push({ msg: c.msg, nombre: n, id: x.id }); }); });
+        var faltan = []; r.correos.slice().sort(function (a, b) { return String(b.recibido).localeCompare(String(a.recibido)); }).forEach(function (c) { // primero las del mail más reciente
+          (ya[c.msg] || []).forEach(function (n) { var x = c.adjuntos.filter(function (y) { return y.nombre === n; })[0]; if (x) faltan.push({ msg: c.msg, nombre: n, id: x.id }); }); });
         return faltan.reduce(function (cadena, x, i) {
           return cadena.then(function () {
             diceCorreoA('Guardando fichas: ' + (i + 1) + ' de ' + faltan.length + '…');
-            return aExtensionAud('audiencias-adjunto', { id: x.id }, 120000).then(function (y) { return pedirA('audienciasFicha', { msg: x.msg, nombre: x.nombre, datos: y.datos }); }).then(alDiaA, function (e) { if (e.reingresar) throw e; fallas++; console.warn(x.nombre + ': ' + e.message); });
+            return aExtensionAud('audiencias-adjunto', { id: x.id }, 120000).then(function (y) {
+              function subir() { return pedirA('audienciasFicha', { msg: x.msg, nombre: x.nombre, datos: y.datos }); }
+              return subir().catch(function (e) { if (e.reingresar) throw e; return new Promise(function (ok) { setTimeout(ok, 15000); }).then(subir); }); // Google a veces rechaza muchos pedidos seguidos
+            }).then(alDiaA, function (e) { if (e.reingresar) throw e; fallas++; console.warn(x.nombre + ': ' + e.message); });
           });
         }, Promise.resolve());
       });
