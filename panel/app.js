@@ -991,11 +991,12 @@ function resumenA(l, n) {
       '<span class="der">' + (ed && n ? '<button type="button" class="btn ok" id="todasA">Confirmar reparto (' + n + ')</button> ' : '') + '<button type="button" class="btn" id="wspA">Copiar para WhatsApp</button></span></div>' : '');
 }
 function enlaceA(url, t, cl) { return /^https:\/\//.test(url) ? '<a' + (cl ? ' class="' + cl + '"' : '') + ' target="_blank" rel="noopener" href="' + esc(url) + '">' + t + '</a>' : t; }
+/** Dirección del juzgado o indicación escrita: lo que no es un enlace para conectarse. */
+function lugarA(a) { return /^(Zoom \d+$|https:\/\/)/.test(a['Conexión']) ? '' : a['Conexión']; }
 function conexionA(a) {
   var c = a['Conexión'], z = c.match(/^Zoom (\d+)$/), r = '';
   if (z) r = enlaceA('https://zoom.us/j/' + z[1], 'Entrar a Zoom', 'btn mini pri');
   else if (/^https:\/\//.test(c)) r = enlaceA(c, /meet\.google/.test(c) ? 'Entrar a Meet' : 'Entrar', 'btn mini pri');
-  else if (c) r = '<span>' + esc(c) + '</span>';
   if (z) r += ' <button type="button" class="lnk cod" data-copiar="' + z[1] + '" title="Copiar el ID">ID ' + z[1].replace(/(\d{3})(\d{3,4})(\d{4})$/, '$1 $2 $3') + '</button>';
   if (a['Código']) r += ' <button type="button" class="lnk cod" data-copiar="' + esc(a['Código']) + '" title="Copiar el código">Código ' + esc(a['Código']) + '</button>';
   return r;
@@ -1009,10 +1010,10 @@ function listaA(todas) {
       (p ? '<p class="motivo">' + esc(p.motivo) + '</p>' : mal ? '<p class="motivo mal">Atención: ' + esc(a.quien) + ', ' + esc(mal) + '.</p>' : '') : a.asignado ? '<span class="pill ' + (a.mia ? 'fuerte' : a.asignado === 'NO' ? '' : 'info') + '">' + esc(a.mia ? 'Vas vos' : a.quien) + '</span>' : '<span class="pill">Sin asignar</span>';
     var orden = a.archivos.map(function (x) { return { x: x, anexo: (x.nombre.match(/anexo\s*\d*(?=\.\w+$|\s*$)/i) || [''])[0].replace(/\s+/g, ' ').toLowerCase() }; }).sort(function (p, q) { return p.anexo.localeCompare(q.anexo, 'es', { numeric: true }); }), sinAnexo = 0;
     var fichas = orden.map(function (o) { return enlaceA(o.x.enlace, o.anexo ? 'A' + esc(o.anexo.slice(1)) : ++sinAnexo > 1 ? 'Ficha ' + sinAnexo : 'Ver ficha', 'btn mini'); }).join(' ') || (a.Ficha === 'Pendiente' ? '<span class="pill crit">Ficha pendiente</span>' : a.Ficha === 'Hay' ? '<span class="pill">Ficha en el mail</span>' : '');
-    return '<article class="aud' + (hora ? ' con-hora' : '') + (pasada ? ' pasada' : '') + (a.asignado === 'NO' ? ' no' : '') + (a.mia ? ' mia' : '') + '"><div class="hora">' + hm(a.Hora) + '<span class="pill ' + (a.Modalidad === 'Virtual' ? 'info' : a.Modalidad === 'Presencial' ? 'good' : 'warn') + '">' + esc(a.Modalidad) + '</span></div><div class="cuerpo-a"><h3>' + (a.Juzgado ? '<span class="juz">Jdo. ' + esc(a.Juzgado) + '</span>' : '') + (a['Expte.'] ? '<span class="nro">' + esc(a['Expte.']) + '</span>' : '') + '<span class="car">' + esc(a['Carátula']) + (ed ? ' <button type="button" class="ico" data-ed="' + esc(a.id) + '" title="Corregir" aria-label="Corregir la de las ' + hm(a.Hora) + '">✎</button>' : '') + '</span></h3>' +
+    return '<article class="aud' + (hora ? ' con-hora' : '') + (pasada ? ' pasada' : '') + (a.asignado === 'NO' ? ' no' : '') + (a.mia ? ' mia' : '') + '"><div class="hora">' + hm(a.Hora) + '<span class="pill ' + (a.Modalidad === 'Virtual' ? 'info' : a.Modalidad === 'Presencial' ? 'good' : 'warn') + '">' + esc(a.Modalidad) + '</span>' + (a.Juzgado ? '<span class="juz">Jdo. ' + esc(a.Juzgado) + '</span>' : '') + (lugarA(a) ? '<span class="lugar">' + esc(lugarA(a)) + '</span>' : '') + (a['Teléfono'] ? '<span class="lugar">Tel. ' + a['Teléfono'].split(' / ').map(function (t) { return '<span class="tel">' + esc(t) + '</span>'; }).join(' / ') + '</span>' : '') +
+      '</div><div class="cuerpo-a"><h3>' + (a['Expte.'] ? '<span class="nro">' + esc(a['Expte.']) + '</span>' : '') + '<span class="car"><span class="tit">' + esc(a['Carátula']) + '</span>' + (a.Despachante ? ' <span class="desp" title="Despachante">(' + esc(a.Despachante) + ')</span>' : '') + (ed ? ' <button type="button" class="ico" data-ed="' + esc(a.id) + '" title="Corregir" aria-label="Corregir la de las ' + hm(a.Hora) + '">✎</button>' : '') + '</span></h3>' +
       (a.Objeto ? '<div class="meta">' + esc(a.Objeto) + '</div>' : '') +
       '<div class="meta">' + [conexionA(a), fichas].filter(Boolean).join('') + '</div>' +
-      '<div class="meta gris">' + [a.Despachante && 'Despacha ' + esc(a.Despachante), a['Teléfono'] && 'Tel. ' + esc(a['Teléfono'])].filter(Boolean).join(' · ') + '</div>' +
       (a['Observación'] ? '<p class="obs">' + esc(a['Observación']) + '</p>' : '') + (a.revisar.length ? '<p class="obs alerta">⚠ ' + a.revisar.map(esc).join('. ') + '</p>' : '') +
       '</div><div class="quien-a">' + quien + '</div></article>';
   }).join('') + '</div>';
