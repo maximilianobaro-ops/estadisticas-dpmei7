@@ -6,7 +6,7 @@
  */
 
 var CFG = {
-  // ID del padrón: propiedad de script "padronId" (Configuración del proyecto → Propiedades).
+  // ID de las planillas: propiedades de script "padronId" y "mesaId" (Configuración del proyecto → Propiedades).
   CLIENT_ID: '712318095805-kn9nb8vd23uai5bb4dv5an1diet29stv.apps.googleusercontent.com',
   DIAS_SESION: 30,
   // Etapa de prueba: solo entran quienes pueden editar Usuarios y permisos. Poner en false para abrirlo a la oficina.
@@ -22,6 +22,7 @@ var SECCION_USUARIOS = 'Usuarios y permisos';
 var SECCION_HO = 'Home office y turnos';
 var SECCION_LIC = 'Licencias', HOJA_LICENCIAS = 'Licencias';
 var CAMPOS_LIC = ['Motivo', 'Desde', 'Hasta', 'Resolución', 'Enlace', 'Observaciones']; // en la hoja van después de ID, ID persona y Persona
+var SECCION_MESA = 'Mesa de Entradas', HOJA_BANDEJA = 'Bandeja';
 var DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 var COL_HO = 'Home office', COL_HO_TURNO = 'Home office en turno'; // columnas de Personas, con los días separados por coma
 var HOJA_FECHAS = 'Turnos y feriados', HOJA_CAMBIOS = 'Cambios de home office';
@@ -67,6 +68,7 @@ var ACCIONES = {
   guardarCambio: function (ctx, b) { return editarHomeOffice_(ctx, b, guardarCambio_); },
   agregarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, agregarFecha_); },
   borrarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, borrarFecha_); },
+  mesa: function (ctx) { exigir_(ctx, SECCION_MESA, 'Lo propio'); return verMesa_(ctx); },
   licencias: function (ctx) { exigir_(ctx, SECCION_LIC, 'Lo propio'); return verLicencias_(ctx); },
   guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
   borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); }
@@ -434,6 +436,39 @@ function borrarFecha_(ctx, b) {
   if (!f) throw aviso_('Esa fecha ya no está. Actualizá la página.', { conflicto: true });
   borrarFila_(HOJA_FECHAS, f.fila);
   registrar_(ctx, [['Fecha borrada', f.tipo, fecha_(f.desde).texto + ' al ' + fecha_(f.hasta).texto + (f.detalle ? ' · ' + f.detalle : ''), '']]);
+}
+
+/* ===== Mesa de Entradas ===== */
+
+/**
+ * Resumen de la Bandeja que carga la extensión del webmail. Solo lectura.
+ * Devuelve los expedientes pendientes y los recibidos hoy; con "Lo propio", solo los que despacha quien consulta.
+ */
+function verMesa_(ctx) {
+  var id = PropertiesService.getScriptProperties().getProperty('mesaId');
+  if (!id) throw aviso_('Todavía no está conectada la planilla de ingresos.');
+  var nivel = ctx.perfil.secciones.filter(function (s) { return s.seccion === SECCION_MESA; })[0].nivel;
+  var todos = NIVELES.indexOf(nivel) >= NIVELES.indexOf('Ver todo'), nick = ctx.persona['Nick Despacho'];
+  var hoy = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd'), ultimo = '', filas = [];
+  var v = Sheets.Spreadsheets.Values.get(id, "'" + HOJA_BANDEJA + "'!A2:P", { valueRenderOption: 'UNFORMATTED_VALUE' }).values || [];
+  v.forEach(function (f) {
+    var rec = momento_(f[1]), estado = texto_(f[0]) || 'Pendiente', pend = estado === 'Pendiente' && !texto_(f[15]);
+    if (!rec && !texto_(f[3])) return;
+    if (rec > ultimo) ultimo = rec;
+    if (!pend && rec.slice(0, 10) !== hoy) return;
+    var o = { estado: estado, pendiente: pend, recibido: rec, juz: texto_(f[2]), nro: texto_(f[3]), caratula: texto_(f[4]), urgente: /^s[ií]/i.test(texto_(f[5])), despacha: texto_(f[6]), vence: iso_(f[7]) };
+    if (todos || (nick && o.despacha === nick)) filas.push(o);
+  });
+  return {
+    hoy: hoy, ultimo: ultimo, filas: filas,
+    prueba: /prueba/i.test(Sheets.Spreadsheets.get(id, { fields: 'properties.title' }).properties.title)
+  };
+}
+/** Fecha y hora de una celda como 'aaaa-mm-dd hh:mm'. */
+function momento_(v) {
+  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 1440) * 60000).toISOString().slice(0, 16).replace('T', ' ');
+  var m = texto_(v).match(/^(\d{1,2}\/\d{1,2}\/\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  return m ? iso_(m[1]) + (m[2] ? ' ' + ('0' + m[2]).slice(-2) + ':' + m[3] : '') : '';
 }
 
 /* ===== Licencias ===== */
