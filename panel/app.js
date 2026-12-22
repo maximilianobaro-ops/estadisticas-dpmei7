@@ -16,7 +16,10 @@ var ICONOS = {
   estadisticas: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',
   usuarios: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M18 15c2.500.700 4 2.600 4 6"/>',
   mas: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-  plegar: '<path d="M14 6l-6 6 6 6"/>'
+  plegar: '<path d="M14 6l-6 6 6 6"/>',
+  claro: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>',
+  oscuro: '<path d="M20 14.500A8 8 0 019.500 4 8 8 0 1020 14.500z"/>',
+  auto: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/>'
 };
 // El nombre coincide con la columna "Sección" de la solapa Permisos.
 var SECCIONES = [
@@ -286,16 +289,20 @@ function verRegistro() {
 
 /* ===== Mesa de Entradas ===== */
 var FILTROS_M = [
-  ['hoy', 'Ingresaron hoy', function (f) { return f.recibido.slice(0, 10) === datosM.hoy; }, 'Hoy no ingresó ningún expediente.'],
   ['pend', 'Pendientes', function (f) { return f.pendiente; }, 'No quedan expedientes pendientes.'],
   ['urg', 'Urgentes', function (f) { return f.pendiente && urgenteM(f); }, 'No hay urgentes pendientes.'],
-  ['rev', 'A revisar', function (f) { return f.pendiente && faltan(f).length > 0; }, 'No hay expedientes con datos incompletos.']
+  ['rev', 'A revisar', function (f) { return f.pendiente && faltan(f).length > 0; }, 'No hay expedientes con datos incompletos.'],
+  ['hoy', 'Recibidos hoy', function (f) { return f.recibido.slice(0, 10) === datosM.hoy; }, 'Hoy no ingresó ningún expediente.'],
+  ['apr', 'Aprobados hoy', function (f) { return f.estado === 'Aprobado' && (f.pasado || '').slice(0, 10) === datosM.hoy; }, 'Hoy no se aprobó ningún expediente.'],
+  ['rech', 'Rechazados', function (f) { return f.estado === 'Rechazado'; }, 'No hay expedientes rechazados.']
 ];
 var m = { filtro: 'pend', buscar: '', juz: '', dias: 7, correo: null, abierto: false, sinTildar: {}, ocupado: false }, relojM = null;
 function urgenteM(f) { return /^s[ií]/i.test(f.urgente); }
 function faltan(f) { return [['juz', 'juzgado'], ['nro', 'número'], ['caratula', 'carátula'], ['despacha', 'despachante']].filter(function (c) { return !f[c[0]].trim(); }).map(function (c) { return c[1]; }); }
 function aprobable(f) { return f.pendiente && f.juz && f.nro && f.despacha; }
-function dm(iso) { return iso ? (+iso.slice(8, 10)) + '/' + (+iso.slice(5, 7)) : ''; }
+function dm(iso) { return iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : ''; }
+function estadoM(e) { return '<span class="pill est ' + ({ Pendiente: 'warn', Aprobado: 'good', Parcial: 'info' }[e] || '') + '">' + esc(e) + '</span>'; }
+function chipM(j) { return j ? '<span class="juz">Jdo. ' + esc(j) + '</span>' : '<span class="mal">sin juzgado</span>'; }
 function cuantos(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios || uno + 's'); }
 function editaM() { return permiso('mesa').nivel === 'Ver y editar'; }
 function mesa() {
@@ -324,6 +331,7 @@ function agruparM() {
     var j = {}; c.filas.forEach(function (f) { if (f.juz) j[f.juz] = 1; });
     c.juzgados = Object.keys(j); c.recibido = c.filas.map(function (f) { return f.recibido; }).sort()[0];
     c.pendientes = c.filas.filter(function (f) { return f.pendiente; });
+    c.estado = c.filas.every(function (f) { return f.estado === c.filas[0].estado; }) ? c.filas[0].estado : 'Parcial';
     c.texto = norm([c.asunto].concat(c.filas.map(function (f) { return [f.nro, f.caratula, f.despacha, f.nota].join(' '); })).join(' '));
   });
   datosM.correos.sort(function (a, b) { return a.recibido < b.recibido ? 1 : a.recibido > b.recibido ? -1 : 0; });
@@ -342,16 +350,17 @@ function dibujarMesa() {
   datosM.correos.forEach(function (c) { c.juzgados.forEach(function (j) { juz[j] = 1; }); });
   if (!juz[m.juz]) m.juz = '';
   function op(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }
-  $('cuerpo').innerHTML = (datosM.prueba ? '<div class="franja">Datos de la planilla de prueba de 2027. No son los ingresos que hoy usa la oficina.</div>' : '') +
-    '<div class="fila-h"><span class="gris">' + (solo ? 'Los expedientes que despachás vos. ' : '') + (datosM.ultimo ? 'Último correo cargado: ' + dm(datosM.ultimo) + ' a las ' + datosM.ultimo.slice(11) + '.' : 'Todavía no hay correos cargados.') + '</span>' +
-    '<span id="lecturaM" class="lectura"></span><button type="button" class="btn" id="actM">Actualizar</button></div>' +
+  $('cuerpo').innerHTML = '<div class="pag-m">' + (datosM.prueba ? '<div class="franja">Datos de la planilla de prueba de 2027. No son los ingresos que hoy usa la oficina.</div>' : '') +
+    '<div id="lecturaM" class="banda" hidden></div><div id="extM" class="cartel aviso-ext" hidden></div>' +
     '<div class="kpis" role="group" aria-label="Mostrar">' + FILTROS_M.map(function (x) {
       return '<button type="button" class="kpi ' + x[0] + '" data-f="' + x[0] + '" aria-pressed="' + (x[0] === m.filtro) + '"><b>' + datosM.filas.filter(x[2]).length + '</b><span>' + x[1] + '</span></button>';
-    }).join('') + '</div><div id="extM" class="cartel aviso-ext" hidden></div><div id="avanceM" class="cartel" role="status" hidden></div>' +
+    }).join('') + '</div><div id="avanceM" class="cartel" role="status" hidden></div>' +
     '<div class="mesa' + (m.abierto ? ' abierto' : '') + '"><section class="lista-m" aria-label="Correos"><div class="filtros-m"><input type="search" id="buscarM" placeholder="Buscar número, carátula o asunto" aria-label="Buscar" value="' + esc(m.buscar) + '">' +
-    '<select id="juzM" aria-label="Juzgado">' + op('', 'Juzgado') + Object.keys(juz).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, ''); }).map(function (j) { return op(j, 'Juzgado ' + j, j === m.juz); }).join('') + '</select>' +
-    '<select id="diasM" aria-label="Período">' + [[7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [0, 'Todo el semestre']].map(function (d) { return op(d[0], d[1], d[0] === m.dias); }).join('') + '</select></div>' +
-    '<div id="tildesM" class="tildes"></div><div id="correosM" class="correos"></div></section><section id="detalleM" class="detalle" aria-label="Expedientes del correo"></section></div>';
+    '<select id="juzM" aria-label="Juzgado">' + op('', 'Juzgado: todos') + Object.keys(juz).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, ''); }).map(function (j) { return op(j, 'Jdo. ' + j, j === m.juz); }).join('') + '</select>' +
+    '<select id="diasM" aria-label="Período">' + [[7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [0, 'Todo el semestre']].map(function (d) { return op(d[0], d[1], d[0] === m.dias); }).join('') + '</select>' +
+    '<div class="ult"><span class="gris chico">' + (solo ? 'Los que despachás vos. ' : '') + (datosM.ultimo ? 'Último correo: ' + dm(datosM.ultimo) + ' ' + datosM.ultimo.slice(11) : 'Todavía no hay correos cargados.') + '</span><button type="button" class="btn mini" id="actM">↻ Actualizar</button></div></div>' +
+    '<div id="tildesM" class="tildes"></div><div id="procM"></div><div id="correosM" class="correos"></div></section><div id="divM" class="divisor" title="Arrastrá para cambiar el ancho. Con doble clic vuelve al original."></div><section id="detalleM" class="detalle" aria-label="Expedientes del correo"></section></div></div>';
+  divisorM();
   $('cuerpo').querySelectorAll('.kpi').forEach(function (b) { b.onclick = function () { m.filtro = m.filtro === b.dataset.f ? '' : b.dataset.f; m.abierto = false; dibujarMesa(); $('cuerpo').querySelector('.kpi.' + b.dataset.f).focus(); }; });
   $('actM').onclick = function () { $('actM').disabled = true; $('actM').textContent = 'Actualizando…'; pedirMesa(); };
   $('buscarM').oninput = function () { m.buscar = this.value; listaM(); };
@@ -360,15 +369,27 @@ function dibujarMesa() {
   if (foco !== null) { $('buscarM').focus(); $('buscarM').setSelectionRange(foco, foco); }
   listaM(); $('correosM').scrollTop = y; lecturaM(); avanceM();
 }
+/** Divisor entre la lista y el detalle. El ancho queda guardado en esta PC. */
+function divisorM() {
+  var d = $('divM'), caja = $('cuerpo').querySelector('.mesa'), CLAVE = 'panelDpmei7AnchoMesa';
+  function fijar(w) { w = Math.round(Math.max(270, Math.min(w, caja.clientWidth - 420))); caja.style.setProperty('--ancho', w + 'px'); return w; }
+  if (+guardado(CLAVE)) fijar(+guardado(CLAVE));
+  d.onpointerdown = function (e) {
+    var x0 = e.clientX, w0 = caja.firstChild.offsetWidth, w = w0; e.preventDefault(); d.setPointerCapture(e.pointerId);
+    d.onpointermove = function (ev) { w = fijar(w0 + ev.clientX - x0); };
+    d.onpointerup = d.onpointercancel = function () { d.onpointermove = d.onpointerup = d.onpointercancel = null; guardado(CLAVE, w); };
+  };
+  d.ondblclick = function () { guardado(CLAVE, null); caja.style.removeProperty('--ancho'); };
+}
 function listaM() {
   var l = correosM(), ed = editaM();
   if (!l.some(function (c) { return c.id === m.correo; })) { m.correo = l.length ? l[0].id : null; if (!m.buscar) m.abierto = false; }
   $('correosM').innerHTML = l.map(function (c) {
     var n = c.pendientes.length, otros = c.filas.length - n;
     return '<div class="correo' + (c.id === m.correo ? ' on' : '') + '">' + (ed && n ? '<input type="checkbox" data-id="' + esc(c.id) + '" aria-label="Elegir ' + esc(c.asunto || 'correo sin asunto') + '"' + (m.sinTildar[c.id] ? '' : ' checked') + '>' : '') +
-      '<button type="button" data-id="' + esc(c.id) + '"' + (c.id === m.correo ? ' aria-current="true"' : '') + '><span class="l1"><b>' + (c.juzgados.length ? 'Juzgado ' + esc(c.juzgados.join(', ')) : 'Sin juzgado') + '</b><span class="gris">' + dm(c.recibido) + ' ' + esc(c.recibido.slice(11)) + '</span></span>' +
-      '<span class="as">' + esc(c.asunto || '(sin asunto)') + '</span><span class="gris chico">' + (n ? cuantos(n, 'pendiente') + (otros ? ', ' + cuantos(otros, 'resuelto') : '') : cuantos(c.filas.length, 'expediente')) + '</span> ' +
-      (c.pendientes.some(urgenteM) ? '<span class="pill crit">Urgente</span>' : '') + (c.pendientes.some(function (f) { return faltan(f).length; }) ? '<span class="pill warn">A revisar</span>' : '') + '</button></div>';
+      '<button type="button" data-id="' + esc(c.id) + '"' + (c.id === m.correo ? ' aria-current="true"' : '') + '><span class="l1"><b>' + dm(c.recibido) + ' ' + esc(c.recibido.slice(11)) + '</b>' + chipM(c.juzgados.join(', ')) + estadoM(c.estado) + '</span>' +
+      '<span class="as">' + esc(c.asunto || '(sin asunto)') + '</span><span class="gris chico">' + cuantos(c.filas.length, 'expediente') + (n && otros ? ' · ' + cuantos(n, 'pendiente') : '') + '</span>' +
+      (c.pendientes.some(urgenteM) ? '<b class="mal chico"> · urgente</b>' : '') + (c.pendientes.some(function (f) { return faltan(f).length; }) ? '<span class="alerta chico"> · a revisar</span>' : '') + '</button></div>';
   }).join('') || '<p class="gris nada">' + (m.buscar || m.juz || !m.filtro ? 'No hay correos con estos filtros.' : FILTROS_M.filter(function (x) { return x[0] === m.filtro; })[0][3]) + '</p>';
   $('correosM').querySelectorAll('button').forEach(function (b) { b.onclick = function () { m.correo = b.dataset.id; m.abierto = true; listaM(); $('cuerpo').querySelector('.mesa').classList.add('abierto'); if ($('volverM').offsetParent) { $('detalleM').scrollIntoView(); $('volverM').focus({ preventScroll: true }); } else $('correosM').querySelector('.on button').focus({ preventScroll: true }); }; });
   $('correosM').querySelectorAll('input').forEach(function (i) { i.onchange = function () { if (i.checked) delete m.sinTildar[i.dataset.id]; else m.sinTildar[i.dataset.id] = 1; tildesM(); }; });
@@ -379,7 +400,7 @@ function tildesM() {
   var con = correosM().filter(function (c) { return c.pendientes.length; }), si = con.filter(function (c) { return !m.sinTildar[c.id]; }), n = elegidosM().length;
   $('tildesM').hidden = !editaM() || !con.length;
   if ($('tildesM').hidden) return;
-  $('tildesM').innerHTML = '<label class="chk"><input type="checkbox" id="todosM"' + (si.length === con.length ? ' checked' : '') + '> ' + cuantos(si.length, 'correo elegido', 'correos elegidos') + '</label><button type="button" class="btn pri der" id="aprobarM"' + (n && !m.ocupado ? '' : ' disabled') + '>Aprobar ' + n + '</button>';
+  $('tildesM').innerHTML = '<label class="chk"><input type="checkbox" id="todosM"' + (si.length === con.length ? ' checked' : '') + '> ' + cuantos(si.length, 'correo elegido', 'correos elegidos') + '</label><button type="button" class="btn ok der" id="aprobarM"' + (n && !m.ocupado ? '' : ' disabled') + '>✓ Aprobar (' + n + ')</button>';
   $('todosM').indeterminate = si.length > 0 && si.length < con.length;
   $('todosM').onchange = function () { var v = this.checked; con.forEach(function (c) { if (v) delete m.sinTildar[c.id]; else m.sinTildar[c.id] = 1; }); listaM(); };
   $('aprobarM').onclick = function () { aprobarM(elegidosM(), si.length); };
@@ -388,19 +409,20 @@ function detalleM() {
   var c = datosM.correos.filter(function (x) { return x.id === m.correo; })[0], ed = editaM(), dis = m.ocupado ? ' disabled' : '';
   if (!c) { $('detalleM').innerHTML = ''; return; }
   var n = c.pendientes.length, unico = c.juzgados.length === 1 ? c.juzgados[0] : '';
-  $('detalleM').innerHTML = '<button type="button" class="btn volver" id="volverM">' + icono('plegar') + 'Correos</button><h2>' + esc(c.asunto || '(sin asunto)') + '</h2>' +
-    '<p class="gris">' + (c.juzgados.length ? 'Juzgado ' + esc(c.juzgados.join(', ')) : 'Sin juzgado') + ' · Recibido el ' + dm(c.recibido) + ' a las ' + esc(c.recibido.slice(11)) + (c.adjuntos ? ' · ' + esc(c.adjuntos) : '') + (c.enlace ? ' · <a href="' + esc(c.enlace) + '" target="_blank" rel="noopener">Abrir en el webmail</a>' : '') + '</p>' +
-    (ed && n ? '<div class="fila-h"><button type="button" class="btn pri" data-a="aprobar"' + dis + '>Aprobar ' + (n === 1 ? 'el pendiente' : 'los ' + n + ' pendientes') + '</button><button type="button" class="btn" data-a="juzgado"' + dis + '>Cambiar juzgado</button><button type="button" class="btn borrar" data-a="rechazar"' + dis + '>Rechazar</button></div>' : '') +
-    '<div class="exptes">' + c.filas.map(function (f) {
-      var falta = f.pendiente ? faltan(f) : [], b = '';
-      if (ed && f.pendiente) b = '<button type="button" class="lnk" data-a="editar" data-n="' + f.fila + '"' + dis + '>Corregir</button><button type="button" class="lnk" data-a="rechazar" data-n="' + f.fila + '"' + dis + '>Rechazar</button>';
-      else if (ed && f.estado === 'Rechazado' && !f.pasado) b = '<button type="button" class="lnk" data-a="reabrir" data-n="' + f.fila + '"' + dis + '>Volver a pendiente</button>';
-      return '<article class="expte"><div class="cara"><b>' + esc(f.nro || 'Sin número') + '</b> ' + esc(f.caratula || 'Sin carátula') + '</div><div>' +
-        '<span class="pill' + (f.estado === 'Aprobado' ? ' good' : f.pendiente ? ' info' : '') + '">' + esc(f.estado) + '</span>' + (urgenteM(f) ? '<span class="pill crit">Urgente</span>' : '') + (falta.length ? '<span class="pill warn">Falta ' + falta.join(', ') + '</span>' : '') + '</div>' +
-        '<div class="datos">' + (f.juz !== unico && f.juz ? '<span><i>Juzgado</i> ' + esc(f.juz) + '</span>' : '') + '<span><i>Despacha</i> ' + esc(f.despacha || 'sin asignar') + '</span><span><i>Vence</i> ' + (dm(f.vence) || '–') + '</span>' + (f.pasado ? '<span><i>Aprobado</i> ' + dm(f.pasado) + ' ' + esc(f.pasado.slice(11)) + '</span>' : '') + '</div>' +
-        (f.alertas ? '<p class="alerta">' + esc(f.alertas.split(' | ').map(function (x) { return x.replace(/^Lector:\s*/, '').replace(/^./, function (y) { return y.toUpperCase(); }); }).join('. ')) + '</p>' : '') +
-        (f.nota ? '<p><i>Nota:</i> ' + esc(f.nota) + '</p>' : '') + (f.motivo ? '<p class="gris chico">Asignación: ' + esc(f.motivo) + '</p>' : '') + (b ? '<div class="acc">' + b + '</div>' : '') + '</article>';
-    }).join('') + '</div>';
+  function ico(a, f, signo, texto) { return '<button type="button" class="ico ' + a + '" data-a="' + a + '" data-n="' + f.fila + '" title="' + texto + '" aria-label="' + texto + ' ' + esc(f.nro || 'sin número') + '"' + dis + '>' + signo + '</button>'; }
+  function falta(t) { return '<span class="mal">' + t + '</span>'; }
+  $('detalleM').innerHTML = '<div class="det-cab"><button type="button" class="btn volver" id="volverM">' + icono('plegar') + 'Correos</button><h2>' + esc(c.asunto || '(sin asunto)') + '</h2>' +
+    '<div class="det-meta"><i>Juzgado</i><span><b>' + (c.juzgados.length ? 'Jdo. ' + esc(c.juzgados.join(', ')) : falta('sin juzgado')) + '</b>' + (ed && n ? ' <button type="button" class="ico" data-a="juzgado" title="Cambiar el juzgado de los pendientes de este correo" aria-label="Cambiar juzgado"' + dis + '>✎</button>' : '') + '</span>' +
+    '<i>Recibido</i><span><b>' + dm(c.recibido) + '/' + c.recibido.slice(0, 4) + ' ' + esc(c.recibido.slice(11)) + '</b></span><i>Adjuntos</i><span title="' + esc(c.adjuntos) + '">' + (esc(c.adjuntos) || '–') + '</span><i>Correo</i><span>' + (c.enlace ? '<a href="' + esc(c.enlace) + '" target="_blank" rel="noopener">Abrir en el webmail ↗</a>' : '–') + '</span></div>' +
+    (ed && n ? '<div class="det-acc"><button type="button" class="btn ok" data-a="aprobar"' + dis + '>✓ Aprobar este correo (' + n + ')</button><button type="button" class="btn rech" data-a="rechazar"' + dis + '>✕ Rechazar correo</button><span class="gris chico">Se aprueban los que tienen juzgado, número y despachante. Los demás quedan para revisar.</span></div>' : '') + '</div>' +
+    '<h3>Expedientes (' + c.filas.length + ')</h3><table class="exptes"><thead><tr><th>Estado</th><th>Nro.</th><th>Carátula</th><th>Urg.</th><th>Despacha</th><th>Vence</th><th></th></tr></thead><tbody>' + c.filas.map(function (f) {
+      var b = '', extra = [f.alertas ? '<span class="alerta">⚠ ' + esc(f.alertas.split(' | ').map(function (x) { return x.replace(/^Lector:\s*/, '').replace(/^./, function (y) { return y.toUpperCase(); }); }).join('. ')) + '</span>' : '',
+        f.nota ? 'Nota: ' + esc(f.nota) : '', f.motivo ? 'Asignación: ' + esc(f.motivo) : '', f.pasado ? 'Aprobado el ' + dm(f.pasado) + ' ' + esc(f.pasado.slice(11)) : ''].filter(String).join(' · ');
+      if (ed && f.pendiente) b = ico('editar', f, '✎', 'Corregir') + ico('rechazar', f, '✕', 'Rechazar');
+      else if (ed && f.estado === 'Rechazado' && !f.pasado) b = ico('reabrir', f, '↺', 'Volver a pendiente');
+      return '<tr class="expte' + (f.pendiente && urgenteM(f) ? ' urg' : '') + (extra ? ' con' : '') + '"><td>' + estadoM(f.estado) + '</td><td class="nro">' + (esc(f.nro) || falta('falta')) + (f.juz && f.juz !== unico ? ' ' + chipM(f.juz) : '') + '</td><td class="cara">' + (esc(f.caratula) || falta('sin carátula')) + '</td>' +
+        '<td data-t="Urgente">' + (urgenteM(f) ? '<b class="mal">Sí</b>' : 'No') + '</td><td data-t="Despacha">' + (esc(f.despacha) || falta('sin asignar')) + '</td><td data-t="Vence">' + (f.vence ? dm(f.vence) + '/' + f.vence.slice(0, 4) : '–') + '</td><td class="acc">' + b + '</td></tr>' + (extra ? '<tr class="extra"><td></td><td colspan="6">' + extra + '</td></tr>' : '');
+    }).join('') + '</tbody></table>';
   $('volverM').onclick = function () { m.abierto = false; $('cuerpo').querySelector('.mesa').classList.remove('abierto'); var x = $('correosM').querySelector('.on button'); if (x) x.focus(); };
   $('detalleM').querySelectorAll('[data-a]').forEach(function (b) {
     b.onclick = function () {
@@ -497,11 +519,11 @@ function corregirM(x) {
   });
 }
 /** Lectura del correo en esta PC. La extensión de Chrome informa su estado en data-mesa-lectura y escucha estos avisos. */
-function aExtension(que) {
-  document.dispatchEvent(new CustomEvent(que));
+function aExtension(que, datos) {
+  document.dispatchEvent(new CustomEvent(que, { detail: datos ? JSON.stringify(datos) : null }));
   if (!document.documentElement.dataset.mesaEntradas) { avisar('La extensión se actualizó. Recargá esta página.'); lecturaM(); }
 }
-var EXTENSION = '1.0.0'; // versión vigente de la extensión: subirla cuando se publica una nueva
+var EXTENSION = '1.0.1'; // versión vigente de la extensión: subirla cuando se publica una nueva
 var CLAVE_SIN_EXT = 'panelDpmei7SinExtension';
 function esAnterior(a, b) {
   var x = a.split('.').map(Number), y = b.split('.').map(Number);
@@ -521,11 +543,49 @@ function lecturaM() {
   if ($('extM')) avisoExtension();
   var c = $('lecturaM'), l = null; if (!c) return;
   try { l = JSON.parse(document.documentElement.dataset.mesaLectura); } catch (e) { /* esta PC no tiene la extensión */ }
-  if (!l || !editaM() || !document.documentElement.dataset.mesaEntradas) { c.innerHTML = ''; return; }
-  var t = !l.carga ? 'Esta PC no lee el correo.' : !l.webmail ? 'Para leer el correo, abrí el webmail en esta PC.' : l.corriendo ? 'Leyendo el correo' + (l.total ? ': ' + Math.min(l.hecho + 1, l.total) + ' de ' + l.total : '') + '…' : l.error ? 'No se pudo leer el correo: ' + l.error : l.ultima ? 'Correo revisado a las ' + l.ultima + '.' : 'Esta PC lee el correo.';
-  c.innerHTML = '<span class="' + (l.error && l.carga ? 'mal' : 'gris') + '">' + esc(t) + '</span>' + (l.carga && l.webmail ? '<button type="button" class="btn" data-e="' + (l.corriendo ? 'mesa-detener">Detener' : 'mesa-revisar">Revisar ahora') + '</button>' : '') + '<button type="button" class="btn" data-e="mesa-abrir">Configurar</button>';
-  c.querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (b.dataset.e !== 'mesa-abrir') b.disabled = true; aExtension(b.dataset.e); }; });
+  c.hidden = !l || !editaM() || !document.documentElement.dataset.mesaEntradas;
+  $('procM').innerHTML = c.hidden || !l.corriendo ? '' : procesandoM(l);
+  if (c.hidden) { c.innerHTML = ''; return; }
+  var mal = l.carga && (!l.webmail || l.error) && !l.corriendo, cada = l.cfg && l.cfg.minutos;
+  var t = !l.carga ? 'En esta PC no se cargan correos.' : !l.webmail ? 'Abrí el webmail en esta PC para que cargue.' : l.corriendo ? 'Leyendo el correo' + (l.total ? ': ' + Math.min(l.hecho + 1, l.total) + ' de ' + l.total : '') + '…' : l.error ? 'No se pudo leer el correo: ' + l.error :
+    (l.ultima ? 'Última revisión ' + l.ultima : 'Todavía no revisó') + (l.cfg ? cada > 0 ? ' · cada ' + cada + ' min' : ' · solo manual' : '') + (l.hoy ? ' · hoy ' + l.cargadas + ' cargadas' + (l.errores ? ', ' + l.errores + ' con error' : '') : '');
+  c.innerHTML = '<label class="sw" title="Vale solo para esta PC"><input type="checkbox" role="switch" id="cargaM"' + (l.carga ? ' checked' : '') + (l.cfg ? '' : ' disabled') + '><span class="pista"></span><span>Carga desde el webmail: <b>' + (l.carga ? 'Encendida' : 'Apagada') + '</b></span></label>' +
+    '<span class="est-b' + (mal ? ' err' : '') + '">' + esc(t) + '</span>' +
+    '<button type="button" class="btn' + (l.corriendo ? ' det' : '') + '" id="revisarM"' + (l.carga && l.webmail ? '' : ' disabled') + '>' + (l.corriendo ? '■ Detener' : 'Revisar ahora') + '</button>' + (l.cfg ? '<button type="button" class="btn" id="cfgM" title="Configuración de la carga" aria-label="Configuración de la carga">⚙</button>' : '');
+  $('cargaM').onchange = function () { aExtension('mesa-config', { carga: this.checked }); };
+  $('revisarM').onclick = function () { this.disabled = true; aExtension(l.corriendo ? 'mesa-detener' : 'mesa-revisar'); };
+  if (l.cfg) $('cfgM').onclick = function () { configurarM(l.cfg); };
 }
+/** Correo que la extensión está cargando en este momento, arriba de la lista. */
+function procesandoM(l) {
+  var a = l.actual, d = a && new Date(a.recibido);
+  function p(n) { return ('0' + n).slice(-2); }
+  setTimeout(relojesM);
+  return '<div class="proc"><span class="giro"></span><div><div class="l1">' + (a ? '<b>' + (isNaN(d) ? '' : p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())) + '</b>' + (a.juz ? chipM(a.juz) : '') : '') + '<span class="pill est">' + esc(a ? a.paso : 'Buscando correos nuevos') + '…</span></div>' +
+    (a ? '<div class="as">' + esc(a.asunto || '(sin asunto)') + '</div>' : '') + '<progress></progress><div class="gris chico">' + (l.total ? 'Correo ' + Math.min(l.hecho + 1, l.total) + ' de ' + l.total + ' · ' : '') + '<span class="reloj" data-d="' + esc(l.inicio) + '"></span></div></div></div>';
+}
+function relojesM() {
+  document.querySelectorAll('.reloj').forEach(function (x) { var s = Math.floor((Date.now() - new Date(x.dataset.d)) / 1000); x.textContent = s >= 0 ? '⏱ ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) : ''; });
+}
+setInterval(relojesM, 1000);
+/** Configuración de la lectura en esta PC. La guarda la extensión. */
+function configurarM(cfg) {
+  function c(n, t, tipo, ay) { return '<label class="c' + (tipo === 'number' ? '' : ' ancho') + '">' + t + (ay ? ' <span class="ayuda">' + ay + '</span>' : '') + '<input type="' + tipo + '" name="' + n + '"' + (tipo === 'number' ? ' min="0" max="999"' : '') + ' value="' + esc(cfg[n]) + '"></label>'; }
+  var f = ventanaM('Configuración de la carga', '<p class="gris ancho" style="margin:0">Vale solo para esta PC.</p>' + c('destinatario', 'Destinatario de las vistas', 'text') + c('excepciones', 'Remitentes fuera del PJN', 'text', '(separados por coma)') +
+    c('dias', 'Días hábiles a mirar', 'number', '(0 = todos)') + c('minutos', 'Minutos entre revisiones', 'number', '(0 = manual)') + c('maximo', 'Vistas por revisión', 'number', '(0 = sin límite)') + c('desde', 'No mirar antes del', 'date') +
+    '<div class="ancho"><button type="button" class="btn" id="probarM">Probar conexión</button><p id="pruebaM" role="status"></p></div>', 'Guardar', function (f) {
+    var x = {}, mal = '';
+    ['dias', 'minutos', 'maximo'].forEach(function (n) { x[n] = Number(f.elements[n].value || 0); if (!(x[n] >= 0 && x[n] < 1000)) mal = 'Usá números entre 0 y 999.'; });
+    ['destinatario', 'excepciones', 'desde'].forEach(function (n) { x[n] = f.elements[n].value.trim(); });
+    if (mal) return mal;
+    if (x.destinatario.indexOf('@') < 1) return 'Indicá el destinatario de las vistas.';
+    if (!x.desde) return 'Indicá la fecha.';
+    cerrarCapa(); aExtension('mesa-config', x); avisar('Configuración guardada en esta PC.');
+  });
+  $('probarM').onclick = function () { this.disabled = true; $('pruebaM').textContent = 'Probando la planilla y el buzón…'; aExtension('mesa-probar'); };
+  f.elements.destinatario.focus();
+}
+document.addEventListener('mesa-prueba', function () { if ($('pruebaM')) { $('pruebaM').textContent = document.documentElement.dataset.mesaPrueba; $('probarM').disabled = false; } });
 var lecturaVista = '';
 document.addEventListener('mesa-lectura', function () {
   if (!perfil || actual() !== 'mesa' || !datosM) return;
@@ -781,6 +841,17 @@ function fichaLicencia(l) {
 
 /* ===== Arranque ===== */
 $('plegar').onclick = function () { guardado(CLAVE_PLEGADO, guardado(CLAVE_PLEGADO) === '1' ? '0' : '1'); dibujarMenu(); };
+/* Aspecto: automático (el del equipo), claro u oscuro. Se recuerda en cada navegador. */
+var CLAVE_TEMA = 'panelDpmei7Tema', TEMAS = { auto: 'automático', claro: 'claro', oscuro: 'oscuro' }, equipoOscuro = matchMedia('(prefers-color-scheme:dark)');
+function tema() {
+  var t = TEMAS[guardado(CLAVE_TEMA)] ? guardado(CLAVE_TEMA) : 'auto', txt = 'Aspecto: ' + TEMAS[t] + '. Tocá para cambiarlo.';
+  document.documentElement.dataset.tema = t === 'auto' ? (equipoOscuro.matches ? 'oscuro' : 'claro') : t;
+  $('tema').innerHTML = icono(t); $('tema').title = txt; $('tema').setAttribute('aria-label', txt);
+  return t;
+}
+if (equipoOscuro.addEventListener) equipoOscuro.addEventListener('change', tema);
+$('tema').onclick = function () { var l = Object.keys(TEMAS); guardado(CLAVE_TEMA, l[(l.indexOf(tema()) + 1) % 3]); avisar('Aspecto ' + TEMAS[tema()]); };
+tema();
 $('salir').onclick = function () { try { google.accounts.id.disableAutoSelect(); } catch (e) { /* sin Google cargado */ } cerrar(); };
 $('capa').addEventListener('mousedown', function (e) { if (e.target === this && !this.querySelector('form')) cerrarCapa(); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarCapa(); });
