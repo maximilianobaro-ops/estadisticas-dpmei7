@@ -17,7 +17,7 @@ var CFG = {
 
 var ROL_FIJO = 'Administrador'; // el único que no se puede renombrar ni borrar
 var NIVELES = ['Sin acceso', 'Lo propio', 'Solo ausencias', 'Ver todo', 'Ver y editar']; // de menor a mayor
-var CAMPOS = ['Apellido', 'Nombres', 'Alias', 'Cargo', 'Estado', 'Cuenta de Google', 'Correo MPD', 'Roles', 'Nick Despacho', 'Nick Firma', 'A confirmar'];
+var CAMPOS = ['Apellido', 'Nombres', 'Alias', 'Cargo', 'Estado', 'Cuenta de Google', 'Correo MPD', 'Roles', 'Nick Despacho', 'Nick Firma', 'Va a audiencias', 'A confirmar'];
 var SECCION_USUARIOS = 'Usuarios y permisos';
 var SECCION_HO = 'Home office y turnos';
 var SECCION_LIC = 'Licencias', HOJA_LICENCIAS = 'Licencias';
@@ -199,6 +199,7 @@ function guardarPersona_(ctx, b) {
 
   if (!queda('Apellido') || !queda('Nombres')) throw aviso_('Completá apellido y nombres.');
   if (['Activo', 'Inactivo'].indexOf(queda('Estado')) < 0) throw aviso_('El estado tiene que ser Activo o Inactivo.');
+  if (['', 'Sí'].indexOf(queda('Va a audiencias')) < 0) throw aviso_('Dato desconocido en "Va a audiencias".');
   if (cambios.Roles) {
     var pedidos = lista_(cambios.Roles), validos = pad.roles.map(function (r) { return r.nombre; }).filter(function (n) { return pedidos.indexOf(n) >= 0; });
     if (validos.length !== pedidos.length) throw aviso_('Alguno de esos roles ya no existe. Actualizá la página.', { conflicto: true });
