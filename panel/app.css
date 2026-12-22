@@ -112,13 +112,15 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 .abajo{display:none}
 .hoja{align-self:flex-end;background:var(--card);width:100%;border-radius:14px 14px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
 .hoja .op{color:var(--ink);height:48px}.hoja .op:hover,.hoja .op.on{background:var(--line2);color:var(--ink)}
+@media (max-width:1000px){.quien .cargo{display:none}}
 @media (max-width:760px){
   .app{flex-direction:column}
   .lado{display:none}
   .centro{min-height:0}
   .barra{height:56px;padding:0 16px;background:var(--navy);color:#fff;border-bottom:2px solid var(--gold)}
   .barra h1{font-size:17px}
-  .quien,.quien b{color:#fff}.quien .cargo{display:none}
+  .quien,.quien b{color:#fff}
+  .quien #usuario{white-space:normal;text-align:right;font-size:13px;line-height:1.25;max-width:46vw}
   .quien .btn{background:none;border-color:rgba(255,255,255,.4);color:#fff}
   main{padding:18px 16px 30px}
   .abajo{display:flex;flex:none;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}

@@ -78,7 +78,7 @@ function entrar(token) {
   pedir('entrar', token ? { token: token } : {}).then(function (d) {
     perfil = d; $('ingreso').hidden = true; $('app').hidden = false;
     var u = d.usuario;
-    $('usuario').innerHTML = '<b>' + esc(u.alias || u.nombre) + '</b><span class="cargo"> · ' + esc(u.cargo) + '</span>';
+    $('usuario').innerHTML = '<b>' + esc(u.nombre + ' ' + u.apellido) + '</b><span class="cargo"> · ' + esc(u.cargo) + '</span>';
     dibujarMenu(); ir();
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
