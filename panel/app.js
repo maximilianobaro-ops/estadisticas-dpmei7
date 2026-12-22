@@ -1007,7 +1007,8 @@ function listaA(todas) {
     var p = !a.asignado && datosA.propuesta[a.id], q = p && personaA(p.persona), mal = impideA(a, a.asignado), pasada = a.Fecha < hoy || (a.Fecha === hoy && a.Hora < h), hora = a.Hora === previa ? '' : hm(a.Hora); previa = a.Hora;
     var quien = ed ? (a.asignado ? '' : q ? '<div class="prop"><span class="gris chico">Propuesta</span> <b>' + esc(q.alias) + '</b><button type="button" class="btn mini ok" data-ok="' + esc(a.id) + '">Confirmar</button></div>' : '') + selectorA(a) +
       (p ? '<p class="motivo">' + esc(p.motivo) + '</p>' : mal ? '<p class="motivo mal">Atención: ' + esc(a.quien) + ', ' + esc(mal) + '.</p>' : '') : a.asignado ? '<span class="pill ' + (a.mia ? 'fuerte' : a.asignado === 'NO' ? '' : 'info') + '">' + esc(a.mia ? 'Vas vos' : a.quien) + '</span>' : '<span class="pill">Sin asignar</span>';
-    var fichas = a.archivos.map(function (x, i) { return enlaceA(x.enlace, i ? esc(/anexo/i.test(x.nombre) ? x.nombre.match(/anexo.*?(?=\.\w+$|$)/i)[0] : 'Ficha ' + (i + 1)) : 'Ver ficha', 'btn mini'); }).join(' ') || (a.Ficha === 'Pendiente' ? '<span class="pill crit">Ficha pendiente</span>' : a.Ficha === 'Hay' ? '<span class="pill">Ficha en el mail</span>' : '');
+    var orden = a.archivos.map(function (x) { return { x: x, anexo: (x.nombre.match(/anexo\s*\d*(?=\.\w+$|\s*$)/i) || [''])[0].replace(/\s+/g, ' ').toLowerCase() }; }).sort(function (p, q) { return p.anexo.localeCompare(q.anexo, 'es', { numeric: true }); }), sinAnexo = 0;
+    var fichas = orden.map(function (o) { return enlaceA(o.x.enlace, o.anexo ? 'A' + esc(o.anexo.slice(1)) : ++sinAnexo > 1 ? 'Ficha ' + sinAnexo : 'Ver ficha', 'btn mini'); }).join(' ') || (a.Ficha === 'Pendiente' ? '<span class="pill crit">Ficha pendiente</span>' : a.Ficha === 'Hay' ? '<span class="pill">Ficha en el mail</span>' : '');
     return '<article class="aud' + (hora ? ' con-hora' : '') + (pasada ? ' pasada' : '') + (a.asignado === 'NO' ? ' no' : '') + (a.mia ? ' mia' : '') + '"><div class="hora">' + hora + '</div><div class="cuerpo-a"><h3>' + esc(a['Carátula']) + (ed ? ' <button type="button" class="ico" data-ed="' + esc(a.id) + '" title="Corregir" aria-label="Corregir la de las ' + hm(a.Hora) + '">✎</button>' : '') + '</h3>' +
       '<div class="meta">' + (a.Juzgado ? '<span class="juz">Jdo. ' + esc(a.Juzgado) + '</span>' : '') + (a['Expte.'] ? '<span class="nro">' + esc(a['Expte.']) + '</span>' : '') + '<span class="pill ' + (a.Modalidad === 'Virtual' ? 'info' : a.Modalidad === 'Presencial' ? 'good' : 'warn') + '">' + esc(a.Modalidad) + '</span>' + (a.Objeto ? '<span>' + esc(a.Objeto) + '</span>' : '') + '</div>' +
       '<div class="meta">' + [conexionA(a), fichas].filter(Boolean).join('') + '</div>' +
@@ -1076,10 +1077,21 @@ function pegarMailA() {
 function extAud() { var v = document.documentElement.dataset.mesaEntradas; return v && !esAnterior(v, EXT_AUD); }
 function estadoCorreoA() {
   var c = $('correoA'); if (!c) return;
+  var v = correoA.avance;
+  if (v) { // con la barra: qué se está guardando y cuánto falta
+    c.innerHTML = '<span class="av-t"><b>' + esc(v.titulo) + ': ' + v.n + ' de ' + v.total + '</b><span>' + esc(v.falta) + '</span></span><progress max="' + v.total + '" value="' + (v.n - 1) + '" aria-label="' + esc(v.titulo) + '"></progress><small title="' + esc(v.nombre) + '">' + esc(v.nombre) + '</small>';
+    c.classList.remove('err'); $('buscarA').disabled = true; return;
+  }
   c.textContent = correoA.texto || (extAud() ? 'El mail de Ángela se carga solo, con el webmail abierto en esta PC.' : document.documentElement.dataset.mesaEntradas ? 'Actualizá la extensión en esta PC para que el mail se cargue solo.' : 'Esta PC no tiene la extensión: podés pegar el mail.');
   c.classList.toggle('err', correoA.mal); $('buscarA').disabled = correoA.corriendo || !extAud();
 }
-function diceCorreoA(t, mal) { correoA.texto = t; correoA.mal = !!mal; estadoCorreoA(); }
+function diceCorreoA(t, mal) { correoA.texto = t; correoA.mal = !!mal; correoA.avance = null; estadoCorreoA(); }
+/** Barra de progreso. hechos: cuántos van; desde: cuándo empezó (ms), para estimar lo que falta. */
+function avanceA(titulo, hechos, total, nombre, desde) {
+  var s = hechos > 2 ? (Date.now() - desde) / hechos * (total - hechos) / 1000 : 0;
+  correoA.avance = { titulo: titulo, n: hechos + 1, total: total, nombre: nombre, falta: !s ? '' : s < 60 ? 'falta menos de 1 minuto' : 'faltan unos ' + Math.ceil(s / 60) + ' minutos' };
+  estadoCorreoA();
+}
 /** Le pide algo a la extensión y espera su respuesta. */
 function aExtensionAud(evento, datos, espera) {
   return new Promise(function (ok, no) {
@@ -1112,21 +1124,24 @@ function buscarMailAud(manual) {
         if (!d.conDrive) return;
         var faltan = []; r.correos.slice().sort(function (a, b) { return String(b.recibido).localeCompare(String(a.recibido)); }).forEach(function (c) { // primero las del mail más reciente
           (ya[c.msg] || []).forEach(function (n) { var x = c.adjuntos.filter(function (y) { return y.nombre === n; })[0]; if (x) faltan.push({ msg: c.msg, nombre: n, id: x.id }); }); });
+        var inicio = Date.now();
+        /** Trae la agenda con lo guardado hasta acá. Si falla no importa: la próxima vez se actualiza. */
+        function refrescar() { return pedirA('audiencias').then(alDiaA).catch(function (e) { if (e.reingresar) throw e; }); }
         return faltan.reduce(function (cadena, x, i) {
           return cadena.then(function () {
-            diceCorreoA('Guardando fichas: ' + (i + 1) + ' de ' + faltan.length + '…');
+            avanceA('Guardando fichas', i, faltan.length, x.nombre, inicio);
             return aExtensionAud('audiencias-adjunto', { id: x.id }, 120000).then(function (y) {
-              function subir() { return pedirA('audienciasFicha', { msg: x.msg, nombre: x.nombre, datos: y.datos }); }
+              function subir() { return pedirA('audienciasFicha', { msg: x.msg, nombre: x.nombre, datos: y.datos, breve: true }); }
               return subir().catch(function (e) { if (e.reingresar) throw e; return new Promise(function (ok) { setTimeout(ok, 15000); }).then(subir); }); // Google a veces rechaza muchos pedidos seguidos
-            }).then(alDiaA, function (e) { if (e.reingresar) throw e; fallas++; console.warn(x.nombre + ': ' + e.message); });
-          });
+            }).catch(function (e) { if (e.reingresar) throw e; fallas++; console.warn(x.nombre + ': ' + e.message); });
+          }).then(function () { if (i % 5 === 4 || i === faltan.length - 1) return refrescar(); });
         }, Promise.resolve());
       });
     }).then(function () {
       if (!fallas) diceCorreoA('Webmail revisado a las ' + hm(hora()) + (cargados ? '. ' + (cargados === 1 ? 'Se cargó 1 mail.' : 'Se cargaron ' + cargados + ' mails.') : r.correos.length ? '. No hay mails nuevos.' : '. No hay mails de audiencias de los últimos días.'));
       else if (!correoA.mal) diceCorreoA(fallas === 1 ? 'No se pudo guardar 1 ficha. Se vuelve a intentar en unos minutos.' : 'No se pudieron guardar ' + fallas + ' fichas. Se vuelve a intentar en unos minutos.', true);
     });
-  }).catch(function (e) { if (!e.reingresar) diceCorreoA(e.message, true); }).then(function () { correoA.corriendo = false; if (perfil) estadoCorreoA(); });
+  }).catch(function (e) { if (!e.reingresar) diceCorreoA(e.message, true); }).then(function () { correoA.corriendo = false; correoA.avance = null; if (perfil) estadoCorreoA(); });
 }
 /** Muestra lo recibido solo si es de la semana que se está mirando; si no, actualiza los avisos. */
 function alDiaA(d) {

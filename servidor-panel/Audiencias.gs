@@ -22,7 +22,9 @@ function editarAudiencias_(ctx, b, fn) {
   return conCandado_(function () {
     var c = identificar_(ctx.correo);
     exigir_(c, SECCION_AUD, 'Ver y editar');
-    var extra = fn(c, b) || {}, dentro = !extra.dia || (b.desde && b.desde <= extra.dia && (b.hasta || b.desde) >= extra.dia); // si el cambio cae en lo que se está mirando, se devuelve eso
+    var extra = fn(c, b) || {};
+    if (b.breve) return extra; // al guardar muchas fichas seguidas no se relee todo cada vez: Google limita las lecturas por minuto
+    var dentro = !extra.dia || (b.desde && b.desde <= extra.dia && (b.hasta || b.desde) >= extra.dia); // si el cambio cae en lo que se está mirando, se devuelve eso
     var r = verAudiencias_(c, dentro ? b : { desde: extra.dia });
     if (extra.dia) r.dia = extra.dia;
     return r;
@@ -185,9 +187,9 @@ function leerAud_() {
   };
 }
 function filaAud_(a) { return COLS_AUD.map(function (c) { return c === 'Fecha' ? fecha_(a.Fecha).serie : Array.isArray(a[c]) ? a[c].join('\n') : a[c] || ''; }); }
-function escribirAud_(l) {
-  if (!l.length) return;
-  Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'RAW', data: l.map(function (a) { return { range: "'Audiencias'!A" + a.fila, values: [filaAud_(a)] }; }) }, audId_());
+function escribirAud_(l, otras) {
+  if (!l.length && !otras) return;
+  Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'RAW', data: l.map(function (a) { return { range: "'Audiencias'!A" + a.fila, values: [filaAud_(a)] }; }).concat(otras || []) }, audId_());
 }
 function agregarAud_(d, l) {
   if (!l.length) return;
@@ -243,6 +245,7 @@ function serieAhora_() { return serieDe_(new Date()); }
 /** Audiencias a las que corresponde un archivo: "Ficha - DVF - Tedesco.pdf", "Ficha - Alimentos- LIef.docx", "… - Toltl anexo 1.pdf". */
 function deQuienEs_(nombre, lista) {
   var partes = norm_(nombre.replace(/\.\w{2,5}$/, '')).split('-').map(function (x) { return x.trim(); }).filter(String);
+  if (partes.length > 1 && /^(anexo|parte)\s*\d*$/.test(partes[partes.length - 1])) partes.pop(); // "… - Rojas -anexo 1.pdf"
   var ap = (partes.pop() || '').replace(/\b(anexo|parte|bis)?\s*\d*$/, '').replace(/\banexo\b.*/, '').replace(/[^a-zñ ]/g, '').trim(); if (ap.length < 3) return [];
   function palabras(a) { return norm_(a['Carátula']).split(/\bs\//)[0].split(/[^a-zñ]+/).filter(function (x) { return x.length > 2; }); }
   function distancia(a, b) {
@@ -274,10 +277,9 @@ function subirFichaAud_(ctx, b) {
   if (!blob.getBytes().length) throw aviso_('El archivo llegó vacío.');
   var f = Drive.Files.create({ name: adj.nombre, parents: [carpetaAud_(c.fecha)] }, blob, { fields: 'id' });
   adj.enlace = 'https://drive.google.com/file/d/' + f.id + '/view';
-  Sheets.Spreadsheets.Values.update({ values: [[deArchivos_(c.adjuntos)]] }, audId_(), "'Correos'!H" + c.fila, { valueInputOption: 'RAW' });
   var suyas = deQuienEs_(adj.nombre, d.lista.filter(function (a) { return a.Fecha === c.fecha && !a.Estado; }));
   suyas.forEach(function (a) { a.Archivos = deArchivos_(archivos_(a.Archivos).concat(adj)); a.Ficha = 'Hay'; });
-  escribirAud_(suyas);
+  escribirAud_(suyas, [{ range: "'Correos'!H" + c.fila, values: [[deArchivos_(c.adjuntos)]] }]); // todo junto: o se anotan las dos hojas o ninguna
   return { dia: c.fecha };
 }
 /** Carpeta del día (AAAA-MM-DD) dentro de la de fichas. Con el permiso drive.file, el panel solo ve las carpetas que creó él. */
