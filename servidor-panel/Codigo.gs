@@ -19,6 +19,11 @@ var ROL_FIJO = 'Administrador'; // el único que no se puede renombrar ni borrar
 var NIVELES = ['Sin acceso', 'Lo propio', 'Solo ausencias', 'Ver todo', 'Ver y editar']; // de menor a mayor
 var CAMPOS = ['Apellido', 'Nombres', 'Alias', 'Cargo', 'Estado', 'Cuenta de Google', 'Correo MPD', 'Roles', 'Nick Despacho', 'Nick Firma', 'A confirmar'];
 var SECCION_USUARIOS = 'Usuarios y permisos';
+var SECCION_HO = 'Home office y turnos';
+var DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+var COL_HO = 'Home office', COL_HO_TURNO = 'Home office en turno'; // columnas de Personas, con los días separados por coma
+var HOJA_FECHAS = 'Turnos y feriados', HOJA_CAMBIOS = 'Cambios de home office';
+var TIPOS_FECHA = ['Turno', 'No laborable'], MODALIDADES = ['Remoto', 'Presencial'];
 
 /** Error con un mensaje que se le puede mostrar al usuario. */
 function aviso_(msg, extra) {
@@ -54,7 +59,12 @@ var ACCIONES = {
   guardarPersona: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPersona_(identificar_(ctx.correo), b); }); },
   guardarPermiso: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPermiso_(identificar_(ctx.correo), b); }); },
   guardarRol: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarRol_(identificar_(ctx.correo), b); }); },
-  borrarRol: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return borrarRol_(identificar_(ctx.correo), b); }); }
+  borrarRol: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return borrarRol_(identificar_(ctx.correo), b); }); },
+  homeoffice: function (ctx) { exigir_(ctx, SECCION_HO, 'Lo propio'); return verHomeOffice_(ctx); },
+  guardarDias: function (ctx, b) { return editarHomeOffice_(ctx, b, guardarDias_); },
+  guardarCambio: function (ctx, b) { return editarHomeOffice_(ctx, b, guardarCambio_); },
+  agregarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, agregarFecha_); },
+  borrarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, borrarFecha_); }
 };
 
 function atender_(correo, body) {
@@ -295,6 +305,121 @@ function borrarRol_(ctx, b) {
   return listarUsuarios_(identificar_(ctx.correo));
 }
 
+/* ===== Home office y turnos ===== */
+
+/** Fechas como 'aaaa-mm-dd' hacia la página y como número de Sheets en la planilla. */
+function iso_(v) {
+  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
+  var m = texto_(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); // por si alguien la escribió como texto
+  return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : '';
+}
+function fecha_(t) {
+  var d = /^\d{4}-\d{2}-\d{2}$/.test(texto_(t)) ? new Date(t + 'T00:00:00Z') : null;
+  if (!d || isNaN(d) || d.toISOString().slice(0, 10) !== t || t < '2026-01-01' || t > '2099-12-31') throw aviso_('Revisá la fecha.');
+  return { iso: t, serie: d.getTime() / 86400000 + 25569, dia: d.getUTCDay(), texto: t.split('-').reverse().join('/') };
+}
+function dias_(t) { var l = Array.isArray(t) ? t : lista_(t); return DIAS.filter(function (d) { return l.indexOf(d) >= 0; }); }
+
+function leerHomeOffice_(padron) {
+  [COL_HO, COL_HO_TURNO].forEach(function (c) { if (padron.cab.indexOf(c) < 0) throw new Error('Falta la columna "' + c + '" en Personas.'); });
+  var r = Sheets.Spreadsheets.Values.batchGet(padronId_(), {
+    ranges: ["'" + HOJA_FECHAS + "'!A1:D", "'" + HOJA_CAMBIOS + "'!A1:D"], valueRenderOption: 'UNFORMATTED_VALUE'
+  }).valueRanges;
+  function filas(i, fn) { return (r[i].values || []).map(fn).slice(1).filter(Boolean); }
+  return {
+    fechas: filas(0, function (f, i) {
+      var o = { fila: i + 1, desde: iso_(f[0]), hasta: iso_(f[1]) || iso_(f[0]), tipo: texto_(f[2]), detalle: texto_(f[3]) };
+      return o.desde && TIPOS_FECHA.indexOf(o.tipo) >= 0 ? o : null;
+    }),
+    cambios: filas(1, function (f, i) {
+      var o = { fila: i + 1, fecha: iso_(f[0]), id: texto_(f[1]), modalidad: texto_(f[3]) };
+      return o.fecha && o.id && MODALIDADES.indexOf(o.modalidad) >= 0 ? o : null;
+    })
+  };
+}
+
+function verHomeOffice_(ctx) {
+  var d = leerHomeOffice_(ctx.padron), nivel = ctx.perfil.secciones.filter(function (s) { return s.seccion === SECCION_HO; })[0].nivel;
+  var todos = NIVELES.indexOf(nivel) >= NIVELES.indexOf('Ver todo');
+  var personas = ctx.padron.personas.filter(function (p) { return p.Estado === 'Activo' && (todos || p.ID === ctx.persona.ID); });
+  var ids = personas.map(function (p) { return p.ID; });
+  return {
+    personas: personas.map(function (p) { return { id: p.ID, nombre: p.Nombres, apellido: p.Apellido, alias: p.Alias, comun: dias_(p[COL_HO]), turno: dias_(p[COL_HO_TURNO]) }; }),
+    fechas: d.fechas.map(function (f) { return { desde: f.desde, hasta: f.hasta, tipo: f.tipo, detalle: f.detalle }; }).sort(function (a, b) { return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0; }),
+    cambios: d.cambios.filter(function (c) { return ids.indexOf(c.id) >= 0; }).map(function (c) { return { fecha: c.fecha, id: c.id, modalidad: c.modalidad }; })
+  };
+}
+
+function editarHomeOffice_(ctx, b, fn) {
+  exigir_(ctx, SECCION_HO, 'Ver y editar');
+  return conCandado_(function () {
+    var c = identificar_(ctx.correo); // de nuevo, con el padrón leído dentro del candado
+    exigir_(c, SECCION_HO, 'Ver y editar');
+    fn(c, b);
+    return verHomeOffice_(identificar_(ctx.correo));
+  });
+}
+function personaActiva_(ctx, id) {
+  var p = ctx.padron.personas.filter(function (x) { return x.ID === id && x.Estado === 'Activo'; })[0];
+  if (!p) throw aviso_('Esa persona ya no está activa. Actualizá la página.', { conflicto: true });
+  return p;
+}
+function borrarFila_(titulo, fila) {
+  Sheets.Spreadsheets.batchUpdate({ requests: [{ deleteDimension: { range: { sheetId: hojaId_(titulo), dimension: 'ROWS', startIndex: fila - 1, endIndex: fila } } }] }, padronId_());
+}
+function agregarFila_(titulo, valores) {
+  Sheets.Spreadsheets.Values.append({ values: [valores] }, padronId_(), "'" + titulo + "'!A1:D1", { valueInputOption: 'RAW', insertDataOption: 'OVERWRITE' });
+}
+
+/** b: { id, antes: {comun, turno}, comun: [días], turno: [días] } */
+function guardarDias_(ctx, b) {
+  var p = personaActiva_(ctx, b.id), antes = b.antes || {}, data = [], lineas = [];
+  leerHomeOffice_(ctx.padron);
+  [['comun', COL_HO], ['turno', COL_HO_TURNO]].forEach(function (x) {
+    var hoy = dias_(p[x[1]]).join(', '), nuevo = dias_(b[x[0]] || []).join(', ');
+    if (dias_(antes[x[0]] || []).join(', ') !== hoy) throw aviso_('Otra persona cambió estos días mientras los editabas. Actualizá y volvé a intentar.', { conflicto: true });
+    if (nuevo === hoy) return;
+    data.push({ range: "'Personas'!" + letra_(ctx.padron.cab.indexOf(x[1])) + p.fila, values: [[nuevo]] });
+    lineas.push(['Cambio de ' + x[1], nombre_(p), hoy, nuevo]);
+  });
+  if (!data.length) return;
+  Sheets.Spreadsheets.Values.batchUpdate({ valueInputOption: 'RAW', data: data }, padronId_());
+  registrar_(ctx, lineas);
+}
+
+/** Cambio por un solo día. b: { id, fecha, antes, modalidad }; vacío = según los días habituales. */
+function guardarCambio_(ctx, b) {
+  var p = personaActiva_(ctx, b.id), f = fecha_(b.fecha), nuevo = texto_(b.modalidad), antes = texto_(b.antes);
+  if (f.dia === 0 || f.dia === 6) throw aviso_('Elegí un día de lunes a viernes.');
+  if (nuevo && MODALIDADES.indexOf(nuevo) < 0) throw aviso_('Modalidad desconocida.');
+  var c = leerHomeOffice_(ctx.padron).cambios.filter(function (x) { return x.id === p.ID && x.fecha === f.iso; })[0];
+  if ((c ? c.modalidad : '') !== antes) throw aviso_('Otra persona cambió ese día. Actualizá y volvé a intentar.', { conflicto: true });
+  if (nuevo === antes) return;
+  if (!nuevo) borrarFila_(HOJA_CAMBIOS, c.fila);
+  else if (c) Sheets.Spreadsheets.Values.update({ values: [[nuevo]] }, padronId_(), "'" + HOJA_CAMBIOS + "'!D" + c.fila, { valueInputOption: 'RAW' });
+  else agregarFila_(HOJA_CAMBIOS, [f.serie, p.ID, p.Nombres + ' ' + p.Apellido, nuevo]);
+  registrar_(ctx, [['Home office del ' + f.texto, nombre_(p), antes || 'Habitual', nuevo || 'Habitual']]);
+}
+
+/** b: { desde, hasta, tipo, detalle } */
+function agregarFecha_(ctx, b) {
+  var d = fecha_(b.desde), h = b.hasta ? fecha_(b.hasta) : d, detalle = texto_(b.detalle).slice(0, 100);
+  if (TIPOS_FECHA.indexOf(b.tipo) < 0) throw aviso_('Elegí si es un turno o un día no laborable.');
+  if (h.serie < d.serie) throw aviso_('La fecha final es anterior a la inicial.');
+  if (h.serie - d.serie > 62) throw aviso_('El período es demasiado largo. Revisá las fechas.');
+  if (leerHomeOffice_(ctx.padron).fechas.some(function (f) { return f.tipo === b.tipo && f.desde <= h.iso && f.hasta >= d.iso; })) throw aviso_('Ya hay una fecha cargada de ese tipo que se superpone.');
+  agregarFila_(HOJA_FECHAS, [d.serie, h.serie, b.tipo, detalle]);
+  registrar_(ctx, [['Fecha agregada', b.tipo, '', d.texto + ' al ' + h.texto + (detalle ? ' · ' + detalle : '')]]);
+}
+
+/** b: { desde, hasta, tipo } */
+function borrarFecha_(ctx, b) {
+  var f = leerHomeOffice_(ctx.padron).fechas.filter(function (x) { return x.desde === b.desde && x.hasta === b.hasta && x.tipo === b.tipo; })[0];
+  if (!f) throw aviso_('Esa fecha ya no está. Actualizá la página.', { conflicto: true });
+  borrarFila_(HOJA_FECHAS, f.fila);
+  registrar_(ctx, [['Fecha borrada', f.tipo, fecha_(f.desde).texto + ' al ' + fecha_(f.hasta).texto + (f.detalle ? ' · ' + f.detalle : ''), '']]);
+}
+
 /** lineas: [[acción, persona, antes, después], …] */
 function registrar_(ctx, lineas) {
   var p = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy,MM,dd,HH,mm,ss').split(',').map(Number);
@@ -342,5 +467,7 @@ function verificarToken_(token) {
 function probar() {
   verificarToken_('x');
   var p = leerPadron_();
+  var h = leerHomeOffice_(p);
+  console.log(h.fechas.length + ' turnos y feriados, ' + h.cambios.length + ' cambios de home office.');
   console.log(p.personas.length + ' personas, ' + p.roles.length + ' roles, ' + p.secciones.length + ' secciones.');
 }
