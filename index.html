@@ -654,7 +654,7 @@ function vDespacho(R,P){
 function vFirma(R,P){
   var per={};
   function g(k){ return per[k]=per[k]||{k:k,firma:0,obs:0,fir:0,dem:[],espera:[],venc:0}; }
-  R.forEach(function(r){ if(!r.destino) return; var k=r.destino; var o;
+  R.forEach(function(r){ var k=r.destino, o; if(!k){ if(!EN||!r.pend) return; k='Sin destino'; }
     if(r.pase!=null&&r.pase>=0&&en(r.pase,P)){ o=g(k); o.fir++; var dm=r.pase-r.afirmar; if(r.afirmar!=null&&dm>=0&&dm<200) o.dem.push(dm); }
     if(r.pend&&r.estado==='A la firma'){ o=g(k); o.firma++; o.espera.push(HOY-r.afirmar); if(r.venc) o.venc++; }
     if(r.pend&&r.estado==='Observado'){ o=g(k); o.obs++; }
