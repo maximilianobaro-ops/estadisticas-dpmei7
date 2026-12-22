@@ -4,7 +4,7 @@ var CLAVE = 'panelDpmei7Sesion', CLAVE_PLEGADO = 'panelDpmei7Plegado';
 var lista = function (t) { return String(t || '').split(',').map(function (x) { return x.trim(); }).filter(String); };
 var $ = function (id) { return document.getElementById(id); };
 var perfil = null, datosU = null, vistaU = 'personas', filtroU = '', verBajas = false;
-var datosH = null, vistaH = 'semana', lunesH = null, modoH = 'Todos', personaH = '', datosL = null, vistaL = 'lista', mesL = null;
+var datosH = null, vistaH = 'semana', lunesH = null, modoH = 'Todos', personaH = '', datosL = null, vistaL = 'lista', mesL = null, datosM = null, vistaM = 'pend';
 
 var ICONOS = {
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -23,7 +23,7 @@ var SECCIONES = [
   { id: 'inicio', nombre: 'Inicio' },
   { id: 'despacho', nombre: 'Despacho', desc: 'Expedientes pendientes, a la firma y vencidos.' },
   { id: 'audiencias', nombre: 'Audiencias', desc: 'Agenda del día, fichas y enlaces.' },
-  { id: 'mesa', nombre: 'Mesa de Entradas', corto: 'Mesa', desc: 'Indicadores de los ingresos.' },
+  { id: 'mesa', nombre: 'Mesa de Entradas', corto: 'Mesa', desc: 'Ingresos del día, pendientes y urgentes.', lista: true },
   { id: 'homeoffice', nombre: 'Home office y turnos', corto: 'Home office', desc: 'Quién trabaja en forma remota y semanas de turno.', lista: true },
   { id: 'licencias', nombre: 'Licencias', desc: 'Licencias vigentes y próximas.', lista: true },
   { id: 'estadisticas', nombre: 'Estadísticas', desc: 'Ingresos, despacho y rendimiento.', lista: true },
@@ -84,7 +84,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; $('cuerpo').innerHTML = '';
+  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -143,6 +143,7 @@ function ir() {
   else if (id === 'usuarios') usuarios();
   else if (id === 'homeoffice') homeoffice();
   else if (id === 'licencias') licencias();
+  else if (id === 'mesa') mesa();
   else if (id === 'estadisticas') $('cuerpo').innerHTML = '<div class="vacio"><b>Estadísticas tiene su propia página</b><p>Se abre en otra pestaña. Más adelante se integra acá.</p><a class="btn pri" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(window.PANEL.ESTADISTICAS_URL) + '">Abrir Estadísticas</a></div>';
   else $('cuerpo').innerHTML = '<div class="vacio"><b>Sección en preparación</b><p>' + esc(s.desc) + ' Todavía no está conectada a los datos.</p></div>';
 }
@@ -281,6 +282,51 @@ function fichaRol(rol) {
 function verRegistro() {
   $('vistaU').innerHTML = '<p class="gris" style="margin-top:0">Últimos 100 cambios, del más nuevo al más viejo.</p><div class="tabla"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Acción</th><th>Persona o rol</th><th>Antes</th><th>Después</th></tr></thead><tbody>' +
     datosU.registro.map(function (f) { return '<tr>' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<td>' + esc(f[i]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+}
+
+/* ===== Mesa de Entradas ===== */
+var FILTROS_M = [
+  ['hoy', 'Ingresaron hoy', function (f) { return f.recibido.slice(0, 10) === datosM.hoy; }, 'Hoy no ingresó ningún expediente.'],
+  ['pend', 'Pendientes', function (f) { return f.pendiente; }, 'No quedan expedientes pendientes.'],
+  ['urg', 'Urgentes', function (f) { return f.pendiente && f.urgente; }, 'No hay urgentes pendientes.'],
+  ['rev', 'A revisar', function (f) { return f.pendiente && faltan(f).length; }, 'No hay expedientes con datos incompletos.']
+];
+function faltan(f) { return [['juz', 'juzgado'], ['nro', 'número'], ['caratula', 'carátula'], ['despacha', 'despachante']].filter(function (c) { return !f[c[0]]; }).map(function (c) { return c[1]; }); }
+function dm(iso) { return iso ? (+iso.slice(8, 10)) + '/' + (+iso.slice(5, 7)) : ''; }
+function mesa() {
+  if (datosM) dibujarMesa(); else $('cuerpo').innerHTML = '<p class="gris">Cargando los ingresos…</p>';
+  pedirMesa();
+}
+function pedirMesa() {
+  pedir('mesa').then(function (d) { datosM = d; if (actual() === 'mesa') dibujarMesa(); })
+    .catch(function (e) { if (!e.reingresar && actual() === 'mesa') $('cuerpo').innerHTML = '<div class="vacio"><b>No se pudieron cargar los ingresos</b><p>' + esc(e.message) + '</p></div>'; });
+}
+/** La extensión de Chrome deja una marca en la página (data-mesa-entradas) y abre su pestaña al recibir "mesa-abrir". */
+function hayExtension() { return !!document.documentElement.dataset.mesaEntradas; }
+function abrirExtension() {
+  document.dispatchEvent(new CustomEvent('mesa-abrir'));
+  if (!hayExtension()) avisar('La extensión se actualizó. Recargá esta página y probá de nuevo.');
+}
+function dibujarMesa() {
+  var solo = ['Lo propio', 'Solo ausencias'].indexOf(permiso('mesa').nivel) >= 0, edita = permiso('mesa').nivel === 'Ver y editar', ext = hayExtension();
+  var filtro = FILTROS_M.filter(function (x) { return x[0] === vistaM; })[0], l = datosM.filas.filter(filtro[2]);
+  l.sort(function (a, b) { return a.recibido < b.recibido ? 1 : a.recibido > b.recibido ? -1 : 0; });
+  $('cuerpo').innerHTML = (datosM.prueba ? '<div class="franja">Datos de la planilla de prueba de 2027. No son los ingresos que hoy usa la oficina.</div>' : '') +
+    '<div class="fila-h"><span class="gris">' + (solo ? 'Los expedientes que despachás vos. ' : '') + (datosM.ultimo ? 'Último correo cargado: ' + dm(datosM.ultimo) + ' a las ' + datosM.ultimo.slice(11) + '.' : 'Todavía no hay correos cargados.') +
+    (edita && !ext ? ' Para cargar y aprobar hace falta la extensión de Chrome, que no está en este equipo o hay que actualizarla.' : '') + '</span>' +
+    '<button type="button" class="btn der" id="actM">Actualizar</button>' + (edita && ext ? '<button type="button" class="btn pri" id="abrirM">Abrir Mesa de Entradas</button>' : '') + '</div>' +
+    '<div class="kpis" role="group" aria-label="Mostrar">' + FILTROS_M.map(function (x) {
+      return '<button type="button" class="kpi ' + x[0] + '" data-f="' + x[0] + '" aria-pressed="' + (x[0] === vistaM) + '"><b>' + datosM.filas.filter(x[2]).length + '</b><span>' + x[1] + '</span></button>';
+    }).join('') + '</div>' +
+    (l.length ? '<div class="tabla"><table class="exptes"><thead><tr><th>Recibido</th><th>Juzgado</th><th>Expediente</th><th>Despacha</th><th>Vence</th></tr></thead><tbody>' + l.map(function (f) {
+      var falta = f.pendiente ? faltan(f) : [];
+      return '<tr><td data-t="Recibido">' + dm(f.recibido) + ' <span class="gris">' + esc(f.recibido.slice(11)) + '</span></td><td data-t="Juzgado">' + esc(f.juz || '–') + '</td><td><b>' + esc(f.nro || 'Sin número') + '</b> ' + esc(f.caratula) +
+        '<div>' + (f.pendiente ? '' : '<span class="pill' + (f.estado === 'Aprobado' ? ' good' : '') + '">' + esc(f.estado) + '</span>') + (f.urgente ? '<span class="pill crit">Urgente</span>' : '') + (falta.length ? '<span class="pill warn">Falta ' + falta.join(', ') + '</span>' : '') + '</div>' +
+        '</td><td data-t="Despacha">' + esc(f.despacha || '–') + '</td><td data-t="Vence">' + (dm(f.vence) || '–') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' : '<p class="gris">' + filtro[3] + '</p>');
+  $('cuerpo').querySelectorAll('.kpi').forEach(function (b) { b.onclick = function () { vistaM = b.dataset.f; dibujarMesa(); $('cuerpo').querySelector('.kpi.' + vistaM).focus(); }; });
+  $('actM').onclick = function () { $('actM').disabled = true; $('actM').textContent = 'Actualizando…'; pedirMesa(); };
+  if ($('abrirM')) $('abrirM').onclick = abrirExtension;
 }
 
 /* ===== Home office y turnos ===== */
