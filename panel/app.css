@@ -34,6 +34,10 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .op:hover{background:rgba(255,255,255,.08);color:#fff}
 .op.on{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
 .op.on svg{color:var(--gold)}
+.ic{position:relative;display:flex;flex:none}
+.op .t{line-height:1.2}.op small{display:block;font-size:11.5px;font-weight:600;color:var(--gold-soft)}
+.punto{position:absolute;top:-3px;right:-4px;width:9px;height:9px;border-radius:50%;border:2px solid var(--gold);background:var(--navy)}
+.punto.ya{background:var(--gold)}
 .plegar{display:flex;align-items:center;gap:12px;border:0;border-top:1px solid rgba(255,255,255,.14);background:none;color:#c3cbe0;height:46px;padding:0 22px;white-space:nowrap;overflow:hidden}
 .plegar:hover{color:#fff}
 .plegado .lado{width:64px}
@@ -101,6 +105,13 @@ tr.baja td{opacity:.6}
 .semana{font-size:16px;min-width:190px;text-align:center}
 .flecha{padding:0;width:36px;display:grid;place-items:center}.flecha.sig svg{transform:rotate(180deg)}
 .corto{display:none}
+.filtros{display:flex;flex-wrap:wrap;gap:10px}
+.filtros select{width:220px}
+.modos{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.modos button{border:0;background:none;height:34px;padding:0 13px;font-weight:600;color:var(--ink2)}
+.modos button+button{border-left:1px solid var(--line)}
+.modos button[aria-pressed=true]{background:var(--info-bg);color:var(--info-ink)}
+.modos button:focus-visible{outline-offset:-3px}
 .grilla th:not(:first-child),.grilla td:not(:first-child){text-align:center;padding-left:6px;padding-right:6px;width:14%}
 .grilla th b,.grilla th>span{display:block}.grilla th b{color:var(--ink);font-size:14px}.grilla th>span{font-weight:400;white-space:normal}
 .grilla td{padding-top:5px;padding-bottom:5px}
@@ -129,6 +140,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 
 .abajo{display:none}
 .hoja{align-self:flex-end;background:var(--card);width:100%;border-radius:14px 14px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+.hoja .op small,.abajo .op small{color:var(--warn-ink)}
 .hoja .op{color:var(--ink);height:48px}.hoja .op:hover,.hoja .op.on{background:var(--line2);color:var(--ink)}
 @media (max-width:1000px){.quien .cargo{display:none}}
 @media (max-width:760px){
@@ -160,7 +172,9 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .perm td[data-t]::before{content:attr(data-t)}
   .perm select{width:150px;flex:none}
   .corto,.pie-h .corto{display:inline}.largo{display:none}
+  .abajo .op small{display:none}.abajo .punto{background:var(--card)}.abajo .punto.ya{background:var(--gold)}
   .semana{flex:1;min-width:0}
+  .filtros{width:100%;margin:0}.modos,.filtros select{width:100%}.modos button{flex:1}
   .grilla th:first-child,.grilla td:first-child{padding-left:12px;padding-right:4px;white-space:normal}
   .grilla th:not(:first-child),.grilla td:not(:first-child){padding-left:3px;padding-right:3px;width:15%}
   .grilla th b{font-size:12.5px}.grilla th>span{font-size:11px;overflow-wrap:anywhere}
