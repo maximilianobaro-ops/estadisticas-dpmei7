@@ -20,6 +20,8 @@ var NIVELES = ['Sin acceso', 'Lo propio', 'Solo ausencias', 'Ver todo', 'Ver y e
 var CAMPOS = ['Apellido', 'Nombres', 'Alias', 'Cargo', 'Estado', 'Cuenta de Google', 'Correo MPD', 'Roles', 'Nick Despacho', 'Nick Firma', 'A confirmar'];
 var SECCION_USUARIOS = 'Usuarios y permisos';
 var SECCION_HO = 'Home office y turnos';
+var SECCION_LIC = 'Licencias', HOJA_LICENCIAS = 'Licencias';
+var CAMPOS_LIC = ['Motivo', 'Desde', 'Hasta', 'Resolución', 'Enlace', 'Observaciones']; // en la hoja van después de ID, ID persona y Persona
 var DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 var COL_HO = 'Home office', COL_HO_TURNO = 'Home office en turno'; // columnas de Personas, con los días separados por coma
 var HOJA_FECHAS = 'Turnos y feriados', HOJA_CAMBIOS = 'Cambios de home office';
@@ -64,7 +66,10 @@ var ACCIONES = {
   guardarDias: function (ctx, b) { return editarHomeOffice_(ctx, b, guardarDias_); },
   guardarCambio: function (ctx, b) { return editarHomeOffice_(ctx, b, guardarCambio_); },
   agregarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, agregarFecha_); },
-  borrarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, borrarFecha_); }
+  borrarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, borrarFecha_); },
+  licencias: function (ctx) { exigir_(ctx, SECCION_LIC, 'Lo propio'); return verLicencias_(ctx); },
+  guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
+  borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); }
 };
 
 function atender_(correo, body) {
@@ -353,6 +358,8 @@ function verHomeOffice_(ctx) {
   var personas = ctx.padron.personas.filter(function (p) { return p.Estado === 'Activo' && (todos || p.ID === ctx.persona.ID); });
   var ids = personas.map(function (p) { return p.ID; });
   return {
+    // Solo las fechas: el motivo y la resolución se ven en Licencias.
+    licencias: leerLicencias_().filter(function (l) { return ids.indexOf(l.idPersona) >= 0; }).map(function (l) { return { id: l.idPersona, desde: l.Desde, hasta: l.Hasta }; }),
     personas: personas.map(function (p) { return { id: p.ID, nombre: p.Nombres, apellido: p.Apellido, alias: p.Alias, comun: dias_(p[COL_HO]), turno: dias_(p[COL_HO_TURNO]) }; }),
     fechas: d.fechas.map(function (f) { return { desde: f.desde, hasta: f.hasta, tipo: f.tipo, detalle: f.detalle }; }).sort(function (a, b) { return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0; }),
     cambios: d.cambios.filter(function (c) { return ids.indexOf(c.id) >= 0; }).map(function (c) { return { fecha: c.fecha, id: c.id, modalidad: c.modalidad }; })
@@ -429,6 +436,83 @@ function borrarFecha_(ctx, b) {
   registrar_(ctx, [['Fecha borrada', f.tipo, fecha_(f.desde).texto + ' al ' + fecha_(f.hasta).texto + (f.detalle ? ' · ' + f.detalle : ''), '']]);
 }
 
+/* ===== Licencias ===== */
+
+function leerLicencias_() {
+  var v = Sheets.Spreadsheets.Values.get(padronId_(), "'" + HOJA_LICENCIAS + "'!A1:I", { valueRenderOption: 'UNFORMATTED_VALUE' }).values || [], r = [];
+  for (var i = 1; i < v.length; i++) {
+    var l = { fila: i + 1, id: texto_(v[i][0]), idPersona: texto_(v[i][1]), persona: texto_(v[i][2]) };
+    CAMPOS_LIC.forEach(function (c, j) { l[c] = c === 'Desde' || c === 'Hasta' ? iso_(v[i][j + 3]) : texto_(v[i][j + 3]); });
+    if (l.id && l.idPersona && l.Desde) r.push(l); // Hasta vacío = hasta nuevo aviso
+  }
+  return r;
+}
+
+/** "Lo propio": las suyas. "Solo ausencias": además, las fechas de los demás. "Ver todo": el detalle de todas. */
+function verLicencias_(ctx) {
+  var nivel = ctx.perfil.secciones.filter(function (s) { return s.seccion === SECCION_LIC; })[0].nivel, n = NIVELES.indexOf(nivel);
+  var edita = nivel === 'Ver y editar';
+  return {
+    licencias: leerLicencias_().filter(function (l) { return l.idPersona === ctx.persona.ID || n >= NIVELES.indexOf('Solo ausencias'); }).map(function (l) {
+      var p = ctx.padron.personas.filter(function (x) { return x.ID === l.idPersona; })[0];
+      var o = { id: l.id, idPersona: l.idPersona, persona: p ? p.Nombres + ' ' + p.Apellido : l.persona, Desde: l.Desde, Hasta: l.Hasta };
+      if (l.idPersona === ctx.persona.ID || n >= NIVELES.indexOf('Ver todo')) CAMPOS_LIC.forEach(function (c) { o[c] = l[c]; });
+      return o;
+    }),
+    personas: edita ? ctx.padron.personas.filter(function (p) { return p.Estado === 'Activo'; }).map(function (p) { return { id: p.ID, nombre: p.Nombres + ' ' + p.Apellido }; }) : []
+  };
+}
+function editarLicencias_(ctx, b, fn) {
+  exigir_(ctx, SECCION_LIC, 'Ver y editar');
+  return conCandado_(function () {
+    var c = identificar_(ctx.correo);
+    exigir_(c, SECCION_LIC, 'Ver y editar');
+    fn(c, b);
+    return verLicencias_(identificar_(ctx.correo));
+  });
+}
+function lapso_(l) { return fecha_(l.Desde).texto + (l.Hasta ? ' al ' + fecha_(l.Hasta).texto : ' hasta nuevo aviso'); }
+function licenciaDe_(l, id, antes) {
+  var x = l.filter(function (y) { return y.id === id; })[0];
+  if (!x || CAMPOS_LIC.some(function (c) { return texto_((antes || {})[c]) !== x[c]; })) throw aviso_('Otra persona modificó esta licencia. Actualizá la página y volvé a intentar.', { conflicto: true });
+  return x;
+}
+
+/** b: { id (vacío = nueva), idPersona, antes: {campos}, datos: {campos} } */
+function guardarLicencia_(ctx, b) {
+  var todas = leerLicencias_(), vieja = b.id ? licenciaDe_(todas, b.id, b.antes) : null, d = {};
+  CAMPOS_LIC.forEach(function (c) { d[c] = texto_((b.datos || {})[c]).slice(0, 500); });
+  var idPersona = vieja ? vieja.idPersona : personaActiva_(ctx, b.idPersona).ID;
+  if (!d.Desde) throw aviso_('Completá desde qué día es la licencia.');
+  var desde = fecha_(d.Desde), hasta = d.Hasta ? fecha_(d.Hasta) : null;
+  if (hasta && hasta.serie < desde.serie) throw aviso_('La fecha final es anterior a la inicial.');
+  if (d.Enlace && !/^https:\/\/\S+$/.test(d.Enlace)) throw aviso_('El enlace tiene que empezar con https://');
+  var otra = todas.filter(function (l) { return l !== vieja && l.idPersona === idPersona && (!hasta || l.Desde <= d.Hasta) && (!l.Hasta || l.Hasta >= d.Desde); })[0];
+  if (otra) throw aviso_('Esa persona ya tiene una licencia que se superpone: ' + lapso_(otra) + '.');
+  var celdas = CAMPOS_LIC.map(function (c) { return c === 'Desde' ? desde.serie : c === 'Hasta' ? (hasta ? hasta.serie : '') : d[c]; });
+  var p = ctx.padron.personas.filter(function (x) { return x.ID === idPersona; })[0], quien = p ? nombre_(p) : idPersona;
+  if (vieja) {
+    if (CAMPOS_LIC.every(function (c) { return d[c] === vieja[c]; })) return;
+    Sheets.Spreadsheets.Values.update({ values: [celdas] }, padronId_(), "'" + HOJA_LICENCIAS + "'!D" + vieja.fila, { valueInputOption: 'RAW' });
+    var fechas = lapso_(d) !== lapso_(vieja);
+    registrar_(ctx, [['Cambio de licencia ' + vieja.id, quien, fechas ? lapso_(vieja) : '', fechas ? lapso_(d) : 'Datos de la licencia']]);
+  } else {
+    var pr = PropertiesService.getScriptProperties();
+    var n = todas.reduce(function (m, l) { return Math.max(m, parseInt(l.id.replace(/\D/g, ''), 10) || 0); }, +pr.getProperty('ultimaLicencia') || 0) + 1;
+    pr.setProperty('ultimaLicencia', String(n));
+    var id = 'L' + ('00' + n).slice(-Math.max(3, String(n).length));
+    Sheets.Spreadsheets.Values.append({ values: [[id, p.ID, p.Nombres + ' ' + p.Apellido].concat(celdas)] }, padronId_(), "'" + HOJA_LICENCIAS + "'!A1:I1", { valueInputOption: 'RAW', insertDataOption: 'OVERWRITE' });
+    registrar_(ctx, [['Licencia nueva ' + id, quien, '', lapso_(d)]]);
+  }
+}
+
+/** b: { id, antes: {campos} } */
+function borrarLicencia_(ctx, b) {
+  var l = licenciaDe_(leerLicencias_(), b.id, b.antes), p = ctx.padron.personas.filter(function (x) { return x.ID === l.idPersona; })[0];
+  borrarFila_(HOJA_LICENCIAS, l.fila);
+  registrar_(ctx, [['Licencia borrada ' + l.id, p ? nombre_(p) : l.persona, lapso_(l), '']]);
+}
+
 /** lineas: [[acción, persona, antes, después], …] */
 function registrar_(ctx, lineas) {
   var p = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy,MM,dd,HH,mm,ss').split(',').map(Number);
@@ -477,6 +561,6 @@ function probar() {
   verificarToken_('x');
   var p = leerPadron_();
   var h = leerHomeOffice_(p);
-  console.log(h.fechas.length + ' turnos y feriados, ' + h.cambios.length + ' cambios de home office.');
+  console.log(h.fechas.length + ' turnos y feriados, ' + h.cambios.length + ' cambios de home office, ' + leerLicencias_().length + ' licencias.');
   console.log(p.personas.length + ' personas, ' + p.roles.length + ' roles, ' + p.secciones.length + ' secciones.');
 }

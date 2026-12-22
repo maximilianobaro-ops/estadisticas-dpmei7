@@ -79,7 +79,7 @@ main{flex:1;overflow:auto;padding:22px 24px 40px;outline:0}
 .fila-h>.gris{flex:1;min-width:240px}
 .fila-h{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
 .fila-h .der{margin-left:auto}
-input[type=text],input[type=date],input[type=search],input[type=email],select{height:36px;border:1px solid #aeb6c2;border-radius:8px;padding:0 10px;background:var(--card);width:100%}
+input[type=text],input[type=date],input[type=url],input[type=search],input[type=email],select{height:36px;border:1px solid #aeb6c2;border-radius:8px;padding:0 10px;background:var(--card);width:100%}
 .fila-h input[type=search]{width:260px}
 .chk{display:inline-flex;gap:8px;align-items:center}
 input[type=checkbox]{width:17px;height:17px;accent-color:var(--navy2);margin:0}
@@ -118,6 +118,9 @@ tr.baja td{opacity:.6}
 .grilla .hoy{border-left:1px solid var(--line);border-right:1px solid var(--line)}.grilla th.hoy{background:var(--line2);box-shadow:inset 0 3px 0 var(--gold)}
 .dia{display:inline-block;width:100%;max-width:120px;min-height:32px;line-height:28px;border:2px solid transparent;border-radius:8px;padding:0 4px;background:none;font-size:13px}
 .dia.rem{background:var(--info-bg);color:var(--info-ink);font-weight:600}.dia.pre{color:var(--ink2)}
+.dia.lic{background:var(--warn-bg);color:var(--warn-ink);font-weight:600}
+.ayuda{font-weight:400;color:var(--ink2)}
+.lics td:first-child{width:30%}.lics td:nth-child(2){width:34%}.lics a{color:var(--azul)}.lics .pill{margin-left:6px}
 .dia.cambio{border:2px dashed currentColor}
 button.dia:hover:not(:disabled){border-color:var(--azul)}
 .dia.espera{opacity:.45}
@@ -179,6 +182,8 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .grilla th:not(:first-child),.grilla td:not(:first-child){padding-left:3px;padding-right:3px;width:15%}
   .grilla th b{font-size:12.5px}.grilla th>span{font-size:11px;overflow-wrap:anywhere}
   .dia{min-height:36px;line-height:32px}
+  .lics tr{display:block;padding:11px 14px;border-bottom:1px solid var(--line)}.lics tr:last-child{border-bottom:0}
+  .lics td,.lics td:first-child,.lics td:nth-child(2){display:block;width:auto;border:0;padding:2px 0;overflow-wrap:anywhere}.lics td:empty{display:none}
   .fechas td{padding:10px 8px}.fechas td:first-child{padding-left:14px}
   .nota-flot{bottom:76px;width:max-content}
 }
