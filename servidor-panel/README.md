@@ -10,7 +10,7 @@ Código del proyecto de Apps Script que atiende a la página `panel/`. Se copia 
 Audiencias (`Audiencias.gs`, un segundo archivo del mismo proyecto, después de `Código.gs`):
 
 - `audienciasId` = ID de la planilla de audiencias, con las solapas `Audiencias`, `Correos` y `Visado` (títulos en la primera fila).
-- Para guardar las fichas en Drive hace falta el servicio avanzado Drive v3 y el permiso `drive.file`, que se autoriza ejecutando `probarFichas` desde el editor. Sin eso todo lo demás funciona igual.
+- Para guardar las fichas en Drive y copiar las audiencias del día a la carpeta de la Web de audiencias hace falta el servicio avanzado Drive v3 y el permiso `drive`, que se autoriza ejecutando `probarCarpetaWeb` desde el editor **antes** de publicar la versión. La carpeta va en la propiedad de script `audienciasDiaId` (nunca en el código: el repositorio es público) y la dirección de la web en `audienciasWeb`.
 
 Mientras `CFG.SOLO_ADMINISTRADORES` sea `true`, solo ingresan quienes pueden editar Usuarios y permisos.
 

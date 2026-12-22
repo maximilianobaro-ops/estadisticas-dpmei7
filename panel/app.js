@@ -982,6 +982,26 @@ function dibujarAudiencias() {
   $('cuerpo').querySelectorAll('[data-copiar]').forEach(function (b) { b.onclick = function () { copiarA(b.dataset.copiar, 'Copiado: ' + b.dataset.copiar); }; });
   if ($('todasA')) $('todasA').onclick = function () { asignar(aceptar.map(function (a) { return { id: a.id, antes: '', persona: datosA.propuesta[a.id].persona }; }), 'Reparto confirmado'); };
   if ($('wspA')) $('wspA').onclick = function () { copiarA(whatsappA(delDia), 'Copiado. Pegalo en WhatsApp.'); };
+  if ($('webA')) $('webA').onclick = function () { crearEnWebA(delDia); };
+}
+/** Transición: copia el día a la carpeta y la planilla que lee la Web de audiencias. */
+function crearEnWebA(l) {
+  var dia = diaA, sin = l.filter(function (a) { return !a.asignado; }).length, creando = false;
+  var f = ventanaM('Crear en la Web de audiencias', '<p class="ancho" style="margin:0">Se copian ' + cuantos(l.length, 'audiencia', 'audiencias') + ' del ' + esc(diaLargo(dia)) + ' ' + (+dia.slice(8)) + '/' + (+dia.slice(5, 7)) + ', con sus fichas, a la carpeta de siempre.</p>' +
+    (sin ? '<p class="ancho" style="margin:0"><b>' + (sin === 1 ? 'Hay 1 sin confirmar quién va: pasa' : 'Hay ' + sin + ' sin confirmar quién va: pasan') + ' con el asignado vacío.</b></p>' : ''), 'Crear', function () {
+    if (creando) return;
+    creando = true; var b = f.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'Creando…'; f.querySelector('.err').hidden = true;
+    pedir('audienciasCopiar', { fecha: dia, breve: true }).then(function (r) {
+      if (!f.isConnected) { avisar(r.ya ? 'Ese día ya estaba creado.' : 'Audiencias creadas en la web.'); return; }
+      f.querySelector('.campos').innerHTML = '<p class="ancho" style="margin:0">' + (r.ya ? 'Ese día <b>ya estaba creado</b>, así que no se tocó nada. Los cambios se hacen en esa planilla o en la web.' : '<b>Listo.</b> ' + (r.cuantas === 1 ? 'Se creó 1 audiencia.' : 'Se crearon ' + r.cuantas + ' audiencias.')) + '</p>' +
+        (r.sinCopiar && r.sinCopiar.length ? '<p class="ancho" style="margin:0">No se pudieron copiar estas fichas y quedó el enlace original: ' + r.sinCopiar.map(esc).join(', ') + '.</p>' : '') +
+        '<p class="ancho" style="margin:0">' + (r.web ? enlaceA(r.web, 'Abrir la web', 'btn pri') + ' ' : '') + enlaceA(r.enlace, 'Abrir la planilla', 'btn') + '</p>';
+      b.remove(); f.querySelector('[data-x]').textContent = 'Cerrar';
+    }).catch(function (e) {
+      if (e.reingresar) return;
+      creando = false; b.disabled = false; b.textContent = 'Crear'; var x = f.querySelector('.err'); x.textContent = e.message; x.hidden = false;
+    });
+  });
 }
 function copiarA(t, ok) {
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { avisar(ok); }, function () {
@@ -996,7 +1016,7 @@ function resumenA(l, n) {
     (ed && (d.sueltas || []).length ? '<div class="cartel aviso-a"><b>Fichas que no supe a qué audiencia corresponden:</b> ' + d.sueltas.map(function (x) { return enlaceA(x.enlace, x.nombre); }).join(', ') + '. Copiá el enlace y agregalo con ✎.</div>' : '') +
     (l.length ? '<div class="resumen-a"><span><b>' + cuantos(l.length, 'audiencia') + '</b></span>' + Object.keys(c).sort(function (a, b) { return c[b].n - c[a].n; }).map(function (k) { return '<button type="button" class="va chica ' + colorA(k) + '" data-per="' + esc(k) + '" aria-pressed="' + (filtroA.persona === k) + '" title="' + (filtroA.persona === k ? 'Ver todas' : 'Ver solo las de ' + esc(c[k].quien)) + '">' + avatarA(k, c[k].quien) + esc(c[k].quien) + ' <b>' + c[k].n + '</b></button>'; }).join('') +
       (sin ? '<span class="pill warn">' + sin + ' sin asignar</span>' : '') + (fichas ? '<span class="pill crit">' + (fichas === 1 ? 'Falta 1 ficha' : 'Faltan ' + fichas + ' fichas') + '</span>' : '') +
-      '<span class="der">' + (ed && n ? '<button type="button" class="btn ok" id="todasA">Confirmar reparto (' + n + ')</button> ' : '') + '<button type="button" class="btn" id="wspA">Copiar para WhatsApp</button></span></div>' : '');
+      '<span class="der">' + (ed && n ? '<button type="button" class="btn ok" id="todasA">Confirmar reparto (' + n + ')</button> ' : '') + '<button type="button" class="btn" id="wspA">Copiar para WhatsApp</button>' + (ed ? ' <button type="button" class="btn" id="webA" title="Crea la carpeta, las fichas y la planilla del día donde siempre">Crear en la Web de audiencias</button>' : '') + '</span></div>' : '');
 }
 function enlaceA(url, t, cl) { return /^https:\/\//.test(url) ? '<a' + (cl ? ' class="' + cl + '"' : '') + ' target="_blank" rel="noopener" href="' + esc(url) + '">' + t + '</a>' : t; }
 /** Dirección del juzgado o indicación escrita: lo que no es un enlace para conectarse. */

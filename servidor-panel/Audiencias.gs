@@ -2,7 +2,8 @@
  * Panel DPMEI 7 · Audiencias.
  * Ángela manda a la noche el mail "Audiencias del <día>". La página lo recibe de la extensión del webmail (o pegado a mano)
  * y acá se lee, se guarda en la planilla de audiencias y se propone quién va, según las reglas de la Defensoría.
- * Propiedad de script "audienciasId": ID de esa planilla (hojas Audiencias, Correos y Visado).
+ * Propiedades de script: "audienciasId", ID de esa planilla (hojas Audiencias, Correos y Visado); "audienciasDiaId", carpeta de Drive
+ * de la Web de audiencias, donde se copia cada día; y "audienciasWeb", la dirección de esa web (opcional).
  */
 var SECCION_AUD = 'Audiencias';
 var COLS_AUD = ['ID', 'Fecha', 'Hora', 'Juzgado', 'Carátula', 'Expte.', 'Objeto', 'Modalidad', 'Despachante', 'ID asignado', 'Asignado', 'Ficha', 'Archivos', 'Conexión', 'Código', 'Teléfono', 'Observación', 'Va', 'A revisar', 'Estado', 'Correo', 'Original'];
@@ -16,6 +17,7 @@ ACCIONES.audienciasCorreo = function (ctx, b) { return editarAudiencias_(ctx, b,
 ACCIONES.audienciasFicha = function (ctx, b) { return editarAudiencias_(ctx, b, subirFichaAud_); };
 ACCIONES.audienciasAsignar = function (ctx, b) { return editarAudiencias_(ctx, b, asignarAud_); };
 ACCIONES.audienciasGuardar = function (ctx, b) { return editarAudiencias_(ctx, b, guardarAud_); };
+ACCIONES.audienciasCopiar = function (ctx, b) { return editarAudiencias_(ctx, b, copiarDiaAud_); };
 
 function editarAudiencias_(ctx, b, fn) {
   exigir_(ctx, SECCION_AUD, 'Ver y editar');
@@ -292,6 +294,83 @@ function carpetaAud_(fecha) {
 
 /** Se ejecuta una vez desde el editor: autoriza el permiso de Drive y crea la carpeta de las fichas. */
 function probarFichas() { console.log('Carpeta lista: https://drive.google.com/drive/folders/' + carpetaAud_(Utilities.formatDate(new Date(), TZ_AUD, 'yyyy-MM-dd'))); }
+
+/* ----- Copia a la Web de audiencias (transición) ----- */
+
+var COLS_DIA = ['Fecha', 'Hora', 'Juzgado', 'Carátula', 'Expte.', 'Objeto', 'Modalidad', 'Despachante', 'Asignado', 'Ficha', 'Conexión']; // las que lee la Web de audiencias, en ese orden
+
+/**
+ * b: { fecha, breve: true }. Crea la carpeta DD-MM-AAAA con las fichas y la planilla "Audiencias DD-MM-AAAA" que lee la Web de audiencias.
+ * Si la planilla ya existe no la toca, porque ahí también se corrige a mano. La planilla se escribe al final: si algo falla antes, se puede repetir.
+ */
+function copiarDiaAud_(ctx, b) {
+  var pr = PropertiesService.getScriptProperties(), raiz = pr.getProperty('audienciasDiaId'), web = pr.getProperty('audienciasWeb'), f = fecha_(b.fecha), dia = f.texto.replace(/\//g, '-');
+  if (!raiz) throw aviso_('Todavía no está conectada la carpeta de la Web de audiencias.');
+  var CARPETA = 'application/vnd.google-apps.folder', HOJA = 'application/vnd.google-apps.spreadsheet', nombre = 'Audiencias ' + dia;
+  function hijos(id, q) { return Drive.Files.list({ q: "'" + id + "' in parents and trashed = false" + (q || ''), fields: 'files(id,name,mimeType)', pageSize: 1000 }).files || []; }
+  function respuesta(id, mas) { return Object.assign({ enlace: 'https://docs.google.com/spreadsheets/d/' + id + '/edit', web: web ? web + '?fecha=' + dia : '' }, mas); }
+  var l = leerAud_().lista.filter(function (a) { return a.Fecha === f.iso && !a.Estado; }).sort(function (x, y) { return x.Hora < y.Hora ? -1 : x.Hora > y.Hora ? 1 : 0; });
+  if (!l.length) throw aviso_('Ese día no tiene audiencias.');
+
+  var carpeta = hijos(raiz, " and mimeType = '" + CARPETA + "' and name = '" + dia + "'")[0], hay = carpeta ? hijos(carpeta.id) : [];
+  var ya = hay.filter(function (x) { return x.mimeType === HOJA && x.name === nombre; })[0];
+  if (ya) return respuesta(ya.id, { ya: true });
+  if (!carpeta) carpeta = Drive.Files.create({ name: dia, mimeType: CARPETA, parents: [raiz] }, null, { fields: 'id' });
+
+  var copias = {}, sinCopiar = [];
+  l.forEach(function (a) {
+    archivos_(a.Archivos).forEach(function (x) {
+      if (!x.enlace || copias[x.enlace]) return;
+      var id = (x.enlace.match(/\/d\/([\w-]{20,})/) || x.enlace.match(/[?&]id=([\w-]{20,})/) || [])[1], c = hay.filter(function (y) { return y.name === x.nombre; })[0];
+      try {
+        if (!c) c = Drive.Files.copy({ name: x.nombre, parents: [carpeta.id] }, id, { fields: 'id' });
+        copias[x.enlace] = 'https://drive.google.com/file/d/' + c.id + '/view?usp=drivesdk';
+      } catch (e) { console.error(e.stack || e); copias[x.enlace] = x.enlace; sinCopiar.push(x.nombre); }
+    });
+  });
+
+  var hoja = Drive.Files.create({ name: nombre, mimeType: HOJA, parents: [carpeta.id] }, null, { fields: 'id' });
+  try {
+    // La misma región y zona horaria que las planillas anteriores, para que la web lea igual las fechas y las horas.
+    var sid = Sheets.Spreadsheets.get(hoja.id, { fields: 'sheets.properties.sheetId' }).sheets[0].properties.sheetId;
+    var filas = [COLS_DIA].concat(l.map(function (a) { return filaDia_(ctx.padron, a, copias); }));
+    Sheets.Spreadsheets.batchUpdate({ requests: [
+      { updateSpreadsheetProperties: { properties: { locale: 'es_ES', timeZone: 'America/Los_Angeles' }, fields: 'locale,timeZone' } },
+      { updateCells: { start: { sheetId: sid, rowIndex: 0, columnIndex: 0 }, fields: 'userEnteredValue,userEnteredFormat.numberFormat', rows: filas.map(function (r, i) {
+        return { values: r.map(function (v, j) {
+          var c = { userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: v } };
+          if (i && j < 2) c.userEnteredFormat = { numberFormat: j ? { type: 'TIME', pattern: 'h:mm' } : { type: 'DATE', pattern: 'd/m/yyyy' } };
+          return c;
+        }) };
+      }) } }
+    ] }, hoja.id);
+  } catch (e) {
+    try { Drive.Files.update({ trashed: true }, hoja.id); } catch (x) { console.error(x.stack || x); } // recién creada y vacía: si quedara, el próximo intento la daría por hecha
+    throw e;
+  }
+  registrar_(ctx, [['Audiencias copiadas a la web', 'Audiencias del ' + f.texto, '', l.length + ' audiencias']]);
+  return respuesta(hoja.id, { cuantas: l.length, sinCopiar: sinCopiar });
+}
+
+/** Una audiencia como se la escribe en la planilla del día. */
+function filaDia_(padron, a, copias) {
+  var p = padron.personas.filter(function (x) { return x.ID === a['ID asignado']; })[0], zoom = a['Conexión'].match(/^Zoom (\d+)$/), arch = archivos_(a.Archivos).filter(function (x) { return x.enlace; });
+  var ficha = arch.filter(function (x) { return !/\banexo\b/i.test(x.nombre); })[0] || arch[0];
+  var alias = p ? defensora_(p) ? p.Nombres.split(' ')[0] : p.Alias || p.Nombres : a.Asignado;
+  return [
+    fecha_(a.Fecha).serie, (+a.Hora.slice(0, 2) * 60 + +a.Hora.slice(3)) / 1440, /^\d+$/.test(a.Juzgado) ? +a.Juzgado : a.Juzgado, a['Carátula'], a['Expte.'],
+    a.Objeto + (/domicilio/i.test(a['Observación']) && !/domicilio/i.test(a.Objeto) ? ' (en domicilio)' : ''), a.Modalidad, a.Despachante,
+    a['ID asignado'] === NO_VAMOS ? 'No vamos' : alias === 'Sole' ? 'S.S. (Sole)' : alias,
+    ficha ? copias[ficha.enlace] : a.Despachante ? 'PENDIENTE (' + a.Despachante + ')' : '',
+    zoom ? 'ID: ' + zoom[1].replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1 $2 $3') + (a['Código'] ? ' · ' + a['Código'] : '') : a['Conexión']
+  ];
+}
+
+/** Se ejecuta una vez desde el editor: autoriza el permiso completo de Drive, necesario para escribir en la carpeta de la Web de audiencias. */
+function probarCarpetaWeb() {
+  var id = PropertiesService.getScriptProperties().getProperty('audienciasDiaId');
+  console.log('Carpeta conectada: ' + Drive.Files.get(id, { fields: 'name' }).name);
+}
 
 /* ----- Cambios ----- */
 
