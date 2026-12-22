@@ -221,24 +221,25 @@ function verPersonas() {
 function filasPersonas() {
   var q = norm(filtroU);
   var l = datosU.personas.filter(function (p) {
-    return (verBajas || p.Estado === 'Activo') && (!q || norm([p.Apellido, p.Nombres, p.Alias, p.Cargo, p.Roles].join(' ')).indexOf(q) >= 0);
+    return (verBajas || p.Estado === 'Activo') && (!q || norm([p.Apellido, p.Nombres, p.Alias, p.Cargo, p.Roles, p['Va a audiencias'] && 'Va a audiencias'].join(' ')).indexOf(q) >= 0);
   });
   $('tablaU').innerHTML = l.length ? '<table class="personas"><thead><tr><th>Persona</th><th>Cargo</th><th>Roles</th><th>Cuenta de Google</th></tr></thead><tbody>' + l.map(function (p) {
     var nom = esc(p.Apellido + ', ' + p.Nombres);
     return '<tr class="' + (p.Estado === 'Activo' ? '' : 'baja') + '"><td>' + (puedeEditar() ? '<button type="button" class="lnk" data-id="' + esc(p.ID) + '">' + nom + '</button>' : '<b>' + nom + '</b>') +
-      (p.Alias ? ' <span class="gris">(' + esc(p.Alias) + ')</span>' : '') + (p.Estado === 'Activo' ? '' : ' <span class="pill">Inactivo</span>') + '</td><td>' + esc(p.Cargo) + '</td><td>' +
+      (p.Alias ? ' <span class="gris">(' + esc(p.Alias) + ')</span>' : '') + (p.Estado === 'Activo' ? '' : ' <span class="pill">Inactivo</span>') + (p['Va a audiencias'] ? ' <span class="pill good">Va a audiencias</span>' : '') + '</td><td>' + esc(p.Cargo) + '</td><td>' +
       (lista(p.Roles).map(function (r) { return '<span class="pill info">' + esc(r) + '</span>'; }).join('') || '<span class="pill warn">Sin rol</span>') +
       '</td><td class="gris">' + (esc(p['Cuenta de Google']) || 'Sin cuenta') + '</td></tr>';
   }).join('') + '</tbody></table>' : '<p class="gris" style="padding:4px 14px">Nadie coincide con la búsqueda.</p>';
   $('tablaU').querySelectorAll('.lnk').forEach(function (b) { b.onclick = function () { ficha(datosU.personas.filter(function (p) { return p.ID === b.dataset.id; })[0]); }; });
 }
 function ficha(p) {
-  var campos = [['Apellido'], ['Nombres'], ['Alias'], ['Estado'], ['Cargo', 1], ['Roles', 1], ['Cuenta de Google', 1, 'email'], ['Correo MPD', 1, 'email'], ['Nick Despacho'], ['Nick Firma'], ['A confirmar', 1]];
+  var campos = [['Apellido'], ['Nombres'], ['Alias'], ['Estado'], ['Cargo', 1], ['Roles', 1], ['Cuenta de Google', 1, 'email'], ['Correo MPD', 1, 'email'], ['Nick Despacho'], ['Nick Firma'], ['Va a audiencias', 1], ['A confirmar', 1]];
   var v = p || { Estado: 'Activo' };
   abrirCapa('<form class="ficha" role="dialog" aria-label="Datos de la persona" novalidate><h2>' + (p ? esc(p.Nombres + ' ' + p.Apellido) : 'Agregar persona') + '</h2><div class="campos">' +
     campos.map(function (c) {
       var n = c[0], cl = 'c' + (c[1] ? ' ancho' : '');
       if (n === 'Roles') return '<fieldset class="ancho"><legend>Roles</legend>' + datosU.roles.map(function (r) { return '<label class="chk"><input type="checkbox" data-rol value="' + esc(r.nombre) + '"' + (lista(v.Roles).indexOf(r.nombre) >= 0 ? ' checked' : '') + '> ' + esc(r.nombre) + '</label>'; }).join('') + '<span class="gris chico ancho">Los accesos se suman. Sin ningún rol, no puede entrar.</span></fieldset>';
+      if (n === 'Va a audiencias') return '<fieldset class="ancho"><legend>Audiencias</legend><label class="chk"><input type="checkbox" data-va' + (v[n] ? ' checked' : '') + '> Va a audiencias</label><span class="gris chico ancho">El reparto solo propone y ofrece a las personas marcadas.</span></fieldset>';
       var op = n === 'Estado' ? ['Activo', 'Inactivo'] : null;
       if (op) return '<label class="' + cl + '">' + n + '<select name="' + n + '">' + op.map(function (o) { return '<option value="' + esc(o) + '"' + (o === (v[n] || '') ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
       return '<label class="' + cl + '">' + n + '<input type="' + (c[2] || 'text') + '" name="' + n + '" autocomplete="off" maxlength="300" value="' + esc(v[n]) + '"></label>';
@@ -254,6 +255,8 @@ function ficha(p) {
     });
     var marcados = Array.prototype.map.call(f.querySelectorAll('[data-rol]:checked'), function (i) { return i.value; }).join(', ');
     if (marcados !== lista(v.Roles).join(', ')) { cambios.Roles = marcados; antes.Roles = v.Roles || ''; }
+    var va = f.querySelector('[data-va]').checked ? 'Sí' : '', iba = v['Va a audiencias'] || '';
+    if (va !== iba) { cambios['Va a audiencias'] = va; antes['Va a audiencias'] = iba; }
     if (p && !Object.keys(cambios).length) { cerrarCapa(); return; }
     ok.disabled = true; ok.textContent = 'Guardando…'; err.hidden = true;
     pedir('guardarPersona', { id: p ? p.ID : '', antes: p ? antes : {}, cambios: cambios }).then(function (d) {
@@ -927,10 +930,10 @@ function impideA(a, id) {
 function selectorA(a) {
   function op(p) { var n = impideA(a, p.id); return '<option value="' + esc(p.id) + '"' + (p.id === a.asignado ? ' selected' : '') + '>' + esc(p.alias + (n ? ' · ' + n : '')) + '</option>'; }
   function grupo(t, l) { return l.length ? '<optgroup label="' + t + '">' + l.map(op).join('') + '</optgroup>' : ''; }
-  var libres = datosA.personas.filter(function (p) { return !impideA(a, p.id); }), no = datosA.personas.filter(function (p) { return impideA(a, p.id); });
+  var l = datosA.personas.filter(function (p) { return p.va || p.id === a.asignado; }), libres = l.filter(function (p) { return !impideA(a, p.id); }), no = l.filter(function (p) { return impideA(a, p.id); });
   if (a.asignado && a.asignado !== 'NO' && !personaA(a.asignado)) no.unshift({ id: a.asignado, alias: a.quien });
   return '<select data-q="' + esc(a.id) + '" aria-label="Quién va a la de las ' + hm(a.Hora) + '"><option value="">' + ((datosA.propuesta[a.id] || {}).persona ? 'Elegir a otro…' : 'Sin asignar') + '</option><option value="NO"' + (a.asignado === 'NO' ? ' selected' : '') + '>No vamos</option>' +
-    grupo('Libres', libres.filter(function (p) { return p.grupo < 2; })) + grupo('Libres, resto del equipo', libres.filter(function (p) { return p.grupo === 2; })) + grupo('Con algún impedimento', no) + '</select>';
+    grupo('Libres', libres) + grupo('Con algún impedimento', no) + '</select>';
 }
 
 /* ----- Pantalla ----- */

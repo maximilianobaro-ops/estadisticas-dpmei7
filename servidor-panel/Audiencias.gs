@@ -148,6 +148,8 @@ function personaAud_(padron, t) {
   return una(function (p) { return norm_(p.Alias) === q; }) || una(function (p) { return norm_(p['Nick Despacho']) === q; }) ||
     una(function (p) { return (' ' + norm_(p.Nombres) + ' ').indexOf(' ' + q + ' ') >= 0; }) || una(function (p) { return norm_(p.Apellido).split(' ').indexOf(q) >= 0; });
 }
+/** Marca "Va a audiencias" de Personas: solo a ellos se los propone y se los ofrece. */
+function vaAAudiencias_(p) { return p.Estado === 'Activo' && p['Va a audiencias'] === 'Sí'; }
 function defensora_(p) { return /^defensor/i.test(p.Cargo); }
 function secretario_(p) { return /^secretari[oa] /i.test(p.Cargo + ' '); }
 /** "Ana se notificó / Bruno" o "Ana / Bruno": el despachante real es el último. */
@@ -358,9 +360,9 @@ function disponibles_(padron, ho, licencias, fecha) {
  * y se elige el reparto de menor costo. Lo ya asignado no se toca, pero cuenta. Devuelve { id: { persona, motivo } }.
  */
 function proponer_(padron, audiencias, estado, visado, historia) {
-  var def = padron.personas.filter(function (p) { return p.Estado === 'Activo' && defensora_(p); })[0], secs = padron.personas.filter(function (p) { return p.Estado === 'Activo' && secretario_(p); });
+  var marcados = padron.personas.filter(vaAAudiencias_), def = marcados.filter(defensora_)[0], secs = marcados.filter(secretario_), otros = marcados.filter(function (p) { return !defensora_(p) && !secretario_(p); });
   var porId = {}; padron.personas.forEach(function (p) { porId[p.ID] = p; });
-  var equipo = (def ? [def] : []).concat(secs), l = audiencias.slice().sort(function (a, b) { return a.Hora < b.Hora ? -1 : a.Hora > b.Hora ? 1 : 0; });
+  var equipo = (def ? [def] : []).concat(secs, otros), l = audiencias.slice().sort(function (a, b) { return a.Hora < b.Hora ? -1 : a.Hora > b.Hora ? 1 : 0; });
   function alias(p) { return defensora_(p) ? 'la Defensora' : p.Alias || p.Nombres; }
   function min(h) { return +h.slice(0, 2) * 60 + +h.slice(3); }
   function enPersona(a) { return a.Modalidad === 'Presencial' || a.Modalidad === 'Mixta'; } // en la mixta hay que estar en el juzgado
@@ -374,6 +376,7 @@ function proponer_(padron, audiencias, estado, visado, historia) {
   });
   function impide(i, p) {
     var a = x[i].a, e = estado[p.ID];
+    if (!vaAAudiencias_(p)) return 'no está marcado para ir a audiencias';
     if (!e || e === 'Licencia') return 'está de licencia';
     if (defensora_(p) && a.Hora < DESDE_DEFENSORA) return 'va desde las 9:30';
     if (e === 'Remoto' && enPersona(a)) return 'está en home office';
@@ -404,6 +407,7 @@ function proponer_(padron, audiencias, estado, visado, historia) {
       }
       if (!p || fijas[i] || y.fija) return;
       if (y.legalidad && D) c += 45;
+      if (otros.indexOf(p) >= 0) c += y.legalidad ? 60 : 25; // los demás marcados, cuando la Defensora y los Secretarios no alcanzan
       if (y.nino && !D && def && !impide(i, def)) c += 40;
       if (!D && y.desp && secretario_(y.desp) && y.desp !== p) c += 9;
       if (y.previa && equipo.indexOf(y.previa) >= 0 && y.previa !== p) c += 8;
@@ -436,19 +440,20 @@ function proponer_(padron, audiencias, estado, visado, historia) {
     if (fijas[i]) return;
     var p = quien[i], D = p && defensora_(p), m = [];
     function noPuede(q) { var s = impide(i, q); if (s) return s; return x.some(function (z, j) { return quien[j] === q && choca(i, j); }) ? 'tiene otra a la misma hora' : ''; }
+    if (!equipo.length) { r[y.a.ID] = { persona: '', motivo: 'No hay nadie marcado para ir a audiencias en Usuarios y permisos.' }; return; }
     if (!p) { r[y.a.ID] = { persona: '', motivo: 'Nadie libre: ' + equipo.map(function (q) { return alias(q) + ' ' + (noPuede(q) || 'ya tiene varias'); }).join(', ') + '.' }; return; }
     var hermana = x.filter(function (z, j) { return j !== i && mismo(i, j) && quien[j] === p; })[0];
     if (y.va === p) m.push('Lo indica el mail');
     else if (y.va) m.push('El mail indica a ' + alias(y.va) + ', pero ' + impide(i, y.va));
     if (y.fija && y.va !== p) m.push('Este caso lo lleva siempre la Defensora');
     if (D && y.nino && !y.fija) m.push('Se escucha al niño (art. 12 CDN)');
-    if (y.legalidad) m.push(D ? 'Es un control de legalidad, pero ' + (secs.some(function (q) { return !noPuede(q); }) ? 'así ningún Secretario la supera' : 'no hay un Secretario libre') : 'Control de legalidad: va un Secretario');
+    if (y.legalidad) m.push(D ? 'Es un control de legalidad, pero ' + (secs.some(function (q) { return !noPuede(q); }) ? 'así ningún Secretario la supera' : 'no hay un Secretario libre') : otros.indexOf(p) >= 0 ? 'Es un control de legalidad, pero no hay un Secretario libre' : 'Control de legalidad: va un Secretario');
     if (!D && def && !y.legalidad && !y.fija && y.va !== p) { var s = noPuede(def); if (s) m.push('La Defensora ' + s); }
     if (y.desp === p) m.push('Es quien lo despacha');
     if (y.previa === p) m.push('Fue a la anterior');
     if (hermana) m.push('Mismo expediente que la de las ' + hermana.a.Hora.replace(/^0/, ''));
     if (!m.length && y.visa === p.ID) m.push('Visa lo de ' + (y.desp.Alias || y.desp.Nombres));
-    if (!m.length) m.push(D ? 'Prioridad de la Defensora' : 'Para repartir parejo');
+    if (!m.length) m.push(D ? 'Prioridad de la Defensora' : otros.indexOf(p) >= 0 ? 'Para que no quede sin cubrir' : 'Para repartir parejo');
     if (!D) secs.forEach(function (q) { if (q === p) return; var s = noPuede(q); if (s && (s !== 'tiene otra a la misma hora' || q === y.desp || q === y.previa)) m.push(alias(q) + ' ' + s); });
     r[y.a.ID] = { persona: p.ID, motivo: m.join('. ') + '.' };
   });
@@ -490,8 +495,8 @@ function verAudiencias_(ctx, b) {
       EDITA_AUD.forEach(function (c) { o[c] = a[c]; });
       return o;
     }).sort(function (a, b) { return a.Fecha + a.Hora < b.Fecha + b.Hora ? -1 : a.Fecha + a.Hora > b.Fecha + b.Hora ? 1 : 0; }),
-    personas: ctx.padron.personas.filter(function (p) { return p.Estado === 'Activo' && (edita || lista.some(function (a) { return a['ID asignado'] === p.ID; })); }).map(function (p) {
-      return { id: p.ID, alias: p.Alias || p.Nombres, nombre: defensora_(p) ? p.Nombres.split(' ')[0] : p.Alias || p.Nombres, completo: p.Nombres + ' ' + p.Apellido, grupo: defensora_(p) ? 0 : secretario_(p) ? 1 : 2 };
+    personas: ctx.padron.personas.filter(function (p) { return (edita && vaAAudiencias_(p)) || lista.some(function (a) { return a['ID asignado'] === p.ID; }); }).map(function (p) {
+      return { id: p.ID, alias: p.Alias || p.Nombres, nombre: defensora_(p) ? p.Nombres.split(' ')[0] : p.Alias || p.Nombres, completo: p.Nombres + ' ' + p.Apellido, va: vaAAudiencias_(p), grupo: defensora_(p) ? 0 : secretario_(p) ? 1 : 2 };
     }).sort(function (a, b) { return a.grupo - b.grupo; }),
     // Para que la página sepa qué mails ya están y qué fichas faltan traer.
     proximas: proximasAud_(ctx, vivas, hoy, todas),
