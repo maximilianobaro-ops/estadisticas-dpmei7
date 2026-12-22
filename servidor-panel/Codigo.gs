@@ -54,7 +54,7 @@ function doPost(e) {
 }
 
 var ACCIONES = {
-  entrar: function (ctx) { return ctx.perfil; },
+  entrar: function (ctx) { ctx.perfil.turnos = proximosTurnos_(ctx); return ctx.perfil; },
   usuarios: function (ctx) { exigir_(ctx, SECCION_USUARIOS, 'Ver todo'); return listarUsuarios_(ctx); },
   guardarPersona: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPersona_(identificar_(ctx.correo), b); }); },
   guardarPermiso: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPermiso_(identificar_(ctx.correo), b); }); },
@@ -336,6 +336,15 @@ function leerHomeOffice_(padron) {
       return o.fecha && o.id && MODALIDADES.indexOf(o.modalidad) >= 0 ? o : null;
     })
   };
+}
+
+/** Turnos en curso o futuros, para el aviso del menú. Si no se pueden leer, el ingreso sigue igual. */
+function proximosTurnos_(ctx) {
+  if (!ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_HO; })) return [];
+  try {
+    var hoy = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
+    return leerHomeOffice_(ctx.padron).fechas.filter(function (f) { return f.tipo === 'Turno' && f.hasta >= hoy; }).map(function (f) { return { desde: f.desde, hasta: f.hasta }; });
+  } catch (err) { console.error(err.stack || err); return []; }
 }
 
 function verHomeOffice_(ctx) {

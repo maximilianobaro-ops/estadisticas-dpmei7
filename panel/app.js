@@ -4,7 +4,7 @@ var CLAVE = 'panelDpmei7Sesion', CLAVE_PLEGADO = 'panelDpmei7Plegado';
 var lista = function (t) { return String(t || '').split(',').map(function (x) { return x.trim(); }).filter(String); };
 var $ = function (id) { return document.getElementById(id); };
 var perfil = null, datosU = null, vistaU = 'personas', filtroU = '', verBajas = false;
-var datosH = null, vistaH = 'semana', lunesH = null;
+var datosH = null, vistaH = 'semana', lunesH = null, modoH = 'Todos', personaH = '';
 
 var ICONOS = {
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -84,7 +84,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; $('cuerpo').innerHTML = '';
+  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -94,9 +94,17 @@ function permiso(id) {
   return s && perfil.secciones.filter(function (p) { return p.seccion === s.nombre; })[0];
 }
 function visibles() { return SECCIONES.filter(function (s) { return s.id === 'inicio' || permiso(s.id); }); }
+/** Aviso de turno para el menú: esta semana, la próxima o ninguno. */
+function avisoTurno() {
+  if (!permiso('homeoffice')) return null;
+  var l = datosH ? datosH.fechas.filter(function (f) { return f.tipo === 'Turno'; }) : perfil.turnos || [], lunes = lunesDe(hoyIso());
+  function hay(a) { var b = mas(a, 4); return l.some(function (f) { return f.desde <= b && f.hasta >= a; }); }
+  return hay(lunes) ? { clase: 'ya', texto: 'Esta semana de turno' } : hay(mas(lunes, 7)) ? { clase: 'prox', texto: 'Turno la próxima semana' } : null;
+}
+function punto(a) { return a ? '<span class="punto ' + a.clase + '"></span>' : ''; }
 function opcion(s, corto) {
-  var on = s.id === actual();
-  return '<a class="op' + (on ? ' on' : '') + '" href="#' + s.id + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(s.nombre) + '">' + icono(s.id) + '<span class="t">' + esc(corto && s.corto || s.nombre) + '</span></a>';
+  var on = s.id === actual(), a = s.id === 'homeoffice' ? avisoTurno() : null;
+  return '<a class="op' + (on ? ' on' : '') + '" href="#' + s.id + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(s.nombre + (a ? ' · ' + a.texto : '')) + '"><span class="ic">' + icono(s.id) + punto(a) + '</span><span class="t">' + esc(corto && s.corto || s.nombre) + (a ? '<small class="' + a.clase + '">' + a.texto + '</small>' : '') + '</span></a>';
 }
 function dibujarMenu() {
   var v = visibles(), plegado = guardado(CLAVE_PLEGADO) === '1';
@@ -107,7 +115,7 @@ function dibujarMenu() {
   $('plegar').title = plegado ? 'Desplegar menú' : '';
   var directas = v.length > 5 ? v.slice(0, 4) : v, resto = v.slice(directas.length);
   $('abajo').innerHTML = directas.map(function (s) { return opcion(s, true); }).join('') +
-    (resto.length ? '<button type="button" id="mas" class="op' + (resto.some(function (s) { return s.id === actual(); }) ? ' on' : '') + '">' + icono('mas') + '<span class="t">Más</span></button>' : '');
+    (resto.length ? '<button type="button" id="mas" class="op' + (resto.some(function (s) { return s.id === actual(); }) ? ' on' : '') + '"><span class="ic">' + icono('mas') + punto(resto.some(function (s) { return s.id === 'homeoffice'; }) && avisoTurno()) + '</span><span class="t">Más</span></button>' : '');
   if (resto.length) $('mas').onclick = function () { abrirCapa('<div class="hoja" role="dialog" aria-label="Más secciones">' + resto.map(function (s) { return opcion(s); }).join('') + '</div>'); };
 }
 function actual() {
@@ -281,7 +289,7 @@ function editaH() { return permiso('homeoffice').nivel === 'Ver y editar'; }
 
 function homeoffice() {
   if (datosH) dibujarHome(); else $('cuerpo').innerHTML = '<p class="gris">Cargando la semana…</p>';
-  pedir('homeoffice').then(function (d) { datosH = d; if (actual() === 'homeoffice' && $('capa').hidden) dibujarHome(); })
+  pedir('homeoffice').then(function (d) { datosH = d; dibujarMenu(); if (actual() === 'homeoffice' && $('capa').hidden) dibujarHome(); })
     .catch(function (e) { if (!e.reingresar && actual() === 'homeoffice') $('cuerpo').innerHTML = '<div class="vacio"><b>No se pudo cargar la semana</b><p>' + esc(e.message) + '</p></div>'; });
 }
 function dibujarHome() {
@@ -307,12 +315,18 @@ function verSemana() {
   function habitual(p, i) { return p[turno ? 'turno' : 'comun'].indexOf(DIAS[i]) >= 0 ? 'Remoto' : 'Presencial'; }
   function conDias(p) { return p.comun.length || p.turno.length || fechas.some(function (f) { return cambio(p, f); }); }
   function quien(p) { var n = esc(p.nombre + ' ' + p.apellido), c = '<span class="largo">' + n + '</span><span class="corto">' + esc(p.alias || p.nombre) + '</span>'; return ed ? '<button type="button" class="lnk" data-id="' + esc(p.id) + '" aria-label="Días habituales de ' + n + '">' + c + '</button>' : c; }
-  var filas = datosH.personas.filter(conDias), resto = datosH.personas.filter(function (p) { return !conDias(p); }), hayCambios = false;
+  function modalidad(p, i) { return cambio(p, fechas[i]) || habitual(p, i); }
+  if (personaH && !datosH.personas.some(function (p) { return p.id === personaH; })) personaH = '';
+  var todas = datosH.personas.filter(conDias), filas = todas.filter(function (p) {
+    return (!personaH || p.id === personaH) && (modoH === 'Todos' || fechas.some(function (f, i) { return !libres[i] && modalidad(p, i) === modoH; }));
+  }), resto = datosH.personas.filter(function (p) { return !conDias(p); }), hayCambios = false;
   var cuerpo = filas.map(function (p) {
     return '<tr><td>' + quien(p) + '</td>' + fechas.map(function (f, i) {
       var cl = f === hoy ? ' class="hoy"' : '';
       if (libres[i]) return '<td' + cl + '><span class="gris">–</span></td>';
-      var c = cambio(p, f), m = c || habitual(p, i), t = '<span class="largo">' + m + '</span><span class="corto">' + m.charAt(0) + '</span>', k = 'dia ' + (m === 'Remoto' ? 'rem' : 'pre') + (c ? ' cambio' : '');
+      var c = cambio(p, f), m = modalidad(p, i);
+      if (modoH !== 'Todos' && m !== modoH) return '<td' + cl + '></td>';
+      var t = '<span class="largo">' + m + '</span><span class="corto">' + m.charAt(0) + '</span>', k = 'dia ' + (m === 'Remoto' ? 'rem' : 'pre') + (c ? ' cambio' : '');
       if (c) hayCambios = true;
       var et = esc((p.alias || p.nombre) + ', ' + DIAS[i].toLowerCase() + ' ' + (+f.slice(8)) + ': ' + m.toLowerCase() + (c ? ', solo este día' : ''));
       return '<td' + cl + '>' + (ed ? '<button type="button" class="' + k + '" data-p="' + esc(p.id) + '" data-i="' + i + '" aria-label="' + et + '" title="' + et + '">' + t + '</button>' : '<span class="' + k + '" title="' + et + '">' + t + '</span>') + '</td>';
@@ -320,23 +334,27 @@ function verSemana() {
   }).join('');
   $('vistaH').innerHTML = cartelTurno(fechas[0], fechas[4]) +
     '<div class="fila-h"><button type="button" class="btn flecha" id="antesH" aria-label="Semana anterior">' + icono('plegar') + '</button><b class="semana" aria-live="polite">' + periodo(fechas[0], fechas[4]) + '</b><button type="button" class="btn flecha sig" id="sigH" aria-label="Semana siguiente">' + icono('plegar') + '</button>' +
-    (lunesH !== esta ? '<button type="button" class="btn" id="hoyH">Volver a esta semana</button>' : '') + '</div>' +
+    (lunesH !== esta ? '<button type="button" class="btn" id="hoyH">Volver a esta semana</button>' : '') +
+    '<div class="filtros der"><div class="modos" role="group" aria-label="Mostrar">' + ['Todos', 'Presencial', 'Remoto'].map(function (m) { return '<button type="button" data-m="' + m + '" aria-pressed="' + (m === modoH) + '">' + m + '</button>'; }).join('') + '</div>' +
+    '<select id="personaH" aria-label="Filtrar por persona"><option value="">Todas las personas</option>' + todas.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === personaH ? ' selected' : '') + '>' + esc(p.nombre + ' ' + p.apellido) + '</option>'; }).join('') + '</select></div></div>' +
     (filas.length ? '<div class="tabla"><table class="grilla"><thead><tr><th>Persona</th>' + fechas.map(function (f, i) {
-      var n = filas.filter(function (p) { return (cambio(p, f) || habitual(p, i)) === 'Remoto'; }).length;
-      return '<th' + (f === hoy ? ' class="hoy"' : '') + '><b><span class="largo">' + DIAS[i] + '</span><span class="corto">' + DIAS[i].slice(0, 3) + '</span> ' + (+f.slice(8)) + '</b><span>' + (libres[i] ? esc(libres[i].detalle || 'No laborable') : '<span class="largo">' + (n === 1 ? '1 remoto' : n + ' remotos') + '</span><span class="corto">' + n + ' R</span>') + '</span></th>';
-    }).join('') + '</tr></thead><tbody>' + cuerpo + '</tbody></table></div>' : '<div class="vacio"><b>No hay días de home office cargados</b></div>') +
+      var ver = modoH === 'Todos' ? 'Remoto' : modoH, n = filas.filter(function (p) { return modalidad(p, i) === ver; }).length;
+      return '<th' + (f === hoy ? ' class="hoy"' : '') + '><b><span class="largo">' + DIAS[i] + '</span><span class="corto">' + DIAS[i].slice(0, 3) + '</span> ' + (+f.slice(8)) + '</b><span>' + (libres[i] ? esc(libres[i].detalle || 'No laborable') : personaH ? '' : '<span class="largo">' + n + ' ' + ver.toLowerCase() + (n === 1 ? '' : ver === 'Remoto' ? 's' : 'es') + '</span><span class="corto">' + n + ' ' + ver.charAt(0) + '</span>') + '</span></th>';
+    }).join('') + '</tr></thead><tbody>' + cuerpo + '</tbody></table></div>' : '<div class="vacio"><b>' + (todas.length ? 'Nadie coincide con el filtro esta semana' : 'No hay días de home office cargados') + '</b></div>') +
     '<p class="gris chico pie-h"><span class="corto">R: remoto. P: presencial. </span>' + (hayCambios ? 'Con borde punteado: cambio solo por ese día. ' : '') +
     (ed ? 'Tocá un día para cambiarlo solo en esa fecha, o un nombre para cambiar sus días habituales.' : '') + '</p>' +
-    (resto.length ? '<p class="gris chico pie-h">Sin días de home office cargados: ' + resto.map(quien).join(', ') + '.</p>' : '');
+    (resto.length && !personaH ? '<p class="gris chico pie-h">Sin días de home office cargados: ' + resto.map(quien).join(', ') + '.</p>' : '');
   $('antesH').onclick = function () { lunesH = mas(lunesH, -7); verSemana(); $('antesH').focus(); };
   $('sigH').onclick = function () { lunesH = mas(lunesH, 7); verSemana(); $('sigH').focus(); };
+  $('personaH').onchange = function () { personaH = this.value; verSemana(); $('personaH').focus(); };
+  $('vistaH').querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { modoH = b.dataset.m; verSemana(); $('vistaH').querySelector('[data-m=' + modoH + ']').focus(); }; });
   if ($('hoyH')) $('hoyH').onclick = function () { lunesH = esta; verSemana(); };
   $('vistaH').querySelectorAll('.lnk').forEach(function (b) { b.onclick = function () { fichaDias(datosH.personas.filter(function (p) { return p.id === b.dataset.id; })[0]); }; });
   $('vistaH').querySelectorAll('button.dia').forEach(function (b) {
     b.onclick = function () {
       var p = datosH.personas.filter(function (x) { return x.id === b.dataset.p; })[0], i = +b.dataset.i, c = cambio(p, fechas[i]), base = habitual(p, i);
       var nuevo = (c || base) === 'Remoto' ? 'Presencial' : 'Remoto';
-      $('vistaH').querySelectorAll('button').forEach(function (x) { x.disabled = true; }); b.classList.add('espera');
+      $('vistaH').querySelectorAll('button,select').forEach(function (x) { x.disabled = true; }); b.classList.add('espera');
       pedir('guardarCambio', { id: p.id, fecha: fechas[i], antes: c, modalidad: nuevo === base ? '' : nuevo }).then(function (d) {
         datosH = d; avisar((p.alias || p.nombre) + ': ' + nuevo.toLowerCase() + ' el ' + DIAS[i].toLowerCase() + ' ' + periodo(fechas[i], fechas[i]));
       }).catch(function (e) { if (!e.reingresar) avisar(e.message); if (e.conflicto) homeoffice(); }).then(function () {
@@ -356,7 +374,7 @@ function fichaHome(titulo, campos, leer, ok) {
   f.onsubmit = function (ev) {
     ev.preventDefault(); b.disabled = true; b.textContent = 'Guardando…'; err.hidden = true;
     var x = leer(f);
-    pedir(x[0], x[1]).then(function (d) { datosH = d; cerrarCapa(); dibujarHome(); avisar(ok); })
+    pedir(x[0], x[1]).then(function (d) { datosH = d; cerrarCapa(); dibujarMenu(); dibujarHome(); avisar(ok); })
       .catch(function (e) { err.textContent = e.message; err.hidden = false; b.disabled = false; b.textContent = 'Guardar'; });
   };
 }
@@ -389,7 +407,7 @@ function verFechas() {
     b.onclick = function () {
       if (!b.dataset.si) { b.dataset.si = 1; b.textContent = 'Confirmar'; return; } // primer toque: pide confirmación en el mismo botón
       var f = datosH.fechas[+b.dataset.n]; b.disabled = true;
-      pedir('borrarFecha', { desde: f.desde, hasta: f.hasta, tipo: f.tipo }).then(function (d) { datosH = d; avisar('Fecha borrada'); })
+      pedir('borrarFecha', { desde: f.desde, hasta: f.hasta, tipo: f.tipo }).then(function (d) { datosH = d; dibujarMenu(); avisar('Fecha borrada'); })
         .catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { if (perfil && actual() === 'homeoffice') dibujarHome(); });
     };
   });
