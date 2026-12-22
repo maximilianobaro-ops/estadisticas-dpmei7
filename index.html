@@ -19,7 +19,7 @@
   --good:#0aac23; --good-ink:#137333; --good-bg:#e6f4ea;
   --info-bg:#e8f0fe; --info-ink:#1a3d8f;
   --grid:#eef1f6;
-  --h0:#f4f6f9; --h1:#cce3fd; --h2:#9dc8f7; --h3:#6aabf1; --h4:#338ced; --h5:#2370cd; --h6:#1757ac;
+  --rep-bg:#f4edfd; --rep-ink:#6d28d9; --h0:#f4f6f9; --h1:#cce3fd; --h2:#9dc8f7; --h3:#6aabf1; --h4:#338ced; --h5:#2370cd; --h6:#1757ac;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-tema]){
@@ -32,7 +32,7 @@
     --good:#0aac23; --good-ink:#81c995; --good-bg:#1e3326;
     --info-bg:#1f2a3d; --info-ink:#8ab4f8;
     --grid:#262a30;
-    --h0:#1f2328; --h1:#0e3d7e; --h2:#0f4a96; --h3:#1757ac; --h4:#1b64be; --h5:#338ced; --h6:#84b9f3;
+    --rep-bg:#2a2140; --rep-ink:#c4a7ff; --h0:#1f2328; --h1:#0e3d7e; --h2:#0f4a96; --h3:#1757ac; --h4:#1b64be; --h5:#338ced; --h6:#84b9f3;
   }
 }
 /* dentro del panel, el aspecto lo decide el panel */
@@ -46,7 +46,7 @@
     --good:#0aac23; --good-ink:#81c995; --good-bg:#1e3326;
     --info-bg:#1f2a3d; --info-ink:#8ab4f8;
     --grid:#262a30;
-    --h0:#1f2328; --h1:#0e3d7e; --h2:#0f4a96; --h3:#1757ac; --h4:#1b64be; --h5:#338ced; --h6:#84b9f3;
+    --rep-bg:#2a2140; --rep-ink:#c4a7ff; --h0:#1f2328; --h1:#0e3d7e; --h2:#0f4a96; --h3:#1757ac; --h4:#1b64be; --h5:#338ced; --h6:#84b9f3;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -145,6 +145,8 @@ tr:hover td{background:rgba(37,125,224,.05)}
 td.c-nro{white-space:nowrap}.copiar{margin-top:-4px;margin-bottom:-2px}
 @media(min-width:761px){table.lf th,table.lf td{padding-left:6px;padding-right:6px}table.lf td.car{min-width:190px}}
 .hm .par{opacity:.75;font-weight:400}.hm td{white-space:nowrap}
+.vistas{border:0;border-radius:12px;padding:1px 9px;margin-left:4px;font:inherit;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;background:var(--rep-ink);color:var(--card)}.vistas:hover{opacity:.85}
+tr.rep td{background:var(--rep-bg)}tr.rep td:first-child{box-shadow:inset 4px 0 0 var(--rep-ink)}
 td.car{white-space:normal;min-width:260px;max-width:460px;text-align:left}
 td .mb{display:inline-block;height:8px;border-radius:0 4px 4px 0;background:var(--s1);vertical-align:middle;margin-left:8px;opacity:.85}
 .pill{display:inline-block;border-radius:12px;padding:1px 9px;font-size:11px;font-weight:700;white-space:nowrap}
@@ -216,6 +218,7 @@ html,body{overflow-x:hidden}
   table.lp,table.lp tbody{display:block}
   table.lp tr{display:grid;grid-template-columns:auto auto 1fr;gap:3px 8px;padding:10px 2px;border-bottom:1px solid var(--line)}
   table.lp td{display:block;border:0;padding:0;text-align:left;white-space:normal;min-width:0}
+  table.lp tr.rep{background:var(--rep-bg);box-shadow:inset 4px 0 0 var(--rep-ink);padding-left:12px;padding-right:8px}table.lp tr.rep td{background:none;box-shadow:none}
   table.lp td.c-nro{font-weight:700;grid-column:1;grid-row:1}
   table.lp td.c-juz{grid-column:2;grid-row:1;color:var(--ink2)}
   table.lp td.c-juz::before{content:"Jdo. "}
@@ -434,6 +437,15 @@ function normRev(s){
   s=(s||'').replace(/\s*->\s*/g,' → ').trim();
   return s;
 }
+function claveNro(n){
+  var m=String(n||'').toUpperCase().replace(/\s+/g,'').match(/^0*(\d+)\/(\d{2}|\d{4})(\/.*)?$/); if(!m) return '';
+  return m[1]+'/'+(m[2].length===2?(+m[2]>40?'19':'20')+m[2]:m[2])+(m[3]||'');
+}
+function marcaVistas(r){
+  if(!r.vistas) return '';
+  var t='Este expediente tiene '+r.vistas.length+' vistas pendientes:\n'+r.vistas.map(function(x){ return '• Ingreso '+fmt(x.ing)+' · '+x.estado+(x.destino?' ('+x.destino+')':'')+' · '+x.desp; }).join('\n')+'\nTocá para verlas juntas.';
+  return ' <button type="button" class="vistas" data-vistas="'+esc(claveNro(r.nro).match(/^\d+/)[0])+'/" title="'+esc(t)+'">'+r.vistas.length+' vistas</button>';
+}
 function revisorDe(desp,nro,destino){
   if (destino) return normRev(destino).split(' → ')[0];
   var r = REVISOR_PREVISTO[desp];
@@ -470,6 +482,9 @@ function iniciar(datos, refresco){
     if (o.ing<MIN) MIN=o.ing; if (o.ing>ULT && o.ing<=HOY) ULT=o.ing;
     return o;
   });
+  // Vistas del mismo expediente que siguen pendientes. El número se compara sin ceros a la izquierda, sin espacios y con el año completo; los incidentes (/1, /CA001) son aparte.
+  var porNro={}; F.forEach(function(r){ if(!r.pend) return; var k=claveNro(r.nro); if(k) (porNro[k]=porNro[k]||[]).push(r); });
+  Object.keys(porNro).forEach(function(k){ if(porNro[k].length>1) porNro[k].forEach(function(r){ r.vistas=porNro[k]; }); });
   MOV={}; F.forEach(function(r){ MOV[r.ing]=(MOV[r.ing]||0)+1; if(r.pjn!=null) MOV[r.pjn]=(MOV[r.pjn]||0)+1; });
   $('fuente').textContent = ' · '+D.fuente;
   $('usuario').textContent = D.usuario || 'Vista previa';
@@ -727,7 +742,7 @@ function vPendientes(R,P){
   h+='<div class="tabla-wrap"><table class="lp'+(espera?' lf':'')+'"><thead><tr>'+th('ing','Ingreso',1)+th('juz','Juz.',1)+th('nro','Nro.',1)+th('car','Carátula',1)+th('desp','Despacha',1)+th('vence','Vence')+th('atraso','Atraso')+th('estado','Estado',1)+th('rev','Revisor',1)+(espera?th('afirmar','A la firma')+th('espera','Espera'):'')+'</tr></thead><tbody>'+
     L.slice(0,st.limite).map(function(r){
       var cls={ 'Sin despacho':'p-gris','Falta destino':'p-crit','A la firma':'p-info','Observado':'p-warn','Pase a mesa':'p-good' }[r.estado];
-      return '<tr><td class="c-ing">'+fmt(r.ing)+'</td><td class="izq c-juz">'+esc(r.juz)+'</td><td class="izq c-nro">'+esc(r.nro)+(espera?'<button type="button" class="copiar" data-copiar="'+esc(r.nro.replace(/\s+/g,''))+'" title="Copiar el número" aria-label="Copiar '+esc(r.nro)+'">'+IC_COPIAR+'</button>':'')+'</td><td class="car">'+esc(r.car)+'</td><td class="izq c-des">'+esc(r.desp)+'</td><td class="c-ven">'+fmt(r.vence)+'</td><td class="c-atr">'+(r.venc?'<span class="pill p-crit">! '+r.atraso+' d</span>':'<span class="pill p-good">en plazo</span>')+'</td><td class="izq c-est"><span class="pill '+cls+'">'+esc(r.estado)+'</span></td><td class="izq c-rev">'+esc(r.destino||r.rev)+(r.revPrevisto?' <span style="color:var(--ink3)">(previsto)</span>':'')+'</td>'+(espera?'<td class="c-afi">'+(r.afirmar==null?'—':fmt(r.afirmar))+'</td><td class="c-ing">'+(r.espera==null?'—':r.espera+' d')+'</td>':'')+'</tr>';
+      return '<tr'+(espera&&r.vistas?' class="rep"':'')+'><td class="c-ing">'+fmt(r.ing)+'</td><td class="izq c-juz">'+esc(r.juz)+'</td><td class="izq c-nro">'+esc(r.nro)+(espera?'<button type="button" class="copiar" data-copiar="'+esc(r.nro.replace(/\s+/g,''))+'" title="Copiar el número" aria-label="Copiar '+esc(r.nro)+'">'+IC_COPIAR+'</button>':'')+'</td><td class="car">'+esc(r.car)+(espera?marcaVistas(r):'')+'</td><td class="izq c-des">'+esc(r.desp)+'</td><td class="c-ven">'+fmt(r.vence)+'</td><td class="c-atr">'+(r.venc?'<span class="pill p-crit">! '+r.atraso+' d</span>':'<span class="pill p-good">en plazo</span>')+'</td><td class="izq c-est"><span class="pill '+cls+'">'+esc(r.estado)+'</span></td><td class="izq c-rev">'+esc(r.destino||r.rev)+(r.revPrevisto?' <span style="color:var(--ink3)">(previsto)</span>':'')+'</td>'+(espera?'<td class="c-afi">'+(r.afirmar==null?'—':fmt(r.afirmar))+'</td><td class="c-ing">'+(r.espera==null?'—':r.espera+' d')+'</td>':'')+'</tr>';
     }).join('')+'</tbody></table></div>';
   if(L.length>st.limite) h+='<button class="btn mas" id="mas" type="button">Mostrar más ('+nf(L.length-st.limite)+' restantes)</button>';
   return h+'</div>';
@@ -823,6 +838,7 @@ $('salir').addEventListener('click',function(){ if (window.API_URL && sesion() &
 $('btnFiltros').addEventListener('click',function(){ document.querySelector('.filtros').classList.toggle('abiertos'); });
 document.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(!b) return; st.vista=b.dataset.v; st.limite=200; render(); });
 $('cuerpo').addEventListener('click',function(e){
+  var bv=e.target.closest('[data-vistas]'); if(bv){ st.buscar=st.buscar===bv.dataset.vistas?'':bv.dataset.vistas; st.estado=st.buscar?'todos':EN.estado; st.limite=200; render(); return; }
   var bc=e.target.closest('[data-copiar]'); if(bc){ copiar(bc); return; }
   var k=e.target.closest('[data-ir]');
   if(k){ var v=k.dataset.ir.split(':'); if(EN && !EN.vistas[v[0]]){ parent.panelIr(v[0]); return; } st.vista=v[0]; if(v[1]) st.estado=v[1]; st.limite=200; render(); scrollTo(0,0); return; }
