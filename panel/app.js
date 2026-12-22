@@ -13,6 +13,7 @@ var ICONOS = {
   mesa: '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 3h4l1-3h5"/>',
   homeoffice: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 20h20"/>',
   licencias: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6 1.500 0 2.800.300 4 .800M16 18l2 2 4-4"/>',
+  firma: '<path d="M4 20h16M5 16l1-4 9-9 3 3-9 9zM13 5l3 3"/>',
   estadisticas: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',
   usuarios: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M18 15c2.500.700 4 2.600 4 6"/>',
   mas: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
@@ -24,12 +25,13 @@ var ICONOS = {
 // El nombre coincide con la columna "Sección" de la solapa Permisos.
 var SECCIONES = [
   { id: 'inicio', nombre: 'Inicio' },
-  { id: 'despacho', nombre: 'Despacho', desc: 'Expedientes pendientes, a la firma y vencidos.' },
+  { id: 'despacho', nombre: 'Despacho', desc: 'Pendientes, vencidos y rendimiento por despachante.', lista: true },
+  { id: 'firma', nombre: 'Firma y visado', corto: 'Firma', desc: 'A la firma, observados y firmas por día.', lista: true },
   { id: 'audiencias', nombre: 'Audiencias', desc: 'Agenda, reparto, fichas y enlaces de conexión.', lista: true },
   { id: 'mesa', nombre: 'Mesa de Entradas', corto: 'Mesa', desc: 'Ingresos para revisar y aprobar.', lista: true },
   { id: 'homeoffice', nombre: 'Home office y turnos', corto: 'Home office', desc: 'Quién trabaja en forma remota y semanas de turno.', lista: true },
   { id: 'licencias', nombre: 'Licencias', desc: 'Licencias vigentes y próximas.', lista: true },
-  { id: 'estadisticas', nombre: 'Estadísticas', desc: 'Ingresos, despacho y rendimiento.', lista: true },
+  { id: 'estadisticas', nombre: 'Estadísticas', desc: 'Resumen de gestión, ingresos y pendientes.', lista: true },
   { id: 'usuarios', nombre: 'Usuarios y permisos', corto: 'Usuarios', desc: 'Altas, bajas, roles y accesos.', lista: true }
 ];
 
@@ -87,7 +89,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosA = null; mesaLeida = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
+  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosA = null; datosD = {}; mesaLeida = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -157,7 +159,7 @@ function actual() {
 }
 function ir() {
   if (!perfil) return;
-  cerrarCapa(); dibujarMenu();
+  cerrarCapa(); dibujarMenu(); $('cuerpo').classList.remove('con-marco');
   vigilarMesa(290000);
   var id = actual(), s = SECCIONES.filter(function (x) { return x.id === id; })[0];
   $('titulo').textContent = s.nombre; document.title = s.nombre + ' · DPMEI N° 7'; $('cuerpo').scrollTop = 0;
@@ -167,9 +169,26 @@ function ir() {
   else if (id === 'licencias') licencias();
   else if (id === 'mesa') mesa();
   else if (id === 'audiencias') audiencias();
-  else if (id === 'estadisticas') $('cuerpo').innerHTML = '<div class="vacio"><b>Estadísticas tiene su propia página</b><p>Se abre en otra pestaña. Más adelante se integra acá.</p><a class="btn pri" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(window.PANEL.ESTADISTICAS_URL) + '">Abrir Estadísticas</a></div>';
+  else if (EN_MARCO[id]) enMarco(id);
   else $('cuerpo').innerHTML = '<div class="vacio"><b>Sección en preparación</b><p>' + esc(s.desc) + ' Todavía no está conectada a los datos.</p></div>';
 }
+
+/* ===== Despacho, Firma y visado y Estadísticas =====
+ * Son las vistas de la página de Estadísticas, en un marco. No piden otro ingreso: los datos los pide el panel, según los permisos de cada sección. */
+var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
+function enMarco(id) {
+  $('cuerpo').classList.add('con-marco');
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=25"></iframe>';
+}
+/** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
+window.panelDatos = function (id, releer) {
+  var n = permiso(id), clave = n && NIVELES_TODO.indexOf(n.nivel) >= 0 ? 'todo' : id, d = datosD[clave];
+  if (d && !releer && Date.now() - d.leido < d.segundos * 1000) return Promise.resolve(d);
+  return pedir('despacho', { seccion: n ? n.seccion : '' }).then(function (r) { r.leido = Date.now(); if (perfil) datosD[clave] = r; return r; });
+};
+/** Pasa de una sección a otra desde el marco, si la persona tiene acceso. */
+window.panelIr = function (id) { if (permiso(id)) location.hash = id; };
+var NIVELES_TODO = ['Ver todo', 'Ver y editar'];
 
 function inicio() {
   vigilarMesa(60000);
@@ -1189,6 +1208,7 @@ var CLAVE_TEMA = 'panelDpmei7Tema', TEMAS = { auto: 'automático', claro: 'claro
 function tema() {
   var t = TEMAS[guardado(CLAVE_TEMA)] ? guardado(CLAVE_TEMA) : 'auto', txt = 'Aspecto: ' + TEMAS[t] + '. Tocá para cambiarlo.';
   document.documentElement.dataset.tema = t === 'auto' ? (equipoOscuro.matches ? 'oscuro' : 'claro') : t;
+  var marco = document.querySelector('.con-marco iframe'); if (marco && marco.contentDocument) marco.contentDocument.documentElement.dataset.tema = document.documentElement.dataset.tema;
   $('tema').innerHTML = icono(t); $('tema').title = txt; $('tema').setAttribute('aria-label', txt);
   return t;
 }
