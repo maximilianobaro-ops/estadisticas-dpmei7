@@ -38,6 +38,8 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .op .t{line-height:1.2}.op .t{min-width:0}.op small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:600;color:var(--gold-soft)}
 .punto{position:absolute;top:-3px;right:-4px;width:9px;height:9px;border-radius:50%;border:2px solid var(--gold);background:var(--navy)}
 .punto.ya{background:var(--gold)}
+.luz{position:absolute;bottom:-4px;right:-5px;width:12px;height:12px;border-radius:50%;border:2px solid var(--navy);background:#34c759}
+.luz.mal{background:#ff5a4f}
 .plegar{display:flex;align-items:center;gap:12px;border:0;border-top:1px solid rgba(255,255,255,.14);background:none;color:#c3cbe0;height:46px;padding:0 22px;white-space:nowrap;overflow:hidden}
 .plegar:hover{color:#fff}
 .plegado .lado{width:64px}
@@ -70,7 +72,7 @@ main.con-marco{position:relative;overflow:hidden}.con-marco iframe{position:abso
 .acceso .d{color:var(--ink2);font-size:13px;display:block;margin-top:2px}
 .pill{display:inline-block;border-radius:12px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--line2);color:var(--ink2);margin:1px 4px 1px 0}
 .pill.info{background:var(--info-bg);color:var(--info-ink)}.pill.good{background:var(--good-bg);color:var(--good-ink)}.pill.warn{background:var(--warn-bg);color:var(--warn-ink)}.pill.crit{background:var(--crit-bg);color:var(--crit-ink)}
-.acceso .pill{margin-top:9px}.pill.fuerte{background:var(--gold);color:#241a00}.acceso .ic{margin-top:1px}.acceso .punto{background:var(--card)}.acceso .punto.ya{background:var(--gold)}
+.acceso .pill{margin-top:9px}.pill.fuerte{background:var(--gold);color:#241a00}.acceso .ic{margin-top:1px}.acceso .punto{background:var(--card)}.acceso .luz{border-color:var(--card)}.acceso .punto.ya{background:var(--gold)}
 .vacio{max-width:520px;color:var(--ink2);padding:26px 0}
 .vacio b{color:var(--ink);font-size:17px;display:block;margin-bottom:4px}
 .franja{background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:9px 13px;margin-bottom:18px}
@@ -260,7 +262,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .perm td[data-t]::before{content:attr(data-t)}
   .perm select{width:150px;flex:none}
   .corto,.pie-h .corto{display:inline}.largo{display:none}
-  .abajo .op small{display:none}.abajo .punto{background:var(--card)}.abajo .punto.ya{background:var(--gold)}
+  .abajo .op small{display:none}.abajo .punto{background:var(--card)}.abajo .luz{border-color:var(--card)}.abajo .punto.ya{background:var(--gold)}
   .semana{flex:1;min-width:0}
   .filtros{width:100%;margin:0}.modos,.filtros select{width:100%}.modos button{flex:1}
   .grilla th:first-child,.grilla td:first-child{padding-left:12px;padding-right:4px;white-space:normal}

@@ -475,10 +475,15 @@ function verDespacho_(ctx, b) {
     return seccion === 'Firma y visado' ? texto_(f[7]).split(/\s*(?:->|→)\s*/).indexOf(nick) >= 0 : texto_(f[4]) === nick;
   }
   var ahora = new Date(), hoy = Utilities.formatDate(ahora, TZ, 'yyyy-MM-dd'), base = (hoy.slice(0, 4) - 1) + '-01-01', baseMs = Date.UTC(+base.slice(0, 4), 0, 1); // desde el año anterior: cubre los semestres que cruzan el año
-  function dia(v) {
-    var r = texto_(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (!r) return null;
-    var y = +r[3] < 100 ? +r[3] + 2000 : +r[3];
-    return y < 2020 || y > 2035 ? null : Math.round((Date.UTC(y, r[2] - 1, +r[1]) - baseMs) / 86400000);
+  // Si el año está mal tipeado (0206, 2016), se usa el del ingreso: si no, un expediente ya egresado contaría como pendiente.
+  function dia(v, ingreso) {
+    var r = texto_(v).match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/); if (!r) return null;
+    var y = +r[3] < 100 && r[3].length < 3 ? +r[3] + 2000 : +r[3];
+    function num(a) { return Math.round((Date.UTC(a, r[2] - 1, +r[1]) - baseMs) / 86400000); }
+    if (y >= 2020 && y <= 2035) return num(y);
+    if (ingreso === undefined) return null;
+    y = new Date(baseMs + ingreso * 86400000).getUTCFullYear();
+    return num(y) < ingreso ? num(y + 1) : num(y);
   }
   function objeto(c) {
     c = texto_(c).toLowerCase();
@@ -490,10 +495,10 @@ function verDespacho_(ctx, b) {
   (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f) {
     var ingreso = dia(f[0]); if (ingreso === null || !mia(f)) return;
     // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
-    var pase = texto_(f[8]), p = !pase ? null : /^obs/i.test(pase) ? -1 : dia(pase), pjn = dia(f[9]);
+    var pase = texto_(f[8]), p = !pase ? null : /^obs/i.test(pase) ? -1 : dia(pase, ingreso), pjn = dia(f[9], ingreso);
     if (pase && p === null) p = -2;
     if (pjn === null) caratulas[filas.length] = texto_(f[3]).slice(0, 140);
-    filas.push([ingreso, texto_(f[1]), texto_(f[2]), idx(despachantes, texto_(f[4])), dia(f[5]), dia(f[6]), idx(destinos, texto_(f[7])), p, pjn, texto_(f[10]) ? 1 : 0, objeto(f[3])]);
+    filas.push([ingreso, texto_(f[1]), texto_(f[2]), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), p, pjn, texto_(f[10]) ? 1 : 0, objeto(f[3])]);
   });
   return {
     base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
