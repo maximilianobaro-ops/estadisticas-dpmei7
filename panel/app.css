@@ -158,6 +158,7 @@ button.dia:hover:not(:disabled){border-color:var(--azul)}
 .acc{display:flex;gap:18px;margin-top:7px}.lnk:disabled{opacity:.5;cursor:default}
 .lectura{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.mal{color:var(--crit-ink)}
 #avanceM{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}#avanceM span{flex:1}#avanceM progress{width:220px;accent-color:var(--gold)}
+.aviso-ext{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border-left-color:var(--gold)}.aviso-ext span{flex:1;min-width:240px}
 .cartel.mal{background:var(--crit-bg);color:var(--crit-ink);border-color:var(--crit-ink)}.cartel.bien{background:var(--good-bg);color:var(--good-ink);border-color:var(--good-ink)}
 textarea{width:100%;border:1px solid #aeb6c2;border-radius:8px;padding:8px 10px;background:var(--card);resize:vertical;margin-top:4px;font-weight:400;font-size:14px}
 .sub-h{font-size:15px;margin:24px 0 10px}
