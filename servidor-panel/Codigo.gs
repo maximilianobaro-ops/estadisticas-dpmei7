@@ -72,7 +72,8 @@ var ACCIONES = {
   mesaOrden: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Ver y editar'); return ordenMesa_(ctx, b); },
   licencias: function (ctx) { exigir_(ctx, SECCION_LIC, 'Lo propio'); return verLicencias_(ctx); },
   guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
-  borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); }
+  borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); },
+  despacho: function (ctx, b) { return verDespacho_(ctx, b); }
 };
 
 function atender_(correo, body) {
@@ -438,6 +439,66 @@ function borrarFecha_(ctx, b) {
   if (!f) throw aviso_('Esa fecha ya no está. Actualizá la página.', { conflicto: true });
   borrarFila_(HOJA_FECHAS, f.fila);
   registrar_(ctx, [['Fecha borrada', f.tipo, fecha_(f.desde).texto + ' al ' + fecha_(f.hasta).texto + (f.detalle ? ' · ' + f.detalle : ''), '']]);
+}
+
+/* ===== Despacho, Firma y visado y Estadísticas ===== */
+
+var SECCIONES_DESPACHO = ['Despacho', 'Firma y visado', 'Estadísticas'];
+// Tipo de juicio según palabras de la carátula, igual que en la página de Estadísticas.
+var OBJETOS = [
+  ['Divorcios', ['divorcio']], ['Guarda', ['guarda']], ['Curatela', ['curatela']],
+  ['Cuidado personal', ['cuidado']], ['Régimen comunicacional', ['regimen', 'régimen']],
+  ['Capacidad', ['capacidad', 'insania']], ['Adopción', ['adopcion', 'adopción']],
+  ['Control de legalidad', ['legalida']], ['Violencia familiar', ['violencia', 'dvf']],
+  ['Medidas precautorias', ['medidas']], ['Alimentos', ['alimentos']], ['Inf. sumaria', ['sumaria']],
+  ['Evaluación art. 42', ['evaluacion', 'evaluación', 'art.42', 'art. 42']],
+  ['Autorización', ['autorizacion', 'autorización']], ['Homologación', ['homologacion', 'homologación']],
+  ['Exequatur', ['exequatur']], ['Art. 250', ['250']], ['Adm. de bienes', ['administracion', 'administración']],
+  ['Tutela', ['tutela']], ['Sucesión', ['sucesion', 'sucesión']], ['Dil. preliminares', ['diligencias']],
+  ['Ejec. expensas', ['expensa']], ['Daños y perjuicios', ['daños', 'perjuicios']], ['Desalojo', ['desalojo']]
+];
+
+/**
+ * b: { seccion }. Lee la planilla de Ingresos y Egresos (propiedad "ingresosId"), siempre SOLO LECTURA, con el mismo formato
+ * que usa la página de Estadísticas. Con "Lo propio", cada uno recibe lo que despacha o, en Firma y visado, lo que tiene como destino.
+ */
+function verDespacho_(ctx, b) {
+  var seccion = texto_(b.seccion), id = PropertiesService.getScriptProperties().getProperty('ingresosId'), TZ = 'America/Argentina/Buenos_Aires';
+  if (SECCIONES_DESPACHO.indexOf(seccion) < 0) throw aviso_('Sección desconocida.');
+  exigir_(ctx, seccion, 'Lo propio');
+  if (!id) throw aviso_('Todavía no está conectada la planilla de Ingresos y Egresos.');
+  var nivel = ctx.perfil.secciones.filter(function (s) { return s.seccion === seccion; })[0].nivel, todo = NIVELES.indexOf(nivel) >= NIVELES.indexOf('Ver todo');
+  var nick = ctx.persona[seccion === 'Firma y visado' ? 'Nick Firma' : 'Nick Despacho'];
+  function mia(f) {
+    if (todo) return true;
+    if (!nick) return false;
+    return seccion === 'Firma y visado' ? texto_(f[7]).split(/\s*(?:->|→)\s*/).indexOf(nick) >= 0 : texto_(f[4]) === nick;
+  }
+  var ahora = new Date(), hoy = Utilities.formatDate(ahora, TZ, 'yyyy-MM-dd'), base = (hoy.slice(0, 4) - 1) + '-01-01', baseMs = Date.UTC(+base.slice(0, 4), 0, 1); // desde el año anterior: cubre los semestres que cruzan el año
+  function dia(v) {
+    var r = texto_(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (!r) return null;
+    var y = +r[3] < 100 ? +r[3] + 2000 : +r[3];
+    return y < 2020 || y > 2035 ? null : Math.round((Date.UTC(y, r[2] - 1, +r[1]) - baseMs) / 86400000);
+  }
+  function objeto(c) {
+    c = texto_(c).toLowerCase();
+    for (var i = 0; i < OBJETOS.length; i++) if (OBJETOS[i][1].some(function (p) { return c.indexOf(p) >= 0; })) return i;
+    return -1;
+  }
+  function idx(l, v) { var i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }
+  var despachantes = [], destinos = [], filas = [], caratulas = {};
+  (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f) {
+    var ingreso = dia(f[0]); if (ingreso === null || !mia(f)) return;
+    // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
+    var pase = texto_(f[8]), p = !pase ? null : /^obs/i.test(pase) ? -1 : dia(pase), pjn = dia(f[9]);
+    if (pase && p === null) p = -2;
+    if (pjn === null) caratulas[filas.length] = texto_(f[3]).slice(0, 140);
+    filas.push([ingreso, texto_(f[1]), texto_(f[2]), idx(despachantes, texto_(f[4])), dia(f[5]), dia(f[6]), idx(destinos, texto_(f[7])), p, pjn, texto_(f[10]) ? 1 : 0, objeto(f[3])]);
+  });
+  return {
+    base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
+    despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas
+  };
 }
 
 /* ===== Mesa de Entradas ===== */

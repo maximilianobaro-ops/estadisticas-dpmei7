@@ -15,3 +15,4 @@ Audiencias (`Audiencias.gs`, un segundo archivo del mismo proyecto, después de 
 Mientras `CFG.SOLO_ADMINISTRADORES` sea `true`, solo ingresan quienes pueden editar Usuarios y permisos.
 
 Para pasar a otra cuenta: compartir la planilla con ella, repetir los pasos desde esa cuenta y actualizar `panel/config.js`.
+- Despacho, Firma y visado y Estadísticas leen la planilla de Ingresos y Egresos indicada en la propiedad de script `ingresosId`, siempre en solo lectura. Al cambiar de semestre, se cambia esa propiedad. La página las muestra con `index.html?panel=<sección>`, dentro del panel.
