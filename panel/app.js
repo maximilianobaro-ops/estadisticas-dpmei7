@@ -347,7 +347,7 @@ function dibujarMesa() {
     '<span id="lecturaM" class="lectura"></span><button type="button" class="btn" id="actM">Actualizar</button></div>' +
     '<div class="kpis" role="group" aria-label="Mostrar">' + FILTROS_M.map(function (x) {
       return '<button type="button" class="kpi ' + x[0] + '" data-f="' + x[0] + '" aria-pressed="' + (x[0] === m.filtro) + '"><b>' + datosM.filas.filter(x[2]).length + '</b><span>' + x[1] + '</span></button>';
-    }).join('') + '</div><div id="avanceM" class="cartel" role="status" hidden></div>' +
+    }).join('') + '</div><div id="extM" class="cartel aviso-ext" hidden></div><div id="avanceM" class="cartel" role="status" hidden></div>' +
     '<div class="mesa' + (m.abierto ? ' abierto' : '') + '"><section class="lista-m" aria-label="Correos"><div class="filtros-m"><input type="search" id="buscarM" placeholder="Buscar número, carátula o asunto" aria-label="Buscar" value="' + esc(m.buscar) + '">' +
     '<select id="juzM" aria-label="Juzgado">' + op('', 'Juzgado') + Object.keys(juz).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, ''); }).map(function (j) { return op(j, 'Juzgado ' + j, j === m.juz); }).join('') + '</select>' +
     '<select id="diasM" aria-label="Período">' + [[7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [0, 'Todo el semestre']].map(function (d) { return op(d[0], d[1], d[0] === m.dias); }).join('') + '</select></div>' +
@@ -501,7 +501,24 @@ function aExtension(que) {
   document.dispatchEvent(new CustomEvent(que));
   if (!document.documentElement.dataset.mesaEntradas) { avisar('La extensión se actualizó. Recargá esta página.'); lecturaM(); }
 }
+var EXTENSION = '1.0.0'; // versión vigente de la extensión: subirla cuando se publica una nueva
+var CLAVE_SIN_EXT = 'panelDpmei7SinExtension';
+function esAnterior(a, b) {
+  var x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (var i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+  return false;
+}
+/** Aviso si falta la extensión o está desactualizada. Las anteriores a la 0.9.8 no se anuncian: para la página es como si no estuvieran. */
+function avisoExtension() {
+  var v = document.documentElement.dataset.mesaEntradas, c = $('extM');
+  var falta = !v && !guardado(CLAVE_SIN_EXT) && !matchMedia('(max-width:760px)').matches, vieja = v && esAnterior(v, EXTENSION);
+  c.hidden = !editaM() || !(falta || vieja); if (c.hidden) return;
+  c.innerHTML = '<span>' + (vieja ? '<b>Actualizá la extensión de Chrome.</b> Esta PC tiene la ' + esc(v) + ' y la actual es la ' + EXTENSION + '. Después de instalarla, recargá esta página.'
+    : '<b>Esta PC no puede leer el correo.</b> No tiene la extensión de Chrome, o tiene una anterior a la ' + EXTENSION + '. Para corregir y aprobar no hace falta.') + '</span>' + (vieja ? '' : '<button type="button" class="lnk">No avisar en esta PC</button>');
+  if (!vieja) c.querySelector('button').onclick = function () { guardado(CLAVE_SIN_EXT, '1'); avisoExtension(); };
+}
 function lecturaM() {
+  if ($('extM')) avisoExtension();
   var c = $('lecturaM'), l = null; if (!c) return;
   try { l = JSON.parse(document.documentElement.dataset.mesaLectura); } catch (e) { /* esta PC no tiene la extensión */ }
   if (!l || !editaM() || !document.documentElement.dataset.mesaEntradas) { c.innerHTML = ''; return; }
