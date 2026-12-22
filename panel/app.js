@@ -4,6 +4,7 @@ var CLAVE = 'panelDpmei7Sesion', CLAVE_PLEGADO = 'panelDpmei7Plegado';
 var lista = function (t) { return String(t || '').split(',').map(function (x) { return x.trim(); }).filter(String); };
 var $ = function (id) { return document.getElementById(id); };
 var perfil = null, datosU = null, vistaU = 'personas', filtroU = '', verBajas = false;
+var datosH = null, vistaH = 'semana', lunesH = null;
 
 var ICONOS = {
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -23,7 +24,7 @@ var SECCIONES = [
   { id: 'despacho', nombre: 'Despacho', desc: 'Expedientes pendientes, a la firma y vencidos.' },
   { id: 'audiencias', nombre: 'Audiencias', desc: 'Agenda del día, fichas y enlaces.' },
   { id: 'mesa', nombre: 'Mesa de Entradas', corto: 'Mesa', desc: 'Indicadores de los ingresos.' },
-  { id: 'homeoffice', nombre: 'Home office y turnos', corto: 'Home office', desc: 'Quién trabaja en forma remota y semanas de turno.' },
+  { id: 'homeoffice', nombre: 'Home office y turnos', corto: 'Home office', desc: 'Quién trabaja en forma remota y semanas de turno.', lista: true },
   { id: 'licencias', nombre: 'Licencias', desc: 'Licencias vigentes y próximas.' },
   { id: 'estadisticas', nombre: 'Estadísticas', desc: 'Ingresos, despacho y rendimiento.', lista: true },
   { id: 'usuarios', nombre: 'Usuarios y permisos', corto: 'Usuarios', desc: 'Altas, bajas, roles y accesos.', lista: true }
@@ -83,7 +84,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardado(CLAVE, null); perfil = null; datosU = null; $('cuerpo').innerHTML = '';
+  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -120,6 +121,7 @@ function ir() {
   $('titulo').textContent = s.nombre; document.title = s.nombre + ' · DPMEI N° 7'; $('cuerpo').scrollTop = 0;
   if (id === 'inicio') inicio();
   else if (id === 'usuarios') usuarios();
+  else if (id === 'homeoffice') homeoffice();
   else if (id === 'estadisticas') $('cuerpo').innerHTML = '<div class="vacio"><b>Estadísticas tiene su propia página</b><p>Se abre en otra pestaña. Más adelante se integra acá.</p><a class="btn pri" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(window.PANEL.ESTADISTICAS_URL) + '">Abrir Estadísticas</a></div>';
   else $('cuerpo').innerHTML = '<div class="vacio"><b>Sección en preparación</b><p>' + esc(s.desc) + ' Todavía no está conectada a los datos.</p></div>';
 }
@@ -258,6 +260,139 @@ function fichaRol(rol) {
 function verRegistro() {
   $('vistaU').innerHTML = '<p class="gris" style="margin-top:0">Últimos 100 cambios, del más nuevo al más viejo.</p><div class="tabla"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Acción</th><th>Persona o rol</th><th>Antes</th><th>Después</th></tr></thead><tbody>' +
     datosU.registro.map(function (f) { return '<tr>' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<td>' + esc(f[i]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+}
+
+/* ===== Home office y turnos ===== */
+var DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// Las fechas viajan como 'aaaa-mm-dd'. Se calculan en UTC para que no las corra la hora local.
+function aIso(d) { return d.toISOString().slice(0, 10); }
+function mas(iso, n) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return aIso(d); }
+function hoyIso() { var d = new Date(); return aIso(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))); }
+function lunesDe(iso) { var n = new Date(iso + 'T00:00:00Z').getUTCDay(); return mas(iso, n === 0 ? 1 : n === 6 ? 2 : 1 - n); } // el fin de semana ya muestra la próxima
+function periodo(a, b) {
+  var x = a.split('-').map(Number), y = b.split('-').map(Number), anio = x[0] !== y[0] || y[0] !== +hoyIso().slice(0, 4);
+  function mes(f, conAnio) { return ' de ' + MESES[f[1] - 1] + (conAnio ? ' de ' + f[0] : ''); }
+  if (a === b) return x[2] + mes(x, anio);
+  return x[2] + (x[1] === y[1] && x[0] === y[0] ? '' : mes(x, x[0] !== y[0])) + ' al ' + y[2] + mes(y, anio);
+}
+function fechaDe(tipo, desde, hasta) { return datosH.fechas.filter(function (f) { return f.tipo === tipo && f.desde <= hasta && f.hasta >= desde; })[0]; }
+function editaH() { return permiso('homeoffice').nivel === 'Ver y editar'; }
+
+function homeoffice() {
+  if (datosH) dibujarHome(); else $('cuerpo').innerHTML = '<p class="gris">Cargando la semana…</p>';
+  pedir('homeoffice').then(function (d) { datosH = d; if (actual() === 'homeoffice' && $('capa').hidden) dibujarHome(); })
+    .catch(function (e) { if (!e.reingresar && actual() === 'homeoffice') $('cuerpo').innerHTML = '<div class="vacio"><b>No se pudo cargar la semana</b><p>' + esc(e.message) + '</p></div>'; });
+}
+function dibujarHome() {
+  $('cuerpo').innerHTML = '<div class="tabs" role="tablist">' + [['semana', 'Semana'], ['fechas', 'Turnos y feriados']].map(function (t) {
+    return '<button type="button" class="tab" role="tab" data-t="' + t[0] + '" aria-selected="' + (t[0] === vistaH) + '">' + t[1] + '</button>';
+  }).join('') + '</div><div id="vistaH"></div>';
+  $('cuerpo').querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { vistaH = b.dataset.t; dibujarHome(); }; });
+  if (vistaH === 'fechas') verFechas(); else verSemana();
+}
+function cartelTurno(lunes, viernes) {
+  var t = fechaDe('Turno', lunes, viernes), hoy = hoyIso();
+  if (t) return '<div class="cartel turno"><b>Semana de turno</b> · del ' + periodo(t.desde, t.hasta) + '</div>';
+  var p = datosH.fechas.filter(function (f) { return f.tipo === 'Turno' && f.desde > viernes && f.desde > hoy; })[0];
+  if (!p) return '<div class="cartel">No hay próximos turnos cargados.</div>';
+  var n = Math.round((new Date(p.desde) - new Date(hoy)) / 86400000);
+  return '<div class="cartel">Próximo turno: <b>del ' + periodo(p.desde, p.hasta) + '</b> · ' + (n === 1 ? 'mañana' : 'en ' + n + ' días') + '</div>';
+}
+function verSemana() {
+  var hoy = hoyIso(), esta = lunesDe(hoy); if (!lunesH) lunesH = esta;
+  var fechas = DIAS.map(function (d, i) { return mas(lunesH, i); }), turno = !!fechaDe('Turno', fechas[0], fechas[4]), ed = editaH();
+  var libres = fechas.map(function (f) { return fechaDe('No laborable', f, f); });
+  function cambio(p, f) { var c = datosH.cambios.filter(function (x) { return x.id === p.id && x.fecha === f; })[0]; return c ? c.modalidad : ''; }
+  function habitual(p, i) { return p[turno ? 'turno' : 'comun'].indexOf(DIAS[i]) >= 0 ? 'Remoto' : 'Presencial'; }
+  function conDias(p) { return p.comun.length || p.turno.length || fechas.some(function (f) { return cambio(p, f); }); }
+  function quien(p) { var n = esc(p.nombre + ' ' + p.apellido), c = '<span class="largo">' + n + '</span><span class="corto">' + esc(p.alias || p.nombre) + '</span>'; return ed ? '<button type="button" class="lnk" data-id="' + esc(p.id) + '" aria-label="Días habituales de ' + n + '">' + c + '</button>' : c; }
+  var filas = datosH.personas.filter(conDias), resto = datosH.personas.filter(function (p) { return !conDias(p); }), hayCambios = false;
+  var cuerpo = filas.map(function (p) {
+    return '<tr><td>' + quien(p) + '</td>' + fechas.map(function (f, i) {
+      var cl = f === hoy ? ' class="hoy"' : '';
+      if (libres[i]) return '<td' + cl + '><span class="gris">–</span></td>';
+      var c = cambio(p, f), m = c || habitual(p, i), t = '<span class="largo">' + m + '</span><span class="corto">' + m.charAt(0) + '</span>', k = 'dia ' + (m === 'Remoto' ? 'rem' : 'pre') + (c ? ' cambio' : '');
+      if (c) hayCambios = true;
+      var et = esc((p.alias || p.nombre) + ', ' + DIAS[i].toLowerCase() + ' ' + (+f.slice(8)) + ': ' + m.toLowerCase() + (c ? ', solo este día' : ''));
+      return '<td' + cl + '>' + (ed ? '<button type="button" class="' + k + '" data-p="' + esc(p.id) + '" data-i="' + i + '" aria-label="' + et + '" title="' + et + '">' + t + '</button>' : '<span class="' + k + '" title="' + et + '">' + t + '</span>') + '</td>';
+    }).join('') + '</tr>';
+  }).join('');
+  $('vistaH').innerHTML = cartelTurno(fechas[0], fechas[4]) +
+    '<div class="fila-h"><button type="button" class="btn flecha" id="antesH" aria-label="Semana anterior">' + icono('plegar') + '</button><b class="semana" aria-live="polite">' + periodo(fechas[0], fechas[4]) + '</b><button type="button" class="btn flecha sig" id="sigH" aria-label="Semana siguiente">' + icono('plegar') + '</button>' +
+    (lunesH !== esta ? '<button type="button" class="btn" id="hoyH">Volver a esta semana</button>' : '') + '</div>' +
+    (filas.length ? '<div class="tabla"><table class="grilla"><thead><tr><th>Persona</th>' + fechas.map(function (f, i) {
+      var n = filas.filter(function (p) { return (cambio(p, f) || habitual(p, i)) === 'Remoto'; }).length;
+      return '<th' + (f === hoy ? ' class="hoy"' : '') + '><b><span class="largo">' + DIAS[i] + '</span><span class="corto">' + DIAS[i].slice(0, 3) + '</span> ' + (+f.slice(8)) + '</b><span>' + (libres[i] ? esc(libres[i].detalle || 'No laborable') : '<span class="largo">' + (n === 1 ? '1 remoto' : n + ' remotos') + '</span><span class="corto">' + n + ' R</span>') + '</span></th>';
+    }).join('') + '</tr></thead><tbody>' + cuerpo + '</tbody></table></div>' : '<div class="vacio"><b>No hay días de home office cargados</b></div>') +
+    '<p class="gris chico pie-h"><span class="corto">R: remoto. P: presencial. </span>' + (hayCambios ? 'Con borde punteado: cambio solo por ese día. ' : '') +
+    (ed ? 'Tocá un día para cambiarlo solo en esa fecha, o un nombre para cambiar sus días habituales.' : '') + '</p>' +
+    (resto.length ? '<p class="gris chico pie-h">Sin días de home office cargados: ' + resto.map(quien).join(', ') + '.</p>' : '');
+  $('antesH').onclick = function () { lunesH = mas(lunesH, -7); verSemana(); $('antesH').focus(); };
+  $('sigH').onclick = function () { lunesH = mas(lunesH, 7); verSemana(); $('sigH').focus(); };
+  if ($('hoyH')) $('hoyH').onclick = function () { lunesH = esta; verSemana(); };
+  $('vistaH').querySelectorAll('.lnk').forEach(function (b) { b.onclick = function () { fichaDias(datosH.personas.filter(function (p) { return p.id === b.dataset.id; })[0]); }; });
+  $('vistaH').querySelectorAll('button.dia').forEach(function (b) {
+    b.onclick = function () {
+      var p = datosH.personas.filter(function (x) { return x.id === b.dataset.p; })[0], i = +b.dataset.i, c = cambio(p, fechas[i]), base = habitual(p, i);
+      var nuevo = (c || base) === 'Remoto' ? 'Presencial' : 'Remoto';
+      $('vistaH').querySelectorAll('button').forEach(function (x) { x.disabled = true; }); b.classList.add('espera');
+      pedir('guardarCambio', { id: p.id, fecha: fechas[i], antes: c, modalidad: nuevo === base ? '' : nuevo }).then(function (d) {
+        datosH = d; avisar((p.alias || p.nombre) + ': ' + nuevo.toLowerCase() + ' el ' + DIAS[i].toLowerCase() + ' ' + periodo(fechas[i], fechas[i]));
+      }).catch(function (e) { if (!e.reingresar) avisar(e.message); if (e.conflicto) homeoffice(); }).then(function () {
+        if (!perfil || actual() !== 'homeoffice' || vistaH !== 'semana') return;
+        verSemana();
+        var x = $('vistaH').querySelector('button.dia[data-p="' + p.id + '"][data-i="' + i + '"]'); if (x) x.focus();
+      });
+    };
+  });
+}
+/** Formulario lateral que manda una acción y redibuja la sección. */
+function fichaHome(titulo, campos, leer, ok) {
+  abrirCapa('<form class="ficha" role="dialog" aria-label="' + esc(titulo) + '" novalidate><h2>' + esc(titulo) + '</h2><div class="campos">' + campos +
+    '</div><div class="pie"><div class="err" role="alert" hidden></div><button type="button" class="btn" data-x>Cancelar</button><button type="submit" class="btn pri">Guardar</button></div></form>');
+  var f = $('capa').firstChild, err = f.querySelector('.err'), b = f.querySelector('[type=submit]');
+  f.querySelector('[data-x]').onclick = cerrarCapa;
+  f.onsubmit = function (ev) {
+    ev.preventDefault(); b.disabled = true; b.textContent = 'Guardando…'; err.hidden = true;
+    var x = leer(f);
+    pedir(x[0], x[1]).then(function (d) { datosH = d; cerrarCapa(); dibujarHome(); avisar(ok); })
+      .catch(function (e) { err.textContent = e.message; err.hidden = false; b.disabled = false; b.textContent = 'Guardar'; });
+  };
+}
+function fichaDias(p) {
+  function grupo(k, t) {
+    return '<fieldset class="ancho dias" data-k="' + k + '"><legend>' + t + '</legend>' + DIAS.map(function (d) { return '<label class="chk"><input type="checkbox" value="' + d + '"' + (p[k].indexOf(d) >= 0 ? ' checked' : '') + '> ' + d + '</label>'; }).join('') + '</fieldset>';
+  }
+  fichaHome('Home office de ' + p.nombre + ' ' + p.apellido, '<p class="gris ancho" style="margin:0">Marcá los días en que trabaja en forma remota. Vale para todas las semanas, también las pasadas que mires en la grilla.</p>' + grupo('comun', 'Semana común') + grupo('turno', 'Semana de turno'), function (f) {
+    function marcados(k) { return Array.prototype.map.call(f.querySelectorAll('[data-k=' + k + '] :checked'), function (i) { return i.value; }); }
+    return ['guardarDias', { id: p.id, antes: { comun: p.comun, turno: p.turno }, comun: marcados('comun'), turno: marcados('turno') }];
+  }, 'Días guardados');
+}
+function verFechas() {
+  var ed = editaH(), hoy = hoyIso();
+  var l = datosH.fechas.filter(function (f) { return f.hasta >= hoy; }), pasadas = datosH.fechas.filter(function (f) { return f.hasta < hoy; }).reverse();
+  function tabla(x, borrar) {
+    return '<div class="tabla"><table class="fechas"><tbody>' + x.map(function (f) {
+      return '<tr><td><b>' + periodo(f.desde, f.hasta) + '</b></td><td><span class="pill ' + (f.tipo === 'Turno' ? 'warn' : '') + '">' + esc(f.tipo) + '</span></td><td class="gris">' + esc(f.detalle) + '</td>' +
+        (borrar ? '<td class="fin"><button type="button" class="lnk" data-n="' + datosH.fechas.indexOf(f) + '" aria-label="Borrar ' + esc(f.tipo) + ', ' + periodo(f.desde, f.hasta) + '">Borrar</button></td>' : '') + '</tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  $('vistaH').innerHTML = '<div class="fila-h"><span class="gris">En las semanas de turno se usan los días de home office de turno de cada persona.</span>' + (ed ? '<button type="button" class="btn pri der" id="altaF">Agregar fecha</button>' : '') + '</div>' +
+    (l.length ? tabla(l, ed) : '<p class="gris">No hay próximas fechas cargadas.</p>') + (pasadas.length ? '<h2 class="sub-h">Anteriores</h2>' + tabla(pasadas, false) : '');
+  if (ed) $('altaF').onclick = function () {
+    fichaHome('Agregar fecha', '<label class="c ancho">Tipo<select name="tipo"><option>Turno</option><option>No laborable</option></select></label><label class="c">Desde<input type="date" name="desde"></label><label class="c">Hasta<input type="date" name="hasta"></label><label class="c ancho">Detalle (opcional)<input type="text" name="detalle" maxlength="100" autocomplete="off"></label>', function (f) {
+      return ['agregarFecha', { tipo: f.tipo.value, desde: f.desde.value, hasta: f.hasta.value, detalle: f.detalle.value }];
+    }, 'Fecha agregada');
+  };
+  $('vistaH').querySelectorAll('[data-n]').forEach(function (b) {
+    b.onclick = function () {
+      if (!b.dataset.si) { b.dataset.si = 1; b.textContent = 'Confirmar'; return; } // primer toque: pide confirmación en el mismo botón
+      var f = datosH.fechas[+b.dataset.n]; b.disabled = true;
+      pedir('borrarFecha', { desde: f.desde, hasta: f.hasta, tipo: f.tipo }).then(function (d) { datosH = d; avisar('Fecha borrada'); })
+        .catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { if (perfil && actual() === 'homeoffice') dibujarHome(); });
+    };
+  });
 }
 
 /* ===== Arranque ===== */
