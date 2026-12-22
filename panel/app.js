@@ -87,7 +87,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
+  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; mesaLeida = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -115,7 +115,25 @@ function avisoLicencias() {
   if (!l.length) return null;
   return { clase: l.some(function (x) { return x.f === hoy; }) ? 'ya' : 'prox', texto: l.length > 1 ? l.length + ' novedades en 7 días' : l[0].t + (+l[0].f.slice(8)) + '/' + (+l[0].f.slice(5, 7)) };
 }
-function avisoDe(id) { return id === 'homeoffice' ? avisoTurno() : id === 'licencias' ? avisoLicencias() : null; }
+/** Aviso de Mesa de Entradas: lo que falta aprobar. Lleno si hay algo urgente. */
+function avisoMesa() {
+  if (!permiso('mesa') || !datosM) return null;
+  var p = datosM.filas.filter(function (f) { return f.pendiente; }), u = p.filter(urgenteM).length;
+  return p.length ? { clase: u ? 'ya' : 'prox', texto: cuantos(p.length, 'pendiente') + (u ? ', ' + cuantos(u, 'urgente') : '') } : null;
+}
+function avisoDe(id) { return id === 'homeoffice' ? avisoTurno() : id === 'licencias' ? avisoLicencias() : id === 'mesa' ? avisoMesa() : null; }
+/** Vuelve a dibujar los avisos del menú y de Inicio si cambiaron. */
+var avisosVistos = '';
+function avisos() {
+  var t = JSON.stringify(visibles().map(function (s) { return avisoDe(s.id); }));
+  if (t === avisosVistos) return;
+  avisosVistos = t; dibujarMenu(); if (actual() === 'inicio') inicio();
+}
+/** Los pendientes de Mesa se consultan también desde las otras secciones, cada 5 minutos y al volver a Inicio. */
+function vigilarMesa(siPasaron) {
+  if (perfil && permiso('mesa') && actual() !== 'mesa' && !m.ocupado && !document.hidden && Date.now() - mesaLeida > siPasaron) { mesaLeida = Date.now(); pedirMesa(true); }
+}
+setInterval(function () { vigilarMesa(290000); }, 60000);
 function punto(a) { return a ? '<span class="punto ' + a.clase + '"></span>' : ''; }
 function opcion(s, corto) {
   var on = s.id === actual(), a = avisoDe(s.id);
@@ -140,6 +158,7 @@ function actual() {
 function ir() {
   if (!perfil) return;
   cerrarCapa(); dibujarMenu();
+  vigilarMesa(290000);
   var id = actual(), s = SECCIONES.filter(function (x) { return x.id === id; })[0];
   $('titulo').textContent = s.nombre; document.title = s.nombre + ' · DPMEI N° 7'; $('cuerpo').scrollTop = 0;
   if (id === 'inicio') inicio();
@@ -152,6 +171,7 @@ function ir() {
 }
 
 function inicio() {
+  vigilarMesa(60000);
   var u = perfil.usuario, h = new Date().getHours();
   var fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   var secs = visibles().slice(1);
@@ -160,7 +180,8 @@ function inicio() {
     '<p class="saludo">' + (h < 13 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches') + ', ' + esc(u.alias || u.nombre) + '</p>' +
     '<p class="sub">' + esc(fecha.charAt(0).toUpperCase() + fecha.slice(1)) + '</p>' +
     (secs.length ? '<div class="accesos">' + secs.map(function (s) {
-      return '<a class="acceso" href="#' + s.id + '">' + icono(s.id) + '<span><b>' + esc(s.nombre) + '</b><span class="d">' + esc(s.desc) + '</span>' + (s.lista ? '' : '<span class="pill">En preparación</span>') + '</span></a>';
+      var a = avisoDe(s.id);
+      return '<a class="acceso" href="#' + s.id + '"><span class="ic">' + icono(s.id) + punto(a) + '</span><span><b>' + esc(s.nombre) + '</b><span class="d">' + esc(s.desc) + '</span>' + (a ? '<span class="pill ' + (a.clase === 'ya' ? 'fuerte' : 'warn') + '">' + esc(a.texto) + '</span>' : s.lista ? '' : '<span class="pill">En preparación</span>') + '</span></a>';
     }).join('') + '</div>' : '<div class="vacio"><b>Todavía no tenés secciones asignadas</b><p>Pedile al administrador del panel que te asigne un rol.</p></div>');
 }
 
@@ -296,7 +317,7 @@ var FILTROS_M = [
   ['apr', 'Aprobados hoy', function (f) { return f.estado === 'Aprobado' && (f.pasado || '').slice(0, 10) === datosM.hoy; }, 'Hoy no se aprobó ningún expediente.'],
   ['rech', 'Rechazados', function (f) { return f.estado === 'Rechazado'; }, 'No hay expedientes rechazados.']
 ];
-var m = { filtro: 'pend', buscar: '', juz: '', dias: 7, correo: null, abierto: false, sinTildar: {}, ocupado: false }, relojM = null;
+var m = { filtro: 'pend', buscar: '', juz: '', dias: 7, correo: null, abierto: false, sinTildar: {}, ocupado: false }, relojM = null, mesaLeida = 0;
 function urgenteM(f) { return /^s[ií]/i.test(f.urgente); }
 function faltan(f) { return [['juz', 'juzgado'], ['nro', 'número'], ['caratula', 'carátula'], ['despacha', 'despachante']].filter(function (c) { return !f[c[0]].trim(); }).map(function (c) { return c[1]; }); }
 function aprobable(f) { return f.pendiente && f.juz && f.nro && f.despacha; }
@@ -316,7 +337,8 @@ function mesa() {
 function pedirMesa(callado) {
   return pedir('mesa', { dias: m.dias }).then(function (d) {
     if (d.dias !== m.dias) return;
-    datosM = d; agruparM(); if (perfil && actual() === 'mesa') dibujarMesa();
+    if (!perfil) return;
+    datosM = d; mesaLeida = Date.now(); agruparM(); avisos(); if (actual() === 'mesa') dibujarMesa();
   }).catch(function (e) {
     if (e.reingresar || actual() !== 'mesa' || callado) return;
     if (datosM) { avisar(e.message); dibujarMesa(); }
@@ -764,6 +786,7 @@ function abrirLicencia(b) { fichaLicencia(datosL.licencias.filter(function (l) {
 function verCalendario() {
   var hoy = hoyIso(), ed = editaL(); if (!mesL) mesL = hoy.slice(0, 7);
   var a = +mesL.slice(0, 4), m = +mesL.slice(5), ultimo = aIso(new Date(Date.UTC(a, m, 0))), semanas = '';
+  var gente = []; datosL.licencias.forEach(function (l) { if (gente.indexOf(l.persona) < 0) gente.push(l.persona); }); gente.sort(); // cada persona conserva su color
   function otro(n) { return aIso(new Date(Date.UTC(a, m - 1 + n, 1))).slice(0, 7); }
   var lunes = mas(mesL + '-01', -((new Date(mesL + '-01T00:00:00Z').getUTCDay() + 6) % 7));
   if (mas(lunes, 4) < mesL + '-01') lunes = mas(lunes, 7);
@@ -776,7 +799,7 @@ function verCalendario() {
       return '<div class="cel' + (f.slice(0, 7) !== mesL ? ' fuera' : '') + (f === hoy ? ' hoy' : '') + (libre ? ' libre' : '') + '" style="grid-column:' + (i + 1) + '"><b>' + (+f.slice(8)) + '</b>' + (libre ? '<span>' + esc(libre.detalle || 'No laborable') + '</span>' : turno && i === 0 ? '<span class="tur">Turno</span>' : '') + '</div>';
     }).join('') + enSemana.map(function (l, n) {
       var i = dias.filter(function (f) { return f < l.Desde; }).length, j = l.Hasta ? dias.filter(function (f) { return f <= l.Hasta; }).length : 5;
-      var cl = 'barra-l' + (l.Desde < dias[0] ? ' viene' : '') + (!l.Hasta || l.Hasta > mas(dias[4], 2) ? ' sigue' : ''), st = ' style="grid-column:' + (i + 1) + '/' + (j + 1) + ';grid-row:' + (n + 2) + '" title="' + esc(l.persona + ': ' + lapso(l)) + '"';
+      var cl = 'barra-l p' + gente.indexOf(l.persona) % 6 + (l.Desde < dias[0] ? ' viene' : '') + (!l.Hasta || l.Hasta > mas(dias[4], 2) ? ' sigue' : ''), st = ' style="grid-column:' + (i + 1) + '/' + (j + 1) + ';grid-row:' + (n + 2) + '" title="' + esc(l.persona + ': ' + lapso(l)) + '"';
       return ed ? '<button type="button" class="' + cl + '" data-id="' + esc(l.id) + '"' + st + '>' + esc(l.alias) + '</button>' : '<span class="' + cl + '"' + st + '>' + esc(l.alias) + '</span>';
     }).join('') + '</div>';
   }
