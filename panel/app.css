@@ -138,7 +138,28 @@ button.dia:hover:not(:disabled){border-color:var(--azul)}
 .kpi{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;color:var(--ink2)}
 .kpi:hover{border-color:var(--azul)}.kpi b{display:block;font-size:26px;line-height:1.2;color:var(--ink)}
 .kpi[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 3px 0 var(--gold);color:var(--ink);font-weight:600}
-.exptes td{vertical-align:top}.exptes td:nth-child(3){width:60%;overflow-wrap:anywhere}.exptes td:first-child{white-space:nowrap}
+.mesa{display:grid;grid-template-columns:minmax(270px,340px) minmax(0,1fr);gap:16px;align-items:start}
+.lista-m,.detalle{background:var(--card);border:1px solid var(--line);border-radius:10px;min-width:0}
+.filtros-m{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px}.filtros-m input{grid-column:1/-1}
+.tildes{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}.tildes .der{margin-left:auto}
+.correos{max-height:max(320px,calc(100vh - 420px));overflow:auto;border-top:1px solid var(--line)}
+.correo{display:flex;align-items:flex-start;border-bottom:1px solid var(--line2);border-left:3px solid transparent}.correo:last-child{border-bottom:0}
+.correo input{margin:13px 0 0 11px;flex:none}
+.correo button{flex:1;min-width:0;border:0;background:none;text-align:left;padding:10px 12px}.correo:hover{background:var(--line2)}.correo.on{background:var(--info-bg);border-left-color:var(--gold)}
+.correo button:focus-visible{outline-offset:-3px}
+.correo .l1{display:flex;justify-content:space-between;gap:8px}.correo .as{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nada{padding:4px 14px}
+.detalle{padding:16px 18px}.detalle:empty{display:none}.detalle h2{font-size:17px;margin:0 0 4px;overflow-wrap:anywhere}.detalle>p{margin:0 0 14px;overflow-wrap:anywhere}.detalle a{color:var(--azul)}
+.detalle i{font-style:normal;color:var(--ink2)}
+.btn.volver{display:none}
+.expte{border-top:1px solid var(--line);padding:12px 0}.expte:last-child{padding-bottom:0}.expte p{margin:4px 0 0;overflow-wrap:anywhere}
+.cara{margin-bottom:4px;overflow-wrap:anywhere}.datos{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:4px}
+.alerta,.aviso-v{color:var(--warn-ink)}.aviso-v{margin:0;background:var(--warn-bg);border-radius:8px;padding:9px 12px}
+.acc{display:flex;gap:18px;margin-top:7px}.lnk:disabled{opacity:.5;cursor:default}
+.lectura{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.mal{color:var(--crit-ink)}
+#avanceM{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}#avanceM span{flex:1}#avanceM progress{width:220px;accent-color:var(--gold)}
+.cartel.mal{background:var(--crit-bg);color:var(--crit-ink);border-color:var(--crit-ink)}.cartel.bien{background:var(--good-bg);color:var(--good-ink);border-color:var(--good-ink)}
+textarea{width:100%;border:1px solid #aeb6c2;border-radius:8px;padding:8px 10px;background:var(--card);resize:vertical;margin-top:4px;font-weight:400;font-size:14px}
 .sub-h{font-size:15px;margin:24px 0 10px}
 .fechas .fin{text-align:right}
 
@@ -200,8 +221,9 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .lics tr{display:block;padding:11px 14px;border-bottom:1px solid var(--line)}.lics tr:last-child{border-bottom:0}
   .lics td,.lics td:first-child,.lics td:nth-child(2){display:block;width:auto;border:0;padding:2px 0;overflow-wrap:anywhere}.lics td:empty{display:none}
   .kpis{grid-template-columns:1fr 1fr;gap:10px}
-  .exptes thead{display:none}.exptes tr{display:flex;flex-wrap:wrap;gap:2px 14px;padding:11px 14px;border-bottom:1px solid var(--line)}.exptes tr:last-child{border-bottom:0}
-  .exptes td,.exptes td:nth-child(3){display:block;width:auto;border:0;padding:0;font-size:13px}.exptes td:nth-child(3){order:-1;flex-basis:100%;font-size:14px}.exptes td[data-t]::before{content:attr(data-t) ' ';color:var(--ink2)}
+  .mesa{display:block}.mesa.abierto .lista-m,.mesa:not(.abierto) .detalle{display:none}.correos{max-height:none}
+  .btn.volver{display:inline-flex;align-items:center;gap:6px;margin-bottom:12px}
+  .acc .lnk{min-height:32px}.lectura{width:100%}
   .fechas td{padding:10px 8px}.fechas td:first-child{padding-left:14px}
   .nota-flot{bottom:76px;width:max-content}
 }

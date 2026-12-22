@@ -6,7 +6,7 @@
  */
 
 var CFG = {
-  // ID de las planillas: propiedades de script "padronId" y "mesaId" (Configuración del proyecto → Propiedades).
+  // ID de las planillas: propiedades de script "padronId" y "mesaId"; "mesaUrl" es la aplicación web del script de esa planilla (Configuración del proyecto → Propiedades).
   CLIENT_ID: '712318095805-kn9nb8vd23uai5bb4dv5an1diet29stv.apps.googleusercontent.com',
   DIAS_SESION: 30,
   // Etapa de prueba: solo entran quienes pueden editar Usuarios y permisos. Poner en false para abrirlo a la oficina.
@@ -68,7 +68,8 @@ var ACCIONES = {
   guardarCambio: function (ctx, b) { return editarHomeOffice_(ctx, b, guardarCambio_); },
   agregarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, agregarFecha_); },
   borrarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, borrarFecha_); },
-  mesa: function (ctx) { exigir_(ctx, SECCION_MESA, 'Lo propio'); return verMesa_(ctx); },
+  mesa: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Lo propio'); return verMesa_(ctx, b); },
+  mesaOrden: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Ver y editar'); return ordenMesa_(ctx, b); },
   licencias: function (ctx) { exigir_(ctx, SECCION_LIC, 'Lo propio'); return verLicencias_(ctx); },
   guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
   borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); }
@@ -441,32 +442,112 @@ function borrarFecha_(ctx, b) {
 /* ===== Mesa de Entradas ===== */
 
 /**
- * Resumen de la Bandeja que carga la extensión del webmail. Solo lectura.
- * Devuelve los expedientes pendientes y los recibidos hoy; con "Lo propio", solo los que despacha quien consulta.
+ * La Bandeja la carga la extensión del webmail en la planilla de ingresos. El panel la lee directamente;
+ * para corregir, aprobar o rechazar usa las funciones del script de esa planilla (ver ordenMesa_).
  */
-function verMesa_(ctx) {
+function mesaId_() {
   var id = PropertiesService.getScriptProperties().getProperty('mesaId');
   if (!id) throw aviso_('Todavía no está conectada la planilla de ingresos.');
-  var nivel = ctx.perfil.secciones.filter(function (s) { return s.seccion === SECCION_MESA; })[0].nivel;
-  var todos = NIVELES.indexOf(nivel) >= NIVELES.indexOf('Ver todo'), nick = ctx.persona['Nick Despacho'];
-  var hoy = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd'), ultimo = '', filas = [];
-  var v = Sheets.Spreadsheets.Values.get(id, "'" + HOJA_BANDEJA + "'!A2:P", { valueRenderOption: 'UNFORMATTED_VALUE' }).values || [];
-  v.forEach(function (f) {
-    var rec = momento_(f[1]), estado = texto_(f[0]) || 'Pendiente', pend = estado === 'Pendiente' && !texto_(f[15]);
-    if (!rec && !texto_(f[3])) return;
-    if (rec > ultimo) ultimo = rec;
-    if (!pend && rec.slice(0, 10) !== hoy) return;
-    var o = { estado: estado, pendiente: pend, recibido: rec, juz: texto_(f[2]), nro: texto_(f[3]), caratula: texto_(f[4]), urgente: /^s[ií]/i.test(texto_(f[5])), despacha: texto_(f[6]), vence: iso_(f[7]) };
-    if (todos || (nick && o.despacha === nick)) filas.push(o);
+  return id;
+}
+/** Filas de la Bandeja. Los campos que se corrigen van tal como están en la celda, para detectar cambios de otra persona. */
+function leerBandeja_(valores) {
+  function celda(x) { return x === null || x === undefined ? '' : String(x); }
+  return (valores || []).map(function (f, i) {
+    var estado = texto_(f[0]) || 'Pendiente';
+    return {
+      fila: i + 2, estado: estado, pendiente: estado === 'Pendiente' && !texto_(f[15]), recibido: momento_(f[1]),
+      juz: celda(f[2]), nro: celda(f[3]), caratula: celda(f[4]), urgente: celda(f[5]), despacha: celda(f[6]), vence: iso_(f[7]),
+      alertas: texto_(f[8]), nota: celda(f[9]), motivo: texto_(f[10]), enlace: texto_(f[11]), adjuntos: texto_(f[12]), asunto: texto_(f[13]),
+      msg: texto_(f[14]), pasado: momento_(f[15])
+    };
+  }).filter(function (f) { return f.recibido || f.nro; });
+}
+
+/** b: { dias (0 = todo) }. Los pendientes se muestran siempre. Con "Lo propio", solo los que despacha quien consulta. */
+function verMesa_(ctx, b) {
+  var id = mesaId_(), nivel = ctx.perfil.secciones.filter(function (s) { return s.seccion === SECCION_MESA; })[0].nivel;
+  var todos = NIVELES.indexOf(nivel) >= NIVELES.indexOf('Ver todo'), edita = nivel === 'Ver y editar', nick = ctx.persona['Nick Despacho'];
+  var dias = b.dias === undefined ? 7 : Math.max(0, Number(b.dias) || 0), TZ = 'America/Argentina/Buenos_Aires';
+  var corte = dias ? Utilities.formatDate(new Date(Date.now() - dias * 86400000), TZ, 'yyyy-MM-dd') : '';
+  var r = Sheets.Spreadsheets.Values.batchGet(id, { ranges: ["'" + HOJA_BANDEJA + "'!A2:P", "'Usuarios'!C2:H"], valueRenderOption: 'UNFORMATTED_VALUE' }).valueRanges;
+  var ultimo = '', correos = [], indice = {}, filas = [];
+  leerBandeja_(r[0].values).forEach(function (f) {
+    if (f.recibido > ultimo) ultimo = f.recibido;
+    if (!f.pendiente && f.recibido < corte && f.pasado < corte) return;
+    if (!todos && !(nick && f.despacha === nick)) return;
+    var clave = f.msg || 'fila ' + f.fila;
+    if (!Object.prototype.hasOwnProperty.call(indice, clave)) {
+      indice[clave] = correos.length;
+      correos.push({ id: clave, asunto: f.asunto.replace(/^\[Correo Externo\]\s*/i, ''), enlace: /^https:\/\//i.test(f.enlace) ? f.enlace : '', adjuntos: f.adjuntos });
+    }
+    f.correo = indice[clave];
+    ['msg', 'enlace', 'adjuntos', 'asunto'].forEach(function (c) { delete f[c]; });
+    filas.push(f);
   });
   return {
-    hoy: hoy, ultimo: ultimo, filas: filas,
+    hoy: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), ultimo: ultimo, dias: dias, correos: correos, filas: filas,
+    despachantes: edita ? (r[1].values || []).filter(function (u) { return texto_(u[0]) && (texto_(u[5]) || 'Activo') === 'Activo'; }).map(function (u) { return texto_(u[0]); }) : [],
     prueba: /prueba/i.test(Sheets.Spreadsheets.get(id, { fields: 'properties.title' }).properties.title)
   };
 }
+
+/**
+ * Autoriza una acción sobre la Bandeja. No la ejecuta: devuelve una orden firmada, de un solo uso, que la página
+ * le entrega al script de la planilla. Así las reglas de aprobación están en un solo lugar.
+ * b: { tarea: editar | aprobar | rechazar | reabrir, filas: [{ fila, nro, correo }], antes, cambios, motivo }
+ */
+function ordenMesa_(ctx, b) {
+  var url = PropertiesService.getScriptProperties().getProperty('mesaUrl'), tarea = texto_(b.tarea), pedidas = b.filas || [];
+  if (!url) throw aviso_('Todavía no está conectada la planilla de ingresos.');
+  if (['editar', 'aprobar', 'rechazar', 'reabrir'].indexOf(tarea) < 0) throw aviso_('Acción desconocida.');
+  if (!Array.isArray(pedidas) || !pedidas.length) throw aviso_('No hay expedientes seleccionados.');
+  // La fila tiene que seguir siendo la del mismo expediente que vio quien la eligió.
+  var actuales = {};
+  leerBandeja_(Sheets.Spreadsheets.Values.get(mesaId_(), "'" + HOJA_BANDEJA + "'!A2:P", { valueRenderOption: 'UNFORMATTED_VALUE' }).values).forEach(function (f) { actuales[f.fila] = f; });
+  var orden = { accion: tarea, filas: pedidas.map(function (x) {
+    var f = actuales[x.fila];
+    if (!f || f.nro !== String(x.nro) || (f.msg || 'fila ' + f.fila) !== x.correo) throw aviso_('La Bandeja cambió mientras la mirabas. Se actualizó la lista: revisala y volvé a intentar.', { conflicto: true });
+    return f.fila;
+  }) };
+  if (tarea === 'editar') {
+    var validos = ['juz', 'nro', 'caratula', 'urgente', 'despacha', 'nota'], cambios = {}, antes = {};
+    validos.forEach(function (c) {
+      if (!b.cambios || b.cambios[c] === undefined) return;
+      cambios[c] = texto_(b.cambios[c]).slice(0, 1000);
+      if (b.antes && b.antes[c] !== undefined) antes[c] = String(b.antes[c]);
+    });
+    if (!Object.keys(cambios).length) throw aviso_('No hay cambios para guardar.');
+    if (orden.filas.length > 1 || b.todos) {
+      if (Object.keys(cambios).join() !== 'juz') throw aviso_('En varios expedientes a la vez solo se puede cambiar el juzgado.');
+    } else { orden.fila = orden.filas[0]; delete orden.filas; orden.antes = antes; }
+    orden.cambios = cambios;
+  }
+  if (tarea === 'rechazar') {
+    orden.motivo = texto_(b.motivo).slice(0, 500);
+    if (orden.motivo.length < 3) throw aviso_('Indicá el motivo del rechazo.');
+  }
+  orden.nombre = ctx.persona.Alias || ctx.persona.Nombres; orden.correo = ctx.correo;
+  orden.vence = Date.now() + 120000; orden.uso = Utilities.getUuid();
+  var datos = Utilities.base64EncodeWebSafe(JSON.stringify(orden), Utilities.Charset.UTF_8).replace(/=+$/, '');
+  return { url: url, orden: datos, firma: Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(datos, claveMesa_())).replace(/=+$/, '') };
+}
+/**
+ * Clave con la que se firman las órdenes. La crea este script y la deja una sola vez en el padrón (Niveles, B10),
+ * de donde la toma y la borra el script de la planilla de ingresos.
+ */
+function claveMesa_() {
+  var pr = PropertiesService.getScriptProperties(), k = pr.getProperty('claveMesa');
+  if (!k) {
+    k = Utilities.getUuid() + Utilities.getUuid();
+    Sheets.Spreadsheets.Values.update({ values: [[k]] }, padronId_(), "'Niveles'!B10", { valueInputOption: 'RAW' });
+    pr.setProperty('claveMesa', k);
+  }
+  return k;
+}
 /** Fecha y hora de una celda como 'aaaa-mm-dd hh:mm'. */
 function momento_(v) {
-  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 1440) * 60000).toISOString().slice(0, 16).replace('T', ' ');
+  if (typeof v === 'number') return new Date(Math.round((v - 25569) * 86400) * 1000).toISOString().slice(0, 16).replace('T', ' ');
   var m = texto_(v).match(/^(\d{1,2}\/\d{1,2}\/\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
   return m ? iso_(m[1]) + (m[2] ? ' ' + ('0' + m[2]).slice(-2) + ':' + m[3] : '') : '';
 }

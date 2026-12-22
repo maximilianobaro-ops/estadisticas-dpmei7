@@ -4,7 +4,7 @@ var CLAVE = 'panelDpmei7Sesion', CLAVE_PLEGADO = 'panelDpmei7Plegado';
 var lista = function (t) { return String(t || '').split(',').map(function (x) { return x.trim(); }).filter(String); };
 var $ = function (id) { return document.getElementById(id); };
 var perfil = null, datosU = null, vistaU = 'personas', filtroU = '', verBajas = false;
-var datosH = null, vistaH = 'semana', lunesH = null, modoH = 'Todos', personaH = '', datosL = null, vistaL = 'lista', mesL = null, datosM = null, vistaM = 'pend';
+var datosH = null, vistaH = 'semana', lunesH = null, modoH = 'Todos', personaH = '', datosL = null, vistaL = 'lista', mesL = null, datosM = null;
 
 var ICONOS = {
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -23,7 +23,7 @@ var SECCIONES = [
   { id: 'inicio', nombre: 'Inicio' },
   { id: 'despacho', nombre: 'Despacho', desc: 'Expedientes pendientes, a la firma y vencidos.' },
   { id: 'audiencias', nombre: 'Audiencias', desc: 'Agenda del día, fichas y enlaces.' },
-  { id: 'mesa', nombre: 'Mesa de Entradas', corto: 'Mesa', desc: 'Ingresos del día, pendientes y urgentes.', lista: true },
+  { id: 'mesa', nombre: 'Mesa de Entradas', corto: 'Mesa', desc: 'Ingresos para revisar y aprobar.', lista: true },
   { id: 'homeoffice', nombre: 'Home office y turnos', corto: 'Home office', desc: 'Quién trabaja en forma remota y semanas de turno.', lista: true },
   { id: 'licencias', nombre: 'Licencias', desc: 'Licencias vigentes y próximas.', lista: true },
   { id: 'estadisticas', nombre: 'Estadísticas', desc: 'Ingresos, despacho y rendimiento.', lista: true },
@@ -84,7 +84,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; $('cuerpo').innerHTML = '';
+  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -288,46 +288,236 @@ function verRegistro() {
 var FILTROS_M = [
   ['hoy', 'Ingresaron hoy', function (f) { return f.recibido.slice(0, 10) === datosM.hoy; }, 'Hoy no ingresó ningún expediente.'],
   ['pend', 'Pendientes', function (f) { return f.pendiente; }, 'No quedan expedientes pendientes.'],
-  ['urg', 'Urgentes', function (f) { return f.pendiente && f.urgente; }, 'No hay urgentes pendientes.'],
-  ['rev', 'A revisar', function (f) { return f.pendiente && faltan(f).length; }, 'No hay expedientes con datos incompletos.']
+  ['urg', 'Urgentes', function (f) { return f.pendiente && urgenteM(f); }, 'No hay urgentes pendientes.'],
+  ['rev', 'A revisar', function (f) { return f.pendiente && faltan(f).length > 0; }, 'No hay expedientes con datos incompletos.']
 ];
-function faltan(f) { return [['juz', 'juzgado'], ['nro', 'número'], ['caratula', 'carátula'], ['despacha', 'despachante']].filter(function (c) { return !f[c[0]]; }).map(function (c) { return c[1]; }); }
+var m = { filtro: 'pend', buscar: '', juz: '', dias: 7, correo: null, abierto: false, sinTildar: {}, ocupado: false }, relojM = null;
+function urgenteM(f) { return /^s[ií]/i.test(f.urgente); }
+function faltan(f) { return [['juz', 'juzgado'], ['nro', 'número'], ['caratula', 'carátula'], ['despacha', 'despachante']].filter(function (c) { return !f[c[0]].trim(); }).map(function (c) { return c[1]; }); }
+function aprobable(f) { return f.pendiente && f.juz && f.nro && f.despacha; }
 function dm(iso) { return iso ? (+iso.slice(8, 10)) + '/' + (+iso.slice(5, 7)) : ''; }
+function cuantos(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios || uno + 's'); }
+function editaM() { return permiso('mesa').nivel === 'Ver y editar'; }
 function mesa() {
   if (datosM) dibujarMesa(); else $('cuerpo').innerHTML = '<p class="gris">Cargando los ingresos…</p>';
-  pedirMesa();
+  pedirMesa(); clearInterval(relojM);
+  relojM = setInterval(function () {
+    if (!perfil || actual() !== 'mesa') clearInterval(relojM);
+    else if (!m.ocupado && !document.hidden && $('capa').hidden) pedirMesa(true);
+  }, 60000);
 }
-function pedirMesa() {
-  pedir('mesa').then(function (d) { datosM = d; if (actual() === 'mesa') dibujarMesa(); })
-    .catch(function (e) { if (!e.reingresar && actual() === 'mesa') $('cuerpo').innerHTML = '<div class="vacio"><b>No se pudieron cargar los ingresos</b><p>' + esc(e.message) + '</p></div>'; });
+function pedirMesa(callado) {
+  return pedir('mesa', { dias: m.dias }).then(function (d) {
+    if (d.dias !== m.dias) return;
+    datosM = d; agruparM(); if (perfil && actual() === 'mesa') dibujarMesa();
+  }).catch(function (e) {
+    if (e.reingresar || actual() !== 'mesa' || callado) return;
+    if (datosM) { avisar(e.message); dibujarMesa(); }
+    else $('cuerpo').innerHTML = '<div class="vacio"><b>No se pudieron cargar los ingresos</b><p>' + esc(e.message) + '</p></div>';
+  });
 }
-/** La extensión de Chrome deja una marca en la página (data-mesa-entradas) y abre su pestaña al recibir "mesa-abrir". */
-function hayExtension() { return !!document.documentElement.dataset.mesaEntradas; }
-function abrirExtension() {
-  document.dispatchEvent(new CustomEvent('mesa-abrir'));
-  if (!hayExtension()) avisar('La extensión se actualizó. Recargá esta página y probá de nuevo.');
+/** Cada correo con sus expedientes, del más nuevo al más viejo. */
+function agruparM() {
+  datosM.correos.forEach(function (c) { c.filas = []; });
+  datosM.filas.forEach(function (f) { f.correo = datosM.correos[f.correo]; f.correo.filas.push(f); });
+  datosM.correos.forEach(function (c) {
+    var j = {}; c.filas.forEach(function (f) { if (f.juz) j[f.juz] = 1; });
+    c.juzgados = Object.keys(j); c.recibido = c.filas.map(function (f) { return f.recibido; }).sort()[0];
+    c.pendientes = c.filas.filter(function (f) { return f.pendiente; });
+    c.texto = norm([c.asunto].concat(c.filas.map(function (f) { return [f.nro, f.caratula, f.despacha, f.nota].join(' '); })).join(' '));
+  });
+  datosM.correos.sort(function (a, b) { return a.recibido < b.recibido ? 1 : a.recibido > b.recibido ? -1 : 0; });
+}
+function correosM() {
+  var f = FILTROS_M.filter(function (x) { return x[0] === m.filtro; })[0], q = norm(m.buscar.trim());
+  return datosM.correos.filter(function (c) { return (!f || c.filas.some(f[2])) && (!m.juz || c.juzgados.indexOf(m.juz) >= 0) && (!q || c.texto.indexOf(q) >= 0); });
+}
+/** Expedientes de los correos tildados que se ven en la lista. Los pendientes vienen tildados. */
+function elegidosM() {
+  var r = []; correosM().forEach(function (c) { if (!m.sinTildar[c.id]) r = r.concat(c.pendientes); }); return r;
 }
 function dibujarMesa() {
-  var solo = ['Lo propio', 'Solo ausencias'].indexOf(permiso('mesa').nivel) >= 0, edita = permiso('mesa').nivel === 'Ver y editar', ext = hayExtension();
-  var filtro = FILTROS_M.filter(function (x) { return x[0] === vistaM; })[0], l = datosM.filas.filter(filtro[2]);
-  l.sort(function (a, b) { return a.recibido < b.recibido ? 1 : a.recibido > b.recibido ? -1 : 0; });
+  var solo = ['Lo propio', 'Solo ausencias'].indexOf(permiso('mesa').nivel) >= 0, foco = document.activeElement && document.activeElement.id === 'buscarM' ? $('buscarM').selectionStart : null;
+  var y = $('correosM') ? $('correosM').scrollTop : 0, juz = {};
+  datosM.correos.forEach(function (c) { c.juzgados.forEach(function (j) { juz[j] = 1; }); });
+  if (!juz[m.juz]) m.juz = '';
+  function op(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }
   $('cuerpo').innerHTML = (datosM.prueba ? '<div class="franja">Datos de la planilla de prueba de 2027. No son los ingresos que hoy usa la oficina.</div>' : '') +
-    '<div class="fila-h"><span class="gris">' + (solo ? 'Los expedientes que despachás vos. ' : '') + (datosM.ultimo ? 'Último correo cargado: ' + dm(datosM.ultimo) + ' a las ' + datosM.ultimo.slice(11) + '.' : 'Todavía no hay correos cargados.') +
-    (edita && !ext ? ' Para cargar y aprobar hace falta la extensión de Chrome, que no está en este equipo o hay que actualizarla.' : '') + '</span>' +
-    '<button type="button" class="btn der" id="actM">Actualizar</button>' + (edita && ext ? '<button type="button" class="btn pri" id="abrirM">Abrir Mesa de Entradas</button>' : '') + '</div>' +
+    '<div class="fila-h"><span class="gris">' + (solo ? 'Los expedientes que despachás vos. ' : '') + (datosM.ultimo ? 'Último correo cargado: ' + dm(datosM.ultimo) + ' a las ' + datosM.ultimo.slice(11) + '.' : 'Todavía no hay correos cargados.') + '</span>' +
+    '<span id="lecturaM" class="lectura"></span><button type="button" class="btn" id="actM">Actualizar</button></div>' +
     '<div class="kpis" role="group" aria-label="Mostrar">' + FILTROS_M.map(function (x) {
-      return '<button type="button" class="kpi ' + x[0] + '" data-f="' + x[0] + '" aria-pressed="' + (x[0] === vistaM) + '"><b>' + datosM.filas.filter(x[2]).length + '</b><span>' + x[1] + '</span></button>';
-    }).join('') + '</div>' +
-    (l.length ? '<div class="tabla"><table class="exptes"><thead><tr><th>Recibido</th><th>Juzgado</th><th>Expediente</th><th>Despacha</th><th>Vence</th></tr></thead><tbody>' + l.map(function (f) {
-      var falta = f.pendiente ? faltan(f) : [];
-      return '<tr><td data-t="Recibido">' + dm(f.recibido) + ' <span class="gris">' + esc(f.recibido.slice(11)) + '</span></td><td data-t="Juzgado">' + esc(f.juz || '–') + '</td><td><b>' + esc(f.nro || 'Sin número') + '</b> ' + esc(f.caratula) +
-        '<div>' + (f.pendiente ? '' : '<span class="pill' + (f.estado === 'Aprobado' ? ' good' : '') + '">' + esc(f.estado) + '</span>') + (f.urgente ? '<span class="pill crit">Urgente</span>' : '') + (falta.length ? '<span class="pill warn">Falta ' + falta.join(', ') + '</span>' : '') + '</div>' +
-        '</td><td data-t="Despacha">' + esc(f.despacha || '–') + '</td><td data-t="Vence">' + (dm(f.vence) || '–') + '</td></tr>';
-    }).join('') + '</tbody></table></div>' : '<p class="gris">' + filtro[3] + '</p>');
-  $('cuerpo').querySelectorAll('.kpi').forEach(function (b) { b.onclick = function () { vistaM = b.dataset.f; dibujarMesa(); $('cuerpo').querySelector('.kpi.' + vistaM).focus(); }; });
+      return '<button type="button" class="kpi ' + x[0] + '" data-f="' + x[0] + '" aria-pressed="' + (x[0] === m.filtro) + '"><b>' + datosM.filas.filter(x[2]).length + '</b><span>' + x[1] + '</span></button>';
+    }).join('') + '</div><div id="avanceM" class="cartel" role="status" hidden></div>' +
+    '<div class="mesa' + (m.abierto ? ' abierto' : '') + '"><section class="lista-m" aria-label="Correos"><div class="filtros-m"><input type="search" id="buscarM" placeholder="Buscar número, carátula o asunto" aria-label="Buscar" value="' + esc(m.buscar) + '">' +
+    '<select id="juzM" aria-label="Juzgado">' + op('', 'Juzgado') + Object.keys(juz).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, ''); }).map(function (j) { return op(j, 'Juzgado ' + j, j === m.juz); }).join('') + '</select>' +
+    '<select id="diasM" aria-label="Período">' + [[7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [0, 'Todo el semestre']].map(function (d) { return op(d[0], d[1], d[0] === m.dias); }).join('') + '</select></div>' +
+    '<div id="tildesM" class="tildes"></div><div id="correosM" class="correos"></div></section><section id="detalleM" class="detalle" aria-label="Expedientes del correo"></section></div>';
+  $('cuerpo').querySelectorAll('.kpi').forEach(function (b) { b.onclick = function () { m.filtro = m.filtro === b.dataset.f ? '' : b.dataset.f; m.abierto = false; dibujarMesa(); $('cuerpo').querySelector('.kpi.' + b.dataset.f).focus(); }; });
   $('actM').onclick = function () { $('actM').disabled = true; $('actM').textContent = 'Actualizando…'; pedirMesa(); };
-  if ($('abrirM')) $('abrirM').onclick = abrirExtension;
+  $('buscarM').oninput = function () { m.buscar = this.value; listaM(); };
+  $('juzM').onchange = function () { m.juz = this.value; listaM(); };
+  $('diasM').onchange = function () { m.dias = +this.value; this.disabled = true; pedirMesa(); };
+  if (foco !== null) { $('buscarM').focus(); $('buscarM').setSelectionRange(foco, foco); }
+  listaM(); $('correosM').scrollTop = y; lecturaM(); avanceM();
 }
+function listaM() {
+  var l = correosM(), ed = editaM();
+  if (!l.some(function (c) { return c.id === m.correo; })) { m.correo = l.length ? l[0].id : null; if (!m.buscar) m.abierto = false; }
+  $('correosM').innerHTML = l.map(function (c) {
+    var n = c.pendientes.length, otros = c.filas.length - n;
+    return '<div class="correo' + (c.id === m.correo ? ' on' : '') + '">' + (ed && n ? '<input type="checkbox" data-id="' + esc(c.id) + '" aria-label="Elegir ' + esc(c.asunto || 'correo sin asunto') + '"' + (m.sinTildar[c.id] ? '' : ' checked') + '>' : '') +
+      '<button type="button" data-id="' + esc(c.id) + '"' + (c.id === m.correo ? ' aria-current="true"' : '') + '><span class="l1"><b>' + (c.juzgados.length ? 'Juzgado ' + esc(c.juzgados.join(', ')) : 'Sin juzgado') + '</b><span class="gris">' + dm(c.recibido) + ' ' + esc(c.recibido.slice(11)) + '</span></span>' +
+      '<span class="as">' + esc(c.asunto || '(sin asunto)') + '</span><span class="gris chico">' + (n ? cuantos(n, 'pendiente') + (otros ? ', ' + cuantos(otros, 'resuelto') : '') : cuantos(c.filas.length, 'expediente')) + '</span> ' +
+      (c.pendientes.some(urgenteM) ? '<span class="pill crit">Urgente</span>' : '') + (c.pendientes.some(function (f) { return faltan(f).length; }) ? '<span class="pill warn">A revisar</span>' : '') + '</button></div>';
+  }).join('') || '<p class="gris nada">' + (m.buscar || m.juz || !m.filtro ? 'No hay correos con estos filtros.' : FILTROS_M.filter(function (x) { return x[0] === m.filtro; })[0][3]) + '</p>';
+  $('correosM').querySelectorAll('button').forEach(function (b) { b.onclick = function () { m.correo = b.dataset.id; m.abierto = true; listaM(); $('cuerpo').querySelector('.mesa').classList.add('abierto'); if ($('volverM').offsetParent) { $('detalleM').scrollIntoView(); $('volverM').focus({ preventScroll: true }); } else $('correosM').querySelector('.on button').focus({ preventScroll: true }); }; });
+  $('correosM').querySelectorAll('input').forEach(function (i) { i.onchange = function () { if (i.checked) delete m.sinTildar[i.dataset.id]; else m.sinTildar[i.dataset.id] = 1; tildesM(); }; });
+  $('cuerpo').querySelector('.mesa').classList.toggle('abierto', m.abierto);
+  tildesM(); detalleM();
+}
+function tildesM() {
+  var con = correosM().filter(function (c) { return c.pendientes.length; }), si = con.filter(function (c) { return !m.sinTildar[c.id]; }), n = elegidosM().length;
+  $('tildesM').hidden = !editaM() || !con.length;
+  if ($('tildesM').hidden) return;
+  $('tildesM').innerHTML = '<label class="chk"><input type="checkbox" id="todosM"' + (si.length === con.length ? ' checked' : '') + '> ' + cuantos(si.length, 'correo elegido', 'correos elegidos') + '</label><button type="button" class="btn pri der" id="aprobarM"' + (n && !m.ocupado ? '' : ' disabled') + '>Aprobar ' + n + '</button>';
+  $('todosM').indeterminate = si.length > 0 && si.length < con.length;
+  $('todosM').onchange = function () { var v = this.checked; con.forEach(function (c) { if (v) delete m.sinTildar[c.id]; else m.sinTildar[c.id] = 1; }); listaM(); };
+  $('aprobarM').onclick = function () { aprobarM(elegidosM(), si.length); };
+}
+function detalleM() {
+  var c = datosM.correos.filter(function (x) { return x.id === m.correo; })[0], ed = editaM(), dis = m.ocupado ? ' disabled' : '';
+  if (!c) { $('detalleM').innerHTML = ''; return; }
+  var n = c.pendientes.length, unico = c.juzgados.length === 1 ? c.juzgados[0] : '';
+  $('detalleM').innerHTML = '<button type="button" class="btn volver" id="volverM">' + icono('plegar') + 'Correos</button><h2>' + esc(c.asunto || '(sin asunto)') + '</h2>' +
+    '<p class="gris">' + (c.juzgados.length ? 'Juzgado ' + esc(c.juzgados.join(', ')) : 'Sin juzgado') + ' · Recibido el ' + dm(c.recibido) + ' a las ' + esc(c.recibido.slice(11)) + (c.adjuntos ? ' · ' + esc(c.adjuntos) : '') + (c.enlace ? ' · <a href="' + esc(c.enlace) + '" target="_blank" rel="noopener">Abrir en el webmail</a>' : '') + '</p>' +
+    (ed && n ? '<div class="fila-h"><button type="button" class="btn pri" data-a="aprobar"' + dis + '>Aprobar ' + (n === 1 ? 'el pendiente' : 'los ' + n + ' pendientes') + '</button><button type="button" class="btn" data-a="juzgado"' + dis + '>Cambiar juzgado</button><button type="button" class="btn borrar" data-a="rechazar"' + dis + '>Rechazar</button></div>' : '') +
+    '<div class="exptes">' + c.filas.map(function (f) {
+      var falta = f.pendiente ? faltan(f) : [], b = '';
+      if (ed && f.pendiente) b = '<button type="button" class="lnk" data-a="editar" data-n="' + f.fila + '"' + dis + '>Corregir</button><button type="button" class="lnk" data-a="rechazar" data-n="' + f.fila + '"' + dis + '>Rechazar</button>';
+      else if (ed && f.estado === 'Rechazado' && !f.pasado) b = '<button type="button" class="lnk" data-a="reabrir" data-n="' + f.fila + '"' + dis + '>Volver a pendiente</button>';
+      return '<article class="expte"><div class="cara"><b>' + esc(f.nro || 'Sin número') + '</b> ' + esc(f.caratula || 'Sin carátula') + '</div><div>' +
+        '<span class="pill' + (f.estado === 'Aprobado' ? ' good' : f.pendiente ? ' info' : '') + '">' + esc(f.estado) + '</span>' + (urgenteM(f) ? '<span class="pill crit">Urgente</span>' : '') + (falta.length ? '<span class="pill warn">Falta ' + falta.join(', ') + '</span>' : '') + '</div>' +
+        '<div class="datos">' + (f.juz !== unico && f.juz ? '<span><i>Juzgado</i> ' + esc(f.juz) + '</span>' : '') + '<span><i>Despacha</i> ' + esc(f.despacha || 'sin asignar') + '</span><span><i>Vence</i> ' + (dm(f.vence) || '–') + '</span>' + (f.pasado ? '<span><i>Aprobado</i> ' + dm(f.pasado) + ' ' + esc(f.pasado.slice(11)) + '</span>' : '') + '</div>' +
+        (f.alertas ? '<p class="alerta">' + esc(f.alertas.split(' | ').map(function (x) { return x.replace(/^Lector:\s*/, '').replace(/^./, function (y) { return y.toUpperCase(); }); }).join('. ')) + '</p>' : '') +
+        (f.nota ? '<p><i>Nota:</i> ' + esc(f.nota) + '</p>' : '') + (f.motivo ? '<p class="gris chico">Asignación: ' + esc(f.motivo) + '</p>' : '') + (b ? '<div class="acc">' + b + '</div>' : '') + '</article>';
+    }).join('') + '</div>';
+  $('volverM').onclick = function () { m.abierto = false; $('cuerpo').querySelector('.mesa').classList.remove('abierto'); var x = $('correosM').querySelector('.on button'); if (x) x.focus(); };
+  $('detalleM').querySelectorAll('[data-a]').forEach(function (b) {
+    b.onclick = function () {
+      var f = b.dataset.n && c.filas.filter(function (x) { return x.fila === +b.dataset.n; })[0], a = b.dataset.a;
+      if (a === 'aprobar') aprobarM(c.pendientes, 1);
+      else if (a === 'juzgado') juzgadoM(c);
+      else if (a === 'editar') corregirM(f);
+      else if (a === 'rechazar') rechazarM(f ? [f] : c.pendientes);
+      else accionM({ tarea: 'reabrir' }, [f], 'Volviendo a pendiente').catch(function () {});
+    };
+  });
+}
+/** El panel autoriza y firma la orden; el script de la planilla de ingresos la ejecuta con las mismas reglas de siempre. */
+function accionM(datos, filas, texto) {
+  var orden, sondeo, t0 = Date.now();
+  function alScript(cuerpo) {
+    return fetch(orden.url, { method: 'POST', body: JSON.stringify(cuerpo) }).then(function (r) { return r.text(); }).then(function (t) { return JSON.parse(t); });
+  }
+  m.ocupado = true; m.avance = { texto: texto, t0: t0 }; listaM(); avanceM();
+  var tic = setInterval(avanceM, 1000);
+  return pedir('mesaOrden', Object.assign({ filas: filas.map(function (f) { return { fila: f.fila, nro: f.nro, correo: f.correo.id }; }) }, datos)).then(function (d) {
+    orden = d;
+    if (filas.length > 1) sondeo = setInterval(function () {
+      alScript({ orden: orden.orden, firma: orden.firma, ver: 'progreso' }).then(function (r) { if (m.avance && r.progreso) { m.avance.hecho = r.progreso.hecho; m.avance.total = r.progreso.total; avanceM(); } }, function () {});
+    }, 2500);
+    return alScript({ orden: orden.orden, firma: orden.firma }).catch(function () { throw new Error('Se cortó la conexión y no se sabe si terminó. Actualizá la lista antes de repetir.'); });
+  }).then(function (r) {
+    if (!r.ok) { var e = new Error(r.error || 'La planilla no pudo completar el pedido.'); e.conflicto = r.conflicto; throw e; }
+    m.avance = { listo: r.mensaje || 'Listo.' };
+  }).catch(function (e) { m.avance = { error: e.message }; m.fallo = e; }).then(function () {
+    clearInterval(sondeo); clearInterval(tic); m.ocupado = false;
+    var e = m.fallo; m.fallo = null;
+    if (!perfil) return;
+    if (actual() === 'mesa') { listaM(); avanceM(); }
+    return pedirMesa(true).then(function () { if (e) throw e; });
+  });
+}
+function avanceM() {
+  var c = $('avanceM'), a = m.avance; if (!c) return;
+  c.hidden = !a; if (!a) return;
+  c.className = 'cartel' + (a.error ? ' mal' : a.listo ? ' bien' : '');
+  if (a.listo || a.error) { c.innerHTML = '<span>' + esc(a.listo || a.error) + '</span><button type="button" class="lnk">Cerrar</button>'; c.querySelector('button').onclick = function () { m.avance = null; avanceM(); }; return; }
+  var s = Math.floor((Date.now() - a.t0) / 1000);
+  c.innerHTML = '<span>' + esc(a.texto) + '… ' + (a.total ? a.hecho + ' de ' + a.total + ' · ' : '') + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + '</span><progress' + (a.total ? ' value="' + a.hecho + '" max="' + a.total + '"' : '') + '></progress>';
+}
+/** Ventana con un formulario. alEnviar devuelve un texto si hay algo para corregir. */
+function ventanaM(titulo, html, boton, alEnviar) {
+  abrirCapa('<form class="ficha" role="dialog" aria-label="' + esc(titulo) + '" novalidate><h2>' + esc(titulo) + '</h2><div class="campos">' + html + '</div><div class="pie"><div class="err" role="alert" hidden></div><button type="button" class="btn" data-x>Cancelar</button><button type="submit" class="btn pri">' + esc(boton) + '</button></div></form>');
+  var f = $('capa').firstChild, err = f.querySelector('.err');
+  f.querySelector('[data-x]').onclick = cerrarCapa;
+  f.onsubmit = function (ev) { ev.preventDefault(); var x = alEnviar(f); if (x) { err.textContent = x; err.hidden = false; } };
+  return f;
+}
+function aprobarM(filas, correos) {
+  var no = filas.filter(function (f) { return !aprobable(f); }).length, car = filas.filter(function (f) { return aprobable(f) && !f.caratula; }).length, n = filas.length - no;
+  var f = ventanaM('Aprobar', '<p class="ancho" style="margin:0">' + (n ? cuantos(n, 'expediente pasa', 'expedientes pasan') + ' a la planilla principal' + (correos > 1 ? ', de ' + correos + ' correos' : '') + '.' : 'Ninguno se puede aprobar todavía.') + '</p>' +
+    (no ? '<p class="ancho aviso-v">' + cuantos(no, 'queda pendiente', 'quedan pendientes') + ' porque falta el juzgado, el número o el despachante.</p>' : '') +
+    (car ? '<p class="ancho aviso-v">' + cuantos(car, 'no tiene', 'no tienen') + ' carátula y se ' + (car === 1 ? 'aprueba' : 'aprueban') + ' igual.</p>' : ''), 'Aprobar', function () {
+    cerrarCapa(); accionM({ tarea: 'aprobar' }, filas.filter(aprobable), 'Aprobando ' + cuantos(n, 'expediente')).catch(function () {});
+  });
+  f.querySelector('[type=submit]').disabled = !n; if (n) f.querySelector('[type=submit]').focus();
+}
+function rechazarM(filas) {
+  ventanaM('Rechazar', '<p class="ancho" style="margin:0">' + (filas.length === 1 ? esc((filas[0].nro || 'Sin número') + ' ' + filas[0].caratula) : 'Se rechazan los ' + filas.length + ' pendientes de este correo.') + '</p><label class="c ancho">Motivo<textarea name="motivo" rows="3" maxlength="500"></textarea></label>', 'Rechazar', function (f) {
+    var t = f.motivo.value.trim(); if (t.length < 3) return 'Indicá el motivo.';
+    cerrarCapa(); accionM({ tarea: 'rechazar', motivo: t }, filas, 'Rechazando').catch(function () {});
+  });
+}
+var JUZGADO_OK = /^(T|C|CC)?\d{1,3}$/i;
+function juzgadoM(c) {
+  ventanaM('Cambiar juzgado', '<p class="ancho" style="margin:0">Se cambia en ' + (c.pendientes.length === 1 ? 'el pendiente' : 'los ' + c.pendientes.length + ' pendientes') + ' de este correo.</p><label class="c ancho">Juzgado <span class="ayuda">(número, o T73 si es laboral)</span><input type="text" name="juz" maxlength="6" autocomplete="off" value="' + esc(c.juzgados[0]) + '"></label>', 'Cambiar', function (f) {
+    var j = f.juz.value.trim().toUpperCase(); if (!JUZGADO_OK.test(j)) return 'Usá el número del juzgado, o T73 si es laboral.';
+    cerrarCapa(); accionM({ tarea: 'editar', todos: true, cambios: { juz: j } }, c.pendientes, 'Cambiando el juzgado').catch(function () {});
+  });
+}
+function corregirM(x) {
+  function campo(n, et, ay, cl) { return '<label class="c' + (cl || '') + '">' + et + (ay ? ' <span class="ayuda">' + ay + '</span>' : '') + '<input type="text" name="' + n + '" autocomplete="off" value="' + esc(x[n]) + '"></label>'; }
+  function area(n, et) { return '<label class="c ancho">' + et + '<textarea name="' + n + '" rows="3" maxlength="1000">' + esc(x[n]) + '</textarea></label>'; }
+  var desp = datosM.despachantes.indexOf(x.despacha) < 0 && x.despacha ? [x.despacha].concat(datosM.despachantes) : datosM.despachantes, urg = urgenteM(x) ? 'Sí' : 'No';
+  ventanaM('Corregir expediente', campo('juz', 'Juzgado') + campo('nro', 'Número', '/año') + area('caratula', 'Carátula') +
+    '<label class="c">Urgente<select name="urgente">' + ['No', 'Sí'].map(function (o) { return '<option' + (o === urg ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></label>' +
+    '<label class="c">Despacha<select name="despacha"><option value="">' + (x.despacha ? '' : 'Lo propone la planilla') + '</option>' + desp.map(function (d) { return '<option' + (d === x.despacha ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select></label>' +
+    area('nota', 'Nota') + '<p class="gris chico ancho" style="margin:0">Si cambiás el número o la carátula y no elegís otro despachante, la planilla lo vuelve a proponer.</p>', 'Guardar', function (f) {
+    var cambios = {}, antes = {};
+    ['juz', 'nro', 'caratula', 'urgente', 'despacha', 'nota'].forEach(function (n) {
+      var v = f.elements[n].value.trim(), viejo = n === 'urgente' ? urg : x[n].trim();
+      if (v !== viejo) { cambios[n] = v; antes[n] = x[n]; }
+    });
+    if (!Object.keys(cambios).length) { cerrarCapa(); return; }
+    if (cambios.juz !== undefined && !JUZGADO_OK.test(cambios.juz)) return 'Usá el número del juzgado, o T73 si es laboral.';
+    if (cambios.nro !== undefined && !/^\d{1,6}\/(19|20)\d{2}(\/(\d+|CA\d{3}))*$/i.test(cambios.nro)) return 'El número va como 1234/2026. Si es un incidente, agregá /1 o /CA001.';
+    if (cambios.despacha === '') return 'Elegí un despachante.';
+    cerrarCapa(); accionM({ tarea: 'editar', antes: antes, cambios: cambios }, [x], 'Guardando').catch(function () {});
+  });
+}
+/** Lectura del correo en esta PC. La extensión de Chrome informa su estado en data-mesa-lectura y escucha estos avisos. */
+function aExtension(que) {
+  document.dispatchEvent(new CustomEvent(que));
+  if (!document.documentElement.dataset.mesaEntradas) { avisar('La extensión se actualizó. Recargá esta página.'); lecturaM(); }
+}
+function lecturaM() {
+  var c = $('lecturaM'), l = null; if (!c) return;
+  try { l = JSON.parse(document.documentElement.dataset.mesaLectura); } catch (e) { /* esta PC no tiene la extensión */ }
+  if (!l || !editaM() || !document.documentElement.dataset.mesaEntradas) { c.innerHTML = ''; return; }
+  var t = !l.carga ? 'Esta PC no lee el correo.' : !l.webmail ? 'Para leer el correo, abrí el webmail en esta PC.' : l.corriendo ? 'Leyendo el correo' + (l.total ? ': ' + Math.min(l.hecho + 1, l.total) + ' de ' + l.total : '') + '…' : l.error ? 'No se pudo leer el correo: ' + l.error : l.ultima ? 'Correo revisado a las ' + l.ultima + '.' : 'Esta PC lee el correo.';
+  c.innerHTML = '<span class="' + (l.error && l.carga ? 'mal' : 'gris') + '">' + esc(t) + '</span>' + (l.carga && l.webmail ? '<button type="button" class="btn" data-e="' + (l.corriendo ? 'mesa-detener">Detener' : 'mesa-revisar">Revisar ahora') + '</button>' : '') + '<button type="button" class="btn" data-e="mesa-abrir">Configurar</button>';
+  c.querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (b.dataset.e !== 'mesa-abrir') b.disabled = true; aExtension(b.dataset.e); }; });
+}
+var lecturaVista = '';
+document.addEventListener('mesa-lectura', function () {
+  if (!perfil || actual() !== 'mesa' || !datosM) return;
+  lecturaM();
+  var l; try { l = JSON.parse(document.documentElement.dataset.mesaLectura); } catch (e) { return; }
+  var ahora = [l.ultima, l.corriendo ? l.hecho : ''].join(); // terminó un correo o la revisión: se trae la lista
+  if (lecturaVista && ahora !== lecturaVista && !m.ocupado && $('capa').hidden) pedirMesa(true);
+  lecturaVista = ahora;
+});
 
 /* ===== Home office y turnos ===== */
 var DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
