@@ -214,7 +214,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=56"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=57"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1311,7 +1311,7 @@ function resumenA(l, n) {
   var d = datosA.dias[diaA] || {}, ed = editaA(), c = {}, van = l.filter(function (a) { return a.asignado !== 'NO'; }), sin = l.filter(function (a) { return !a.asignado; }).length, fichas = van.filter(function (a) { return a.Ficha === 'Pendiente'; }).length;
   van.forEach(function (a) { if (a.asignado) { c[a.asignado] = c[a.asignado] || { n: 0, quien: a.quien }; c[a.asignado].n++; } });
   return (d.turno ? '<div class="cartel turno"><b>Semana de turno</b></div>' : '') + (d.libre ? '<div class="cartel">No laborable: ' + esc(d.libre) + '</div>' : '') +
-    (d.avisos || []).map(function (t) { return '<div class="cartel">' + esc(t) + '</div>'; }).join('') +
+    (d.avisos || []).filter(function (t) { return guardado('audCompacta') !== '1' || !/^les env[ií]o el listado de audiencias[^.]*:?\s*$/i.test(t); }).map(function (t) { return '<div class="cartel">' + esc(t) + '</div>'; }).join('') +
     (ed && (d.sueltas || []).length ? '<div class="cartel aviso-a"><b>Fichas que no supe a qué audiencia corresponden:</b> ' + d.sueltas.map(function (x) { return enlaceA(x.enlace, x.nombre); }).join(', ') + '. Copiá el enlace y agregalo con ✎.</div>' : '') +
     (l.length ? '<div class="resumen-a"><span><b>' + cuantos(l.length, 'audiencia') + '</b></span>' + Object.keys(c).sort(function (a, b) { return c[b].n - c[a].n; }).map(function (k) { return '<button type="button" class="va chica ' + colorA(k) + '" data-per="' + esc(k) + '" aria-pressed="' + (filtroA.persona === k) + '" title="' + (filtroA.persona === k ? 'Ver todas' : 'Ver solo las de ' + esc(c[k].quien)) + '">' + avatarA(k, c[k].quien) + esc(c[k].quien) + ' <b>' + c[k].n + '</b></button>'; }).join('') +
       (sin ? '<span class="pill warn">' + sin + ' sin asignar</span>' : '') + (fichas ? '<span class="pill crit">' + (fichas === 1 ? 'Falta 1 ficha' : 'Faltan ' + fichas + ' fichas') + '</span>' : '') +
