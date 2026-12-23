@@ -142,7 +142,7 @@ th .ord{color:var(--ink3);font-size:10px}
 td{padding:7px 10px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
 tr:hover td{background:rgba(37,125,224,.05)}
 .copiar{border:0;background:none;color:var(--ink3);cursor:pointer;padding:3px 5px;margin-left:3px;border-radius:6px;vertical-align:middle;line-height:0}.copiar:hover{color:var(--ink);background:var(--h1)}.copiar.ok{color:#1e8e3e}
-td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align:left}.pjn{display:inline-block;color:var(--s1);padding:4px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.pjn:hover{background:var(--h1)}td.c-pjn{white-space:nowrap}.firmar{border:0;background:none;color:var(--good-ink);cursor:pointer;padding:3px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.firmar:hover{background:var(--good-bg)}.lc .pjn,.lc .firmar{padding:3px 2px}.firmar.observado{color:var(--warn-ink)}.firmar.observado:hover{background:var(--warn-bg)}.firmar.des{color:var(--ink2)}.firmar.des:hover{background:var(--line2)}
+td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align:left}.pjn{display:inline-block;color:var(--s1);padding:4px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.pjn:hover{background:var(--h1)}td.c-pjn{white-space:nowrap}.firmar{border:0;background:none;color:var(--good-ink);cursor:pointer;padding:3px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.firmar:hover{background:var(--good-bg)}.con-ic{display:flex;align-items:center;justify-content:space-between;gap:4px}.firmar.observado{color:var(--warn-ink)}.firmar.observado:hover{background:var(--warn-bg)}.firmar.des{color:var(--ink2)}.firmar.des:hover{background:var(--line2)}
 .nota-firma{position:fixed;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:10px;background:var(--navy);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13.5px}.nota-firma[hidden]{display:none}.nota-firma button{border:0;background:none;color:var(--gold-soft);font:inherit;font-weight:700;cursor:pointer;padding:4px 6px;text-decoration:underline}.pjn:focus-visible{outline:2px solid var(--s1)}.copiar{margin-top:-4px;margin-bottom:-2px}
 @media(min-width:761px){table.lf th,table.lf td{padding-left:6px;padding-right:6px}table.lf td.car{min-width:158px}table.lc th,table.lc td{padding-left:4px;padding-right:4px}table.lc td.car{min-width:126px}table.lf .c-pjn{padding-left:2px;padding-right:0}}
 @media(max-width:879px){.tab-ic{display:none}}
@@ -227,7 +227,7 @@ html,body{overflow-x:hidden}
   table:not(.lp):not(.hm) td:first-child,table:not(.lp):not(.hm) th:first-child{position:sticky;left:0;background:var(--card);z-index:1}
   .hm td.nom{position:sticky;left:0;background:var(--card);z-index:1}
   table.lp thead{display:none}
-  table.lp td.c-pjn{grid-column:3;grid-row:5;justify-self:end;width:auto}.pjn,.lp .firmar{padding:8px;margin:-6px 0}
+  table.lp td.c-pjn{grid-column:3;grid-row:5;justify-self:end;width:auto}.pjn,.lp .firmar{padding:8px;margin:-6px 0}.lp .con-ic{justify-content:flex-start}
   table.lp td.c-afi{grid-column:1/3;grid-row:5;color:var(--ink2);font-size:12px}
   table.lp td.c-afi::before{content:"A la firma "}
   .copiar{padding:7px 9px}
@@ -796,12 +796,14 @@ function enlacePJN(r){
   return '<a class="pjn" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" title="Abrir en el PJN" aria-label="Abrir '+esc(m[1]+'/'+m[2])+' en el PJN">'+IC_PJN+'</a>';
 }
 /* Firmado pone la fecha del día en "Pase a Mesa"; Observado, la palabra "Observado". El servidor dice cuáles puede marcar cada uno (D.firmar) y cuáles marcó hoy y puede deshacer (D.deshacer). */
-function botonFirma(r){
+/* Separados para no confundirlos: Observado va junto al despachante y Firmado junto al revisor; cada Deshacer, donde estaba su botón. */
+function botonFirma(r,m0){
   if(!EN) return '';
   function b(m,ic,t,l){ return '<button type="button" class="firmar '+m+'" data-firmar="'+r.i+'" data-marca="'+m+'" title="'+t+'" aria-label="'+l+' '+esc(r.nro)+'">'+ic+'</button>'; }
-  if((D.firmar||{})[r.i]) return b('firmado',IC_FIRMAR,'Firmado: poner la fecha de hoy en Pase a Mesa','Marcar firmado')+b('observado',IC_OBSERVAR,'Observado: devolver al despachante','Marcar observado');
-  return (D.deshacer||{})[r.i] ? b('des',IC_DESHACER,r.obs?'Deshacer: quitar Observado':'Deshacer: vaciar Pase a Mesa','Deshacer') : '';
+  if((D.firmar||{})[r.i]) return m0==='firmado' ? b(m0,IC_FIRMAR,'Firmado: poner la fecha de hoy en Pase a Mesa','Marcar firmado') : b(m0,IC_OBSERVAR,'Observado: devolver al despachante','Marcar observado');
+  return (D.deshacer||{})[r.i]&&r.obs===(m0==='observado') ? b('des',IC_DESHACER,r.obs?'Deshacer: quitar Observado':'Deshacer: vaciar Pase a Mesa','Deshacer') : '';
 }
+function conBoton(t,b){ return b ? '<span class="con-ic"><span>'+t+'</span>'+b+'</span>' : t; }
 var FIRMANDO=false;
 function marcarFirma(i,m){
   var r=F[i], des=m==='des', x=r&&((des?D.deshacer:D.firmar)||{})[i]; if(!x||FIRMANDO) return; FIRMANDO=true;
@@ -856,12 +858,12 @@ function vPendientes(R,P,an){
   h+='<div class="tabla-wrap"><table class="lp'+(espera?' lf':'')+(ch?' lc':'')+'"><thead><tr>'+(espera?'<th class="c-pjn" title="Abrir en el PJN"></th>':'')+(vIng?th('ing','Ingreso',1):'')+th('juz','Juz.',1)+th('nro','Nro.',1)+th('car','Carátula',1)+th('desp','Despacha',1)+th('vence','Vence')+th('atraso','Atraso')+(vEst?th('estado','Estado',1):'')+th('rev','Revisor',1)+(espera?th('afirmar','A la firma'):'')+(vEsp?th('espera','Espera'):'')+'</tr></thead><tbody>'+
     L.slice(0,st.limite).map(function(r){
       var cls={ 'Sin despacho':'p-gris','Falta destino':'p-crit','A la firma':'p-info','Observado':'p-warn','Pase a mesa':'p-good' }[r.estado];
-      return '<tr'+(espera&&r.vistas?' class="rep"':'')+(ch?' title="Ingreso '+fmt(r.ing)+'"':'')+'>'+(espera?'<td class="c-pjn">'+enlacePJN(r)+botonFirma(r)+'</td>':'')+(vIng?'<td class="c-ing">'+fmt(r.ing)+'</td>':'')+'<td class="izq c-juz">'+esc(r.juz)+'</td>'+
+      return '<tr'+(espera&&r.vistas?' class="rep"':'')+(ch?' title="Ingreso '+fmt(r.ing)+'"':'')+'>'+(espera?'<td class="c-pjn">'+enlacePJN(r)+'</td>':'')+(vIng?'<td class="c-ing">'+fmt(r.ing)+'</td>':'')+'<td class="izq c-juz">'+esc(r.juz)+'</td>'+
         '<td class="izq c-nro">'+esc(r.nro)+(espera?'<button type="button" class="copiar" data-copiar="'+esc(r.nro.replace(/\s+/g,''))+'" title="Copiar el número" aria-label="Copiar '+esc(r.nro)+'">'+IC_COPIAR+'</button>':'')+'</td>'+
-        '<td class="car">'+esc(r.car)+(espera?marcaVistas(r):'')+'</td><td class="izq c-des">'+esc(r.desp)+'</td>'+fecha(r.vence,'c-ven')+
+        '<td class="car">'+esc(r.car)+(espera?marcaVistas(r):'')+'</td><td class="izq c-des">'+(espera?conBoton(esc(r.desp),botonFirma(r,'observado')):esc(r.desp))+'</td>'+fecha(r.vence,'c-ven')+
         '<td class="c-atr">'+(r.venc?'<span class="pill p-crit">! '+r.atraso+' d</span>':'<span class="pill p-good">en plazo</span>')+'</td>'+
         (vEst?'<td class="izq c-est"><span class="pill '+cls+'">'+esc(r.estado)+'</span></td>':'')+
-        '<td class="izq c-rev">'+esc(r.destino||r.rev)+(r.revPrevisto?' <span style="color:var(--ink3)">(previsto)</span>':'')+'</td>'+
+        '<td class="izq c-rev">'+conBoton(esc(r.destino||r.rev)+(r.revPrevisto?' <span style="color:var(--ink3)">(previsto)</span>':''),espera?botonFirma(r,'firmado'):'')+'</td>'+
         (espera?fecha(r.afirmar,'c-afi'):'')+(vEsp?'<td class="c-ing">'+(r.espera==null?'—':r.espera+' d')+'</td>':'')+'</tr>';
     }).join('')+'</tbody></table></div>';
   if(L.length>st.limite) h+='<button class="btn mas" id="mas" type="button">Mostrar más ('+nf(L.length-st.limite)+' restantes)</button>';
