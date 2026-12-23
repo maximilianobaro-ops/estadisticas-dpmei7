@@ -506,7 +506,7 @@ function verDespacho_(ctx, b) {
     if (pase && p === null) p = -2;
     if (firma && firmable_(ctx, f)) firmar[filas.length] = [n + 2, claveFila_(f)]; // fila de la planilla y contenido, para reencontrarla
     if (envia && enviable_(ctx, f)) enviar[filas.length] = [n + 2, claveFila_(f)];
-    if (envia && marcas.length && !pase && !texto_(f[9]) && texto_(f[6]) && texto_(f[7])) {
+    if (envia && marcas.length && texto_(f[4]) === ctx.persona['Nick Despacho'] && !pase && !texto_(f[9]) && texto_(f[6]) && texto_(f[7])) {
       var ce = claveFila_(f), te = ENVIOS.map(function (x) { return comprobante_(ctx, x, hoy, ce); }).filter(function (x) { return marcas.indexOf(x.slice(0, 12)) >= 0; })[0];
       if (te) retirar[filas.length] = [n + 2, ce, te];
     }
@@ -944,10 +944,12 @@ function registrar_(ctx, lineas) {
 
 /* ===== Sesión: "datos.firma" con HMAC-SHA256 y una clave guardada en las propiedades del script ===== */
 
+var claveLeida_ = ''; // cada lectura de una propiedad tarda, y una lista puede comparar cientos de comprobantes
 function claveSesion_() {
+  if (claveLeida_) return claveLeida_;
   var pr = PropertiesService.getScriptProperties(), k = pr.getProperty('claveSesion');
   if (!k) { k = Utilities.getUuid() + Utilities.getUuid(); pr.setProperty('claveSesion', k); }
-  return k;
+  return claveLeida_ = k;
 }
 function firmar_(txt) {
   return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(txt, claveSesion_())).replace(/=+$/, '');
