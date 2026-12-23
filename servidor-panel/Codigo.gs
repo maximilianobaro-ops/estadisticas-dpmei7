@@ -70,6 +70,7 @@ var ACCIONES = {
   borrarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, borrarFecha_); },
   mesa: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Lo propio'); return verMesa_(ctx, b); },
   mesaOrden: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Ver y editar'); return ordenMesa_(ctx, b); },
+  expedientes: function (ctx) { return verExpedientes_(ctx); },
   licencias: function (ctx) { exigir_(ctx, SECCION_LIC, 'Lo propio'); return verLicencias_(ctx); },
   guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
   borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); },
@@ -782,6 +783,23 @@ function leerBandeja_(valores) {
       msg: texto_(f[14]), pasado: momento_(f[15])
     };
   }).filter(function (f) { return f.recibido || f.nro; });
+}
+
+/** Todos los registros de Ingresos y Egresos, para consultar desde Mesa de Entradas. No escribe nada. Con "Lo propio", solo los que despacha quien consulta. Las fechas van como días desde "base". */
+function verExpedientes_(ctx) {
+  exigir_(ctx, SECCION_MESA, 'Lo propio');
+  var id = PropertiesService.getScriptProperties().getProperty('ingresosId'), TZ = 'America/Argentina/Buenos_Aires', nick = ctx.persona['Nick Despacho'];
+  if (!id) throw aviso_('Todavía no está conectada la planilla de Ingresos y Egresos.');
+  var todos = ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_MESA && NIVELES.indexOf(s.nivel) >= NIVELES.indexOf('Ver todo'); });
+  var ahora = new Date(), hoy = Utilities.formatDate(ahora, TZ, 'yyyy-MM-dd'), base = (hoy.slice(0, 4) - 1) + '-01-01', dia = lectorDias_(Date.UTC(+base.slice(0, 4), 0, 1));
+  var despachantes = [], destinos = [], filas = [];
+  function idx(l, v) { var i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }
+  leerIngresos_(id, 'B2:K').forEach(function (f) {
+    var ingreso = dia(f[0]); if (ingreso === null || !todos && !(nick && texto_(f[4]) === nick)) return;
+    var pase = texto_(f[8]), p = !pase ? null : observado_(f) ? -1 : dia(pase, ingreso); // como en Despacho: -1 observado, -2 pasado sin fecha
+    filas.push([ingreso, texto_(f[1]), texto_(f[2]), texto_(f[3]).slice(0, 160), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), pase && p === null ? -2 : p, dia(f[9], ingreso)]);
+  });
+  return { base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), todos: todos, despachantes: despachantes, destinos: destinos, filas: filas };
 }
 
 /** b: { dias (0 = todo) }. Los pendientes se muestran siempre. Con "Lo propio", solo los que despacha quien consulta. */
