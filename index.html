@@ -766,7 +766,7 @@ function vAudiencias(P){
     kpi('Presenciales',nf(pre),pc(pre,A.length)+(mix?' · además, '+nf(mix)+' mixta'+(mix===1?'':'s'):''))+
     kpi('Virtuales',nf(vir),pc(vir,A.length)+(ent?' · además, '+nf(ent)+' entrevista'+(ent===1?'':'s'):''),'gold')+'</div>';
   // Quién fue
-  var per={}; V.forEach(function(a){ var o=per[a.quien]=per[a.quien]||{k:a.quien,t:0,p:0,v:0,e:0,d:{}}; o.t++; if(a.mod==='Virtual')o.v++; else if(a.mod==='Entrevista')o.e++; else o.p++; o.d[a.dia]=1; });
+  var per={}; V.forEach(function(a){ a.quien.split(' y ').forEach(function(q){ var o=per[q]=per[q]||{k:q,t:0,p:0,v:0,e:0,d:{}}; o.t++; if(a.mod==='Virtual')o.v++; else if(a.mod==='Entrevista')o.e++; else o.p++; o.d[a.dia]=1; }); });
   var L=Object.keys(per).map(function(k){return per[k];}).sort(function(a,b){return b.t-a.t;});
   h+='<div class="grid g2"><div class="card"><h3>Quién fue</h3><div class="nota">Según el reparto cargado. La mixta cuenta como presencial.</div><div class="tabla-wrap"><table><thead><tr><th>Persona</th><th>Total</th><th>%</th><th>Presencial</th><th>Virtual</th><th>Entrevistas</th><th>Días</th></tr></thead><tbody>'+
     L.map(function(o){ return '<tr><td>'+esc(o.k)+'</td><td><b>'+nf(o.t)+'</b></td><td>'+pc(o.t,V.length)+'</td><td>'+nf(o.p)+'</td><td>'+nf(o.v)+'</td><td>'+nf(o.e)+'</td><td>'+nf(Object.keys(o.d).length)+'</td></tr>'; }).join('')+'</tbody></table></div></div>';

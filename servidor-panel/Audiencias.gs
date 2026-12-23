@@ -632,7 +632,7 @@ ACCIONES.audienciasNumeros = function (ctx) {
 
 /* ----- Migración de la Web de audiencias (se ejecuta desde el editor) ----- */
 
-var ORIGEN_WEB = 'web:', ID_AFUERA = 'EX'; // EX = quien fue ya no está en el padrón
+var ORIGEN_WEB = 'web:', ID_AFUERA = 'EX'; // EX = fue alguien que ya no está en el padrón, o fueron dos
 
 /** Lee, sin tocarlas, las planillas "Audiencias DD-MM-AAAA" de días anteriores a hoy. No trae fichas ni enlaces a documentos. */
 function leerWebAud_(padron, avisos) {
@@ -670,15 +670,20 @@ function deLaWeb_(padron, f, de, avisos) {
   else if ((m = texto_(h).match(/^(\d{1,2})[:.](\d{2})/))) a.Hora = hora_(m[1], m[2]);
   else avisos.push(f + ': hora "' + texto_(h) + '"');
   ['Juzgado', 'Carátula', 'Expte.', 'Objeto', 'Despachante'].forEach(function (c) { a[c] = limpio_(de(c)); });
-  var mod = norm_(de('Modalidad')); a.Modalidad = MODALIDADES_AUD.filter(function (x) { return mod.indexOf(norm_(x)) === 0; })[0] || (/mixt|semi|hibrid/.test(mod) ? 'Mixta' : /entrevista/.test(mod + ' ' + norm_(de('Objeto'))) ? 'Entrevista' : '');
+  var mod = norm_(de('Modalidad')); a.Modalidad = MODALIDADES_AUD.filter(function (x) { return mod.indexOf(norm_(x)) === 0; })[0] || (/mixt|semi|hibrid/.test(mod) ? 'Mixta' : /zoom|meet|remot/.test(mod) ? 'Virtual' : /entrevista/.test(mod + ' ' + norm_(de('Objeto'))) ? 'Entrevista' : '');
   if (!a.Modalidad) avisos.push(f + ' ' + a.Hora + ': modalidad "' + texto_(de('Modalidad')) + '"');
   var c = texto_(de('Conexión')); m = c.match(/^ID:?\s*([\d ]{9,})(?:\s*·\s*(.*))?$/i);
   if (m) { a['Conexión'] = 'Zoom ' + m[1].replace(/ /g, ''); a['Código'] = limpio_(texto_(m[2]).replace(/^(?:c[oó]digo|contraseña|clave)(?: de acceso)?:?\s*/i, '')); }
   else a['Conexión'] = /drive\.google|docs\.google/.test(c) ? '' : c.replace(/^(?:Direcci[oó]n|Meet):\s*/i, '');
-  var q = texto_(de('Asignado')), p;
-  if (/^no (vamos|concurr|va\b)/i.test(q)) { a['ID asignado'] = NO_VAMOS; a.Asignado = 'No vamos'; }
+  var q = texto_(de('Asignado')), p, dos;
+  if (/^ver\s/i.test(q)) { avisos.push(f + ' ' + a.Hora + ': "' + q + '" queda sin asignar'); q = ''; }
+  if (/^no(\s|$)/i.test(q)) { a['ID asignado'] = NO_VAMOS; a.Asignado = 'No vamos'; }
   else if (q) {
     p = /polverini/i.test(q) ? padron.personas.filter(defensora_)[0] : personaAud_(padron, (q.match(/\(([^)]+)\)/) || [])[1] || q);
+    if (!p) { // fueron dos: "Sole y Facu"
+      dos = q.split(/\s*\/\s*|\s+y\s+/).map(function (x) { return personaAud_(padron, x); });
+      if (dos.length > 1 && dos.every(Boolean)) { a['ID asignado'] = ID_AFUERA; a.Asignado = dos.map(function (x) { return x.Alias || x.Nombres; }).join(' y '); return a; }
+    }
     a['ID asignado'] = p ? p.ID : ID_AFUERA; a.Asignado = p ? p.Alias || p.Nombres : q;
     if (!p) avisos.push('Asignado fuera del padrón: ' + q);
   } else avisos.push(f + ' ' + a.Hora + ': sin asignado');
@@ -693,6 +698,7 @@ function migrarWebAud_(escribir) {
     [['Hora', 'Expte.', 'Carátula'], ['Hora', 'Expte.'], ['Hora', 'Carátula'], ['Expte.', 'Objeto'], ['Hora', 'Juzgado']].forEach(function (cs) {
       if (!y) y = dia.filter(function (a) { return cs.every(function (c) { return n(a[c]) && n(a[c]) === n(x[c]); }); })[0];
     });
+    if (!y) y = dia.filter(function (a) { return a.Hora && a.Hora === x.Hora && ![a.Juzgado, a['Expte.'], x.Juzgado, x['Expte.']].some(n); })[0]; // las que no son de un juzgado
     if (!y) { nuevas.push(x); return; }
     usadas[y.ID] = true;
     if (y.Estado) return;
