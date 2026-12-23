@@ -65,7 +65,7 @@ function pedir(accion, datos) {
 
 /* ===== Ingreso ===== */
 function mostrarIngreso(aviso) {
-  window.panelFirmas = {}; $('app').hidden = true; $('capa').hidden = true; $('ingreso').hidden = false; $('botonGoogle').hidden = false;
+  $('app').hidden = true; $('capa').hidden = true; $('ingreso').hidden = false; $('botonGoogle').hidden = false;
   $('ingresoTxt').textContent = 'Ingresá con tu cuenta de Google.';
   $('ingresoAviso').hidden = !aviso; $('ingresoAviso').textContent = aviso || '';
   prepararGoogle();
@@ -186,7 +186,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=40"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=41"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -194,14 +194,8 @@ window.panelDatos = function (id, releer) {
   if (d && !releer && Date.now() - d.leido < d.segundos * 1000) return Promise.resolve(d);
   return pedir('despacho', { seccion: n ? n.seccion : '' }).then(function (r) { r.leido = Date.now(); if (perfil) datosD[clave] = r; return r; });
 };
-/** Marca un expediente como firmado, o lo deshace. Recuerda lo marcado en esta visita para poder deshacerlo. */
-window.panelFirmas = {};
-window.panelFirmar = function (x) {
-  return pedir('firmar', x).then(function (r) {
-    if (r.deshacer) panelFirmas[r.clave] = r; else delete panelFirmas[r.clave];
-    return r;
-  });
-};
+/** Marca un expediente como firmado u observado, o lo deshace. */
+window.panelFirmar = function (x) { return pedir('firmar', x); };
 /** Pasa de una sección a otra desde el marco, si la persona tiene acceso. */
 window.panelIr = function (id) { if (permiso(id)) location.hash = id; };
 var NIVELES_TODO = ['Ver todo', 'Ver y editar'];
