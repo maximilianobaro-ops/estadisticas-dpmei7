@@ -723,14 +723,16 @@ function serieDiaria(R,P){
 /* --- Audiencias: solo dentro del panel, que trae los datos --- */
 var AUD=null, AUD_PIDE=false, AUD_VENCE=true;
 var MOTIVOS=[ // sobre el objeto y, si no alcanza, la carátula; vale el primero que coincide
-  ['Escucha (art. 12 CDN)',/\b12\b[^.;]{0,12}\bcdn\b/],
+  ['Escucha (art. 12 CDN)',/\b12\b[^.;]{0,12}\bcdn\b|^aud\. art\.? 12$/],
   ['Control de legalidad',/\b40\b.{0,8}\b(ley )?26\.?061|control de legal/],
   ['Violencia (ley 24.417)',/24\.?417|\bdvf\b|violencia/],
   ['Capacidad y salud mental',/\b(35|40|42)\b.{0,8}\bccc|capacidad|evaluacion art/],
   ['Guarda y adopción',/\b(609|613|614|617)\b|guarda|adopcion/],
   ['Alimentos (639 y 640)',/\b(639|640)\b/],
   ['Conciliación (art. 36)',/\b36\b.{0,8}\bcpcc/],
-  ['Preliminar (art. 360)',/\b360\b/]
+  ['Preliminar (art. 360)',/\b360\b/],
+  ['Divorcio (art. 438)',/\b43[89]\b/],
+  ['Laborales',/\bart\.? ?80 lo\b|despido/]
 ];
 function motivoAud(o,c){ var q=[o,c].map(function(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }), i, k;
   for(k=0;k<2;k++) for(i=0;i<MOTIVOS.length;i++) if(MOTIVOS[i][1].test(q[k])) return MOTIVOS[i][0];
@@ -768,13 +770,13 @@ function vAudiencias(P){
   // Quién fue
   var per={}; V.forEach(function(a){ a.quien.split(' y ').forEach(function(q){ var o=per[q]=per[q]||{k:q,t:0,p:0,v:0,e:0,d:{}}; o.t++; if(a.mod==='Virtual')o.v++; else if(a.mod==='Entrevista')o.e++; else o.p++; o.d[a.dia]=1; }); });
   var L=Object.keys(per).map(function(k){return per[k];}).sort(function(a,b){return b.t-a.t;});
-  h+='<div class="grid g2"><div class="card"><h3>Quién fue</h3><div class="nota">Según el reparto cargado. La mixta cuenta como presencial.</div><div class="tabla-wrap"><table><thead><tr><th>Persona</th><th>Total</th><th>%</th><th>Presencial</th><th>Virtual</th><th>Entrevistas</th><th>Días</th></tr></thead><tbody>'+
+  h+='<div class="grid g2"><div class="card"><h3>Quién fue</h3><div class="nota">Según el reparto cargado. La mixta cuenta como presencial.</div><div class="tabla-wrap"><table class="lc"><thead><tr><th>Persona</th><th>Total</th><th>%</th><th>Presencial</th><th>Virtual</th><th>Entrev.</th><th>Días</th></tr></thead><tbody>'+
     L.map(function(o){ return '<tr><td>'+esc(o.k)+'</td><td><b>'+nf(o.t)+'</b></td><td>'+pc(o.t,V.length)+'</td><td>'+nf(o.p)+'</td><td>'+nf(o.v)+'</td><td>'+nf(o.e)+'</td><td>'+nf(Object.keys(o.d).length)+'</td></tr>'; }).join('')+'</tbody></table></div></div>';
   // Por día o, si son muchos, por semana (cada barra lleva la fecha del lunes)
   var sem=dias.length>25, g=cuenta(A,function(a){ return sem?a.dia-((dow(a.dia)+6)%7):a.dia; }), ks=Object.keys(g).map(Number).sort(function(a,b){return a-b;});
   h+='<div class="card"><h3>Audiencias por '+(sem?'semana':'día')+'</h3><div class="nota">'+(sem?'Cada barra es una semana, con la fecha del lunes.':'Días con audiencias en el período.')+'</div>'+slot(columnas,{dias:ks,v:ks.map(function(k){return g[k];}),n:'Audiencias'})+'</div></div>';
   var col={Familia:'var(--s1)',Patrimonial:'var(--s2)',Otros:'var(--s3)'};
-  var pj=ordenar(cuenta(A,function(a){return a.juz;})).map(function(x){return {k:'Jdo. '+x.k,v:x.v,c:col[fueroDe(x.k)],tip:fueroDe(x.k)};}), resto=pj.splice(14);
+  var pj=ordenar(cuenta(A,function(a){return a.juz;})).map(function(x){return {k:/^\d/.test(x.k)?'Jdo. '+x.k:x.k==='—'?'Sin juzgado':x.k,v:x.v,c:col[fueroDe(x.k)],tip:fueroDe(x.k)};}), resto=pj.splice(14);
   if(resto.length) pj.push({k:'Otros ('+resto.length+' juzg.)',v:resto.reduce(function(s,x){return s+x.v;},0),c:col.Otros,tip:resto.map(function(x){return x.k+': '+x.v;}).join(' · ')});
   h+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Por motivo</h3><div class="nota">Clasificación por palabras del objeto y, si no alcanza, de la carátula.</div>'+slot(barras,{items:lista(function(a){return a.motivo;}),unidad:'audiencias',total:A.length})+'</div>'+
     '<div class="card"><h3>Por juzgado</h3><div class="leyenda"><span><i style="background:var(--s1)"></i>Familia</span><span><i style="background:var(--s2)"></i>Patrimonial</span><span><i style="background:var(--s3)"></i>Otros</span></div>'+slot(barras,{items:pj,unidad:'audiencias',total:A.length})+'</div></div>';
