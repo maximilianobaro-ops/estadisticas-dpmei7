@@ -214,7 +214,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=59"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=60"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -222,6 +222,8 @@ window.panelDatos = function (id, releer) {
   if (d && !releer && Date.now() - d.leido < d.segundos * 1000) return Promise.resolve(d);
   return pedir('despacho', { seccion: n ? n.seccion : '' }).then(function (r) { r.leido = Date.now(); if (perfil) datosD[clave] = r; return r; });
 };
+/** Audiencias para la solapa de Estadísticas. */
+window.panelAudiencias = function () { return pedir('audienciasNumeros', {}); };
 /** Marca un expediente como firmado u observado, o lo deshace. */
 window.panelFirmar = function (x) { return pedir('firmar', x); };
 /** Pasa un expediente a la firma, o lo deshace. */
@@ -1254,7 +1256,7 @@ function dibujarAudiencias() {
   function op(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }
   $('cuerpo').innerHTML = '<div class="pag-a' + (dia && compacta ? ' compacta' : '') + '">' + (ed ? '<div class="banda"><span class="est-b" id="correoA"></span><button type="button" class="btn" id="buscarA">Buscar el mail</button><button type="button" class="btn" id="pegarA">Pegar un mail</button><button type="button" class="btn" id="nuevaA">Agregar audiencia</button></div>' : '') +
     '<div class="fila-h"><div class="modos" role="group" aria-label="Vista">' + [['dia', 'Día'], ['semana', 'Semana']].map(function (v) { return '<button type="button" data-v="' + v[0] + '" aria-pressed="' + (v[0] === vistaA) + '">' + v[1] + '</button>'; }).join('') + '</div>' +
-    (dia ? '<button type="button" class="btn" id="compactaA" aria-pressed="' + compacta + '" title="Más audiencias a la vista, en renglones más bajos">Compacta</button><i class="corte"></i>' : '') +
+    (dia ? '<button type="button" class="btn" id="compactaA" aria-pressed="' + compacta + '" title="Más audiencias a la vista, en renglones más bajos">Compacta</button>' : '') + '<i class="corte"></i>' +
     '<button type="button" class="btn flecha" id="antesA" aria-label="Anterior">' + icono('plegar') + '</button><b class="semana" aria-live="polite">' + (dia ? esc(diaLargo(diaA).charAt(0).toUpperCase() + diaLargo(diaA).slice(1)) + ' ' + periodo(diaA, diaA) : periodo(sem.desde, mas(sem.desde, 4))) + '</b><button type="button" class="btn flecha sig" id="sigA" aria-label="Siguiente">' + icono('plegar') + '</button>' +
     ((dia ? diaA !== hoy : hoy < sem.desde || hoy > sem.hasta) ? '<button type="button" class="btn" id="hoyA">Hoy</button>' : '') +
     '<div class="filtros der"><select id="perA" aria-label="Filtrar por persona">' + op('', 'Todas las personas', !filtroA.persona) + op('sin', 'Sin asignar', filtroA.persona === 'sin') + Object.keys(con).sort(function (a, b) { return con[a] < con[b] ? -1 : 1; }).map(function (k) { return op(k, con[k], filtroA.persona === k); }).join('') + '</select>' +
