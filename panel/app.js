@@ -7,6 +7,7 @@ var perfil = null, datosU = null, vistaU = 'personas', filtroU = '', verBajas = 
 var datosH = null, vistaH = 'semana', lunesH = null, modoH = 'Todos', personaH = '', datosL = null, vistaL = 'lista', mesL = null, datosM = null;
 
 var ICONOS = {
+  imprimir: '<path d="M7 9V3h10v6M7 17H4V9h16v8h-3"/><path d="M7 14h10v7H7z"/>',
   lapiz: '<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/>',
   pjn: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
@@ -213,7 +214,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=53"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=54"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -374,6 +375,53 @@ function verRegistro() {
   $('vistaU').innerHTML = '<p class="gris" style="margin-top:0">Últimos 100 cambios, del más nuevo al más viejo.</p><div class="tabla"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Acción</th><th>Persona o rol</th><th>Antes</th><th>Después</th></tr></thead><tbody>' +
     datosU.registro.map(function (f) { return '<tr>' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<td>' + esc(f[i]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
 }
+
+/* ===== Imprimir =====
+   Sale lo que se ve, con sus filtros, en fondo claro. También con Ctrl+P. Las secciones en un marco las imprime su propia página. */
+var TOPE_HOJA = 700; // filas que se imprimen como mucho
+function imprimir() {
+  var marco = document.querySelector('.con-marco iframe'), v = marco && marco.contentWindow;
+  if (!marco) { print(); return; }
+  if (v.imprimirPanel) v.imprimirPanel($('titulo').textContent, selloHoja()); else avisar('Esperá a que termine de cargar.');
+}
+function selloHoja() {
+  var d = new Date(), p = function (n) { return ('0' + n).slice(-2); };
+  return 'Impreso el ' + p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' a las ' + d.getHours() + ':' + p(d.getMinutes()) + ' por ' + $('usuario').textContent.split(' · ')[0];
+}
+/** Los filtros puestos, en palabras. */
+function filtrosHoja(id) {
+  function t(l) { return l.filter(Boolean).join(' · '); }
+  if (id === 'mesa' && m.solapa === 'expedientes') return t(['Expedientes', (ESTADOS_X.filter(function (e) { return e[0] === x.estado && x.estado; })[0] || [])[1], x.juz && 'Jdo. ' + x.juz, x.buscar.trim() && 'búsqueda "' + x.buscar.trim() + '"']);
+  if (id === 'mesa') return t(['Ingresos', (FILTROS_M.filter(function (f) { return f[0] === m.filtro; })[0] || [])[1], m.juz && 'Jdo. ' + m.juz, m.buscar.trim() && 'búsqueda "' + m.buscar.trim() + '"', m.dias ? 'últimos ' + m.dias + ' días' : 'todo el semestre']);
+  if (id === 'audiencias' && datosA) { var p = filtroA.persona && personaA(filtroA.persona); return t([p && p.alias || filtroA.persona && 'filtradas por quien asiste', filtroA.juz && 'Jdo. ' + filtroA.juz]); }
+  if (id === 'homeoffice' && datosH) { var q = datosH.personas.filter(function (y) { return y.id === personaH; })[0]; return t([q && (q.alias || q.nombre), modoH !== 'Todos' && modoH]); }
+  return '';
+}
+/** Ingresos se ve de a un correo; en papel va la lista completa de lo filtrado. */
+function tablaHojaM() {
+  var f = FILTROS_M.filter(function (y) { return y[0] === m.filtro; })[0], l = [];
+  correosM().forEach(function (c) { c.filas.forEach(function (r) { if ((!f || f[2](r)) && (!m.juz || r.juz === m.juz)) l.push(r); }); });
+  return '<p class="gris">' + cuantos(l.length, 'expediente') + (l.length > TOPE_HOJA ? '. Se imprimen los primeros ' + TOPE_HOJA + ': filtrá para imprimir el resto.' : '.') + (datosM.prueba ? ' Datos de la planilla de prueba.' : '') + '</p><table><thead><tr><th>Recibido</th><th>Juz.</th><th>Nro.</th><th>Carátula</th><th>Urg.</th><th>Despacha</th><th>Vence</th><th>Estado</th></tr></thead><tbody>' + l.slice(0, TOPE_HOJA).map(function (r) {
+    return '<tr><td>' + dm(r.recibido) + ' ' + esc(r.recibido.slice(11)) + '</td><td>' + esc(r.juz) + '</td><td><b>' + esc(r.nro) + '</b></td><td class="h-car">' + esc(r.caratula) + '</td><td>' + (urgenteM(r) ? 'Sí' : '') + '</td><td>' + esc(r.despacha) + '</td><td>' + dm(r.vence) + '</td><td>' + esc(r.estado) + '</td></tr>';
+  }).join('') + '</tbody></table>';
+}
+var hojaX = null;
+addEventListener('beforeprint', function () {
+  if (!perfil || $('hoja')) return;
+  var id = actual(), h = document.createElement('div'), extra = '', total;
+  document.documentElement.dataset.tema = 'claro';
+  if (enExpedientes() && datosX && $('listaX')) {
+    hojaX = x.limite; x.limite = TOPE_HOJA; listaX(); total = $('masX'); if (total) extra = '<p class="gris">Se imprimen los primeros ' + TOPE_HOJA + ': filtrá para imprimir el resto.</p>';
+  } else if (enIngresosM() && datosM) { extra = tablaHojaM(); document.body.classList.add('hoja-tabla'); }
+  var f = filtrosHoja(id);
+  h.id = 'hoja'; h.innerHTML = '<div class="hoja-cab"><img src="logo.png" alt=""><div><span>Defensoría Pública de Menores e Incapaces N° 7</span><h1>' + esc($('titulo').textContent) + '</h1>' + (f ? '<p>' + esc(f) + '</p>' : '') + '</div><small>' + esc(selloHoja()) + '</small></div>' + extra;
+  document.body.prepend(h);
+});
+addEventListener('afterprint', function () {
+  if (!$('hoja')) return;
+  $('hoja').remove(); document.body.classList.remove('hoja-tabla'); tema();
+  if (hojaX !== null) { x.limite = hojaX; hojaX = null; if (enExpedientes() && $('listaX')) listaX(); }
+});
 
 /* ===== Mesa de Entradas ===== */
 var FILTROS_M = [
@@ -1472,6 +1520,7 @@ function tema() {
 if (equipoOscuro.addEventListener) equipoOscuro.addEventListener('change', tema);
 $('tema').onclick = function () { var l = Object.keys(TEMAS); guardado(CLAVE_TEMA, l[(l.indexOf(tema()) + 1) % 3]); avisar('Aspecto ' + TEMAS[tema()]); };
 tema();
+$('imprimir').innerHTML = icono('imprimir'); $('imprimir').onclick = imprimir;
 $('salir').onclick = function () { try { google.accounts.id.disableAutoSelect(); } catch (e) { /* sin Google cargado */ } cerrar(); };
 $('capa').addEventListener('mousedown', function (e) { if (e.target === this && !this.querySelector('form')) cerrarCapa(); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarCapa(); });

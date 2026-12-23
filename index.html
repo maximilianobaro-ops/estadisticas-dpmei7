@@ -272,6 +272,16 @@ html,body{overflow-x:hidden}
   .en-panel #periodo{order:1;margin-left:auto}.en-panel #rangoInputs{order:2}.en-panel #rangoTxt{display:none}
 }
 @media (max-width:700px){.en-panel .actualizado #actualizado,.en-panel .actualizado .cuenta{display:none}}
+#hoja{display:none}
+@page{size:A4 landscape;margin:10mm}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{overflow:visible}body{background:#fff}
+  .en-panel .tabs,.en-panel .filtros,.chips,.mas,.copiar,.c-pjn,.firmar,.enviar,.tip,.varias,.nota-firma,.pie,.ord{display:none!important}
+  .en-panel .cuerpo{padding:0}.card{box-shadow:none;border:1px solid var(--line);break-inside:avoid}.card:has(table.lp){border:0;padding:0;break-inside:auto}.tabla-wrap{overflow:visible}
+  #hoja{display:flex;align-items:center;gap:12px;border-bottom:2px solid #c9a227;padding-bottom:8px;margin-bottom:12px}#hoja img{width:42px;height:42px}#hoja div{flex:1}#hoja span,#hoja small,#hoja p{color:var(--ink2);font-size:11.5px;margin:0}#hoja h1{font-size:19px;margin:0}
+  thead{display:table-header-group}tr{break-inside:avoid}th{position:static}table.lp th,table.lp td{padding:5px 6px;font-size:11.5px}table.lp td.car{min-width:0;max-width:none;width:45%}
+}
 </style>
 </head>
 <body>
@@ -1078,6 +1088,23 @@ $('cuerpo').addEventListener('click',function(e){
   if(e.target.id==='csv'){ descargarCSV(); }
 });
 $('cuerpo').addEventListener('input',function(e){ if(e.target.id==='buscar'){ st.buscar=e.target.value; var pos=e.target.selectionStart; render(); var b=$('buscar'); b.focus(); b.setSelectionRange(pos,pos); } });
+/* Imprimir, a pedido del panel: lo que se ve, con sus filtros, en fondo claro. De la vista partida sale el listado. */
+var TOPE_HOJA=700, antesHoja=null;
+window.imprimirPanel=function(titulo,sello){
+  if(!D||antesHoja) return;
+  antesHoja={vista:st.vista,limite:st.limite,titulo:document.title,tema:document.documentElement.dataset.tema,y:scrollY};
+  if(vistaActual()==='partido') st.vista='pendientes';
+  st.limite=TOPE_HOJA; document.documentElement.dataset.tema='claro'; document.title=titulo+' · DPMEI N° 7'; render();
+  var lista=st.vista==='pendientes', chip=document.querySelector('.chip.on'), corta=$('mas'), solapa=document.querySelector('.tab.on'), h=document.createElement('div');
+  var t=[solapa&&solapa.textContent.trim(), lista&&chip&&chip.firstChild.data, $('rangoTxt').textContent.split(' · ').slice(lista?1:0).join(' · '), lista&&st.buscar.trim()&&'búsqueda "'+st.buscar.trim()+'"'].filter(Boolean).join(' · ');
+  h.id='hoja'; h.innerHTML='<img src="panel/logo.png" alt=""><div><span>Defensoría Pública de Menores e Incapaces N° 7</span><h1>'+esc(titulo)+'</h1><p>'+esc(t)+(corta?'. Se imprimen los primeros '+TOPE_HOJA+': filtrá para imprimir el resto.':'')+'</p></div><small>'+esc(sello)+'</small>';
+  document.body.prepend(h);
+  var img=h.querySelector('img'); (img.decode?img.decode().catch(function(){}):Promise.resolve()).then(function(){ print(); });
+};
+addEventListener('afterprint',function(){
+  if(!antesHoja) return; var a=antesHoja; antesHoja=null;
+  $('hoja').remove(); st.vista=a.vista; st.limite=a.limite; document.title=a.titulo; document.documentElement.dataset.tema=parent.document.documentElement.dataset.tema||a.tema; render(); scrollTo(0,a.y);
+});
 var rz; addEventListener('resize',function(){ clearTimeout(rz); rz=setTimeout(render,150); });
 
 if (EN){

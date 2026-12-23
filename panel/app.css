@@ -51,7 +51,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .barra h1{font-size:19px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .quien{margin-left:auto;display:flex;align-items:center;gap:12px;color:var(--ink2);white-space:nowrap}
 .quien b{color:var(--ink)}
-#tema{width:36px;padding:0;display:grid;place-items:center}
+#tema,#imprimir{width:36px;padding:0;display:grid;place-items:center}#hoja{display:none}
 main{flex:1;overflow:auto;padding:22px 24px 40px;outline:0}
 main.con-marco{position:relative;overflow:hidden}.con-marco iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
 
@@ -299,3 +299,19 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .rec-x,.rec-x>td{display:block}.reg-x>tbody>.rec-x>td{padding:0}.rec{padding:10px 12px}.rec thead{display:none}.rec table,.rec tbody{display:block}.rec tr{display:flex;flex-wrap:wrap;gap:2px 14px;padding:8px 0;border-top:1px solid var(--line)}.rec td{border:0;padding:0}.rec td::before{content:attr(data-t) " ";color:var(--ink2);font-weight:400}.rec .rec-ed{margin-left:auto}.rec .rec-ed::before{content:none}.rec .rec-est{flex:1;padding-top:3px}.rec .rec-est::before{content:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Hoja impresa: solo el contenido, en fondo claro */
+@page{size:A4 landscape;margin:10mm}
+@media (max-width:760px){#imprimir{display:none}}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body,.app,main,.pag-m{height:auto;min-height:0;overflow:visible}body{background:#fff;font-size:12px}
+  .lado,.abajo,.barra,.capa,.nota-flot,.tabs,.btn,.ico,.divisor,.modos,.flecha,.filtros,.barra-x,.chips-x,.franja,.copiar-x,.x-pjn,.reg-x>thead th:first-child,.rec-ed,.rec-x .rec>b,main input,main select,main textarea,.hoja-tabla .app{display:none!important}
+  .app,.centro{display:block}main{padding:0}
+  #hoja{display:block}.hoja-cab{display:flex;align-items:center;gap:12px;border-bottom:2px solid #c9a227;padding-bottom:8px;margin-bottom:12px}.hoja-cab img{width:42px;height:42px}.hoja-cab div{flex:1}.hoja-cab span,.hoja-cab small,.hoja-cab p{color:#5a6067;font-size:11.5px;margin:0}.hoja-cab h1{font-size:19px;margin:0}
+  #hoja td,#hoja th,.reg-x>tbody>tr>td,.reg-x>thead th{padding:5px 7px;font-size:11.5px;white-space:nowrap}#hoja .h-car,.reg-x .x-car{white-space:normal;width:50%}
+  .caja-x,.tabla,.lista-a{overflow:visible}thead{display:table-header-group}tr,.aud,.sem,.cartel{break-inside:avoid}
+  a{color:inherit!important;text-decoration:none}.lnk{color:inherit}
+  main .aud select{display:block!important;appearance:none;border:0;background:none;padding:0 3px;height:auto;min-height:0;font-weight:600;font-size:12.5px}
+  .banda,.aviso-ext,.chk{display:none!important}.aud{padding:7px 14px;font-size:11.5px;line-height:1.3}.aud h3{font-size:13px}.resumen-a{margin-bottom:8px}.aud{grid-template-columns:230px minmax(0,1fr) 210px}.hora{font-size:16px}.hora .pill,.hora .juz{display:inline-block;margin:0 0 0 7px;font-size:11.5px;vertical-align:2px}.hora .lugar{font-size:11.5px;margin-top:2px}
+}
