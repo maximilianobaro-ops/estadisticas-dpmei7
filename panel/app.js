@@ -213,7 +213,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=52"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=53"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -576,6 +576,12 @@ function editarX(f, boton) {
   if (boton.disabled) return; boton.disabled = true; boton.lastChild.data = 'Abriendo…';
   pedir('expediente', { fila: f.fila, ingreso: f.fIng, juz: f.juz, nro: f.nro }).then(function (d) { if (enExpedientes()) formularioX(d); }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { boton.disabled = false; boton.lastChild.data = 'Editar'; });
 }
+/** Vencimiento, como lo calcula la planilla: cinco días hábiles desde el ingreso. */
+function venceX(ingreso, noLab) {
+  if (!noLab || !/^20\d\d-/.test(ingreso)) return '';
+  for (var d = ingreso, n = 0; n < 5;) { d = mas(d, 1); var s = new Date(d + 'T00:00:00Z').getUTCDay(); if (s && s !== 6 && noLab.indexOf(d) < 0) n++; }
+  return d;
+}
 function formularioX(d) {
   var v = d.valores, otroPase = v[8] && !d.fechas[8] && v[8] !== 'Observado';
   function txt(i, ay) { return '<label class="c">' + CAMPOS_X[i] + (ay ? ' <span class="ayuda">' + ay + '</span>' : '') + '<input type="text" name="x' + i + '" autocomplete="off" value="' + esc(v[i]) + '"></label>'; }
@@ -593,6 +599,9 @@ function formularioX(d) {
   });
   var cambios = null, datos = f.querySelector('.x-datos'), res = f.querySelector('.x-resumen'), ok = f.querySelector('[type=submit]'), no = f.querySelector('[data-x]'), err = f.querySelector('.err');
   function verPase() { $('fechaPase').hidden = f.pase.value !== 'fecha'; } f.pase.onchange = function () { verPase(); if (f.pase.value === 'fecha' && !f.x8.value) f.x8.value = hoyIso(); }; verPase();
+  // Al corregir el ingreso, el vencimiento se recalcula solo, salvo que la persona lo haya escrito.
+  var aMano = false; f.x5.oninput = function () { aMano = true; };
+  f.x0.oninput = function () { if (aMano) return; f.x5.value = f.x0.value === d.fechas[0] ? d.fechas[5] : venceX(f.x0.value, d.noLaborables) || f.x5.value; };
   no.onclick = function () { if (!cambios) { cerrarCapa(); return; } cambios = null; datos.hidden = false; res.hidden = true; ok.textContent = 'Ver cambios'; no.textContent = 'Cancelar'; err.hidden = true; ok.focus(); };
   function dia(t) { return /^\d{4}-/.test(t) ? dm(t) + '/' + t.slice(0, 4) : t; }
   function revisar() {
@@ -609,11 +618,13 @@ function formularioX(d) {
     var ojo = [];
     if (n[6] && n[6] < n[0]) ojo.push('"A firmar" queda antes del ingreso.');
     if (n[5] && n[5] < n[0]) ojo.push('"Vence" queda antes del ingreso.');
-    if (c[0] !== undefined && c[5] === undefined) ojo.push('Cambia el ingreso y el vencimiento queda igual.');
+    var toca = c[0] === undefined ? '' : venceX(n[0], d.noLaborables);
+    if (c[0] !== undefined && !toca) ojo.push('No pude calcular el vencimiento: revisalo.');
+    if (toca && n[5] !== toca) ojo.push('Por la fecha de ingreso, vencería el ' + dia(toca) + '.');
     if (n[6] && !n[7]) ojo.push('Tiene fecha "A firmar" pero no destino: no le llega a nadie.');
     if (n[7] && !n[6]) ojo.push('Tiene destino pero no fecha "A firmar".');
     if (c[8] !== undefined && v[8]) ojo.push('Estás cambiando lo que marcó quien firma.');
-    res.innerHTML = '<p class="gris">Se guarda en la planilla operativa:</p><dl>' + Object.keys(c).map(function (k) { return '<dt>' + CAMPOS_X[k] + '</dt><dd><s>' + esc(v[k] || 'vacío') + '</s> → <b>' + esc(dia(c[k]) || 'vacío') + '</b></dd>'; }).join('') + '</dl>' + ojo.map(function (t) { return '<p class="aviso-v">' + esc(t) + '</p>'; }).join('');
+    res.innerHTML = '<p class="gris">Se guarda en la planilla operativa:</p><dl>' + Object.keys(c).map(function (k) { return '<dt>' + CAMPOS_X[k] + '</dt><dd><s>' + esc(v[k] || 'vacío') + '</s> → <b>' + esc(dia(c[k]) || 'vacío') + '</b>' + (+k === 5 && toca && c[5] === toca ? ' <span class="gris">(calculado: cinco días hábiles)</span>' : '') + '</dd>'; }).join('') + '</dl>' + ojo.map(function (t) { return '<p class="aviso-v">' + esc(t) + '</p>'; }).join('');
     cambios = c; datos.hidden = true; res.hidden = false; ok.textContent = 'Guardar'; no.textContent = 'Volver'; res.focus(); return '';
   }
   function mandar(b, texto, listo) {

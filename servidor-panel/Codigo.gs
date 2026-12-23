@@ -823,6 +823,13 @@ function filaExp_(id, fila, crudo) {
   return crudo ? f : f.map(texto_);
 }
 function isoExp_(v) { var n = lectorDias_(0)(v); return n === null ? '' : new Date(n * 86400000).toISOString().slice(0, 10); }
+/** Feriados y demás días de la hoja "Días no laborables" de la misma planilla, para calcular el vencimiento como ella. Si no se puede leer, null. */
+function noLaborablesExp_(id) {
+  try {
+    var dia = lectorDias_(0), l = Sheets.Spreadsheets.Values.get(id, "'Días no laborables'!A2:A", { valueRenderOption: 'FORMATTED_VALUE' }).values || [];
+    return l.map(function (x) { return dia(texto_(x[0]).replace(/^\D+/, '')); }).filter(function (n) { return n !== null; }).map(function (n) { return new Date(n * 86400000).toISOString().slice(0, 10); });
+  } catch (e) { console.error(e.stack || e); return null; }
+}
 function despachantesExp_(ctx) {
   return ctx.padron.personas.filter(function (p) { return p.Estado === 'Activo' && p['Nick Despacho']; }).map(function (p) { return p['Nick Despacho']; }).sort();
 }
@@ -846,7 +853,7 @@ function abrirExpediente_(ctx, id, b) {
     fila = l[0]; f = filaExp_(id, fila);
   }
   var uid = f[COL_ID_EXP], v = f.slice(0, 10);
-  return { fila: fila, id: uid, valores: v, fechas: v.map(function (x, i) { return FECHAS_EXP.indexOf(i) < 0 ? '' : isoExp_(x); }), despachantes: despachantesExp_(ctx), destinos: destinosPosibles_(id),
+  return { fila: fila, id: uid, valores: v, fechas: v.map(function (x, i) { return FECHAS_EXP.indexOf(i) < 0 ? '' : isoExp_(x); }), despachantes: despachantesExp_(ctx), destinos: destinosPosibles_(id), noLaborables: noLaborablesExp_(id),
     deshacer: edicionesExp_(ctx).some(function (e) { return e.k === (uid || claveFila_(v)); }) };
 }
 /** Lo que cada uno editó hoy, con lo que había antes, para poder deshacerlo. Con "l", lo guarda. */
