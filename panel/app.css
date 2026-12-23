@@ -301,10 +301,9 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* Hoja impresa: solo el contenido, en fondo claro */
-/* Audiencias, vista compacta: solo en pantalla ancha; la impresión y el celular quedan igual. */
+/* Audiencias, vista compacta. */
 #compactaA[aria-pressed=true]{background:var(--info-bg);color:var(--info-ink)}
-@media screen and (max-width:760px){#compactaA{display:none}}
-@media screen and (min-width:761px){
+@media all{
   .compacta .banda{padding:5px 12px;margin-bottom:8px}.compacta .fila-h,.compacta .resumen-a{margin-bottom:7px}
   .compacta .aud{grid-template-columns:clamp(223px,100% - 863px,305px) minmax(0,1fr) 174px;gap:0 8px;padding:5px 8px;align-items:center}
   .compacta .hora{font-size:15.5px;line-height:1.35}.compacta .hora .pill,.compacta .hora .juz{display:inline-block;margin:0 0 0 7px;font-size:11.5px;vertical-align:1px}.compacta .hora .lugar{display:inline;margin:0;font-size:11.5px;letter-spacing:-.1px}.compacta .hora .lugar+.lugar{margin-left:5px}
@@ -316,6 +315,15 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .compacta .va select{min-height:27px;padding:2px;font-size:13.5px}.compacta .n-va b{font-size:13.5px}.compacta .va.propuesta .ava{display:none}.compacta .va.propuesta{padding-left:9px}.compacta .n-va small,.compacta .motivo:not(.mal){display:none}
   .compacta .va.propuesta+select{flex:none;width:24px;height:29px;min-height:0;margin:0;padding:0;color:transparent;appearance:none;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23808893' stroke-width='1.8'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") center/10px no-repeat}.compacta .va.propuesta+select option,.compacta .va.propuesta+select optgroup{color:var(--ink)}
   .compacta .motivo.mal{margin:2px 0 0;font-size:12px;flex-basis:100%}
+}
+@media screen and (max-width:760px){
+  #compactaA{flex:0 0 calc(100% - 138px)}.compacta .hora .lugar+.lugar{display:inline-block}#compactaA~.semana{flex:1;text-align:center}
+  .compacta .banda{padding:7px 10px;gap:6px}.compacta .banda .est-b{flex-basis:100%;font-size:12.5px}.compacta .banda .btn{padding:0 6px;font-size:12.5px}
+  .compacta .fila-h{gap:7px}.compacta .fila-h .filtros{display:grid;grid-template-columns:1fr 1fr;gap:7px}.compacta .fila-h .filtros select{min-width:0;font-size:13.5px}
+  .compacta .aud{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:8px 10px;align-items:start}.compacta .cuerpo-a{grid-column:1/-1;grid-row:2}.compacta .quien-a{grid-column:2;grid-row:1;margin:0;width:124px}
+  .compacta .quien-a:has(.propuesta),.compacta .quien-a:has(.mal){grid-column:1/-1;grid-row:3;width:auto}
+  .compacta .hora .pill,.compacta .hora .juz{margin-left:5px}.compacta .va select{min-height:32px}.compacta .va.propuesta+select{width:34px;height:34px}
+  .compacta .aud .btn.mini{height:30px;padding:0 10px}.compacta .meta,.compacta .obs{line-height:1.9;margin-right:4px}.compacta .aud h3 .ico{width:30px;height:28px;margin:-3px 0}
 }
 @page{margin:10mm}
 @media screen and (max-width:760px){#imprimir{display:none}}
@@ -335,3 +343,8 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .aud{grid-template-columns:172px minmax(0,1fr) 118px;gap:0 10px;padding:6px 10px}.hora{font-size:14.5px}.hora .pill,.hora .juz{margin-left:4px;font-size:10.5px;padding-left:6px;padding-right:6px}
   #hoja td,#hoja th,.reg-x>tbody>tr>td,.reg-x>thead th{padding:4px 5px;font-size:10.5px}
 }
+@media print{
+  .compacta .aud{padding:4px 10px;grid-template-columns:270px minmax(0,1fr) 120px}.compacta .aud .ava{width:20px;height:20px;font-size:9.5px}.compacta .meta,.compacta .obs,.compacta .hora{line-height:1.45}
+  .compacta .va select{font-size:12px;min-height:22px}.compacta .va.propuesta+select{display:none!important}.compacta .va.propuesta .ava{display:inline-grid}
+}
+@media print and (orientation:portrait){.compacta .aud{grid-template-columns:205px minmax(0,1fr) 92px;gap:0 8px;padding:4px 8px}.compacta .hora{font-size:14px}.compacta .aud h3{font-size:12.5px}.compacta .meta,.compacta .obs{font-size:11px}.compacta .hora .lugar{font-size:10px}}
