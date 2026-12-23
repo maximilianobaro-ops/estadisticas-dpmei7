@@ -214,7 +214,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=55"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=56"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1236,7 +1236,7 @@ function selectorA(a) {
   function grupo(t, l) { return l.length ? '<optgroup label="' + t + '">' + l.map(op).join('') + '</optgroup>' : ''; }
   var l = datosA.personas.filter(function (p) { return p.va || p.id === a.asignado; }), libres = l.filter(function (p) { return !impideA(a, p.id); }), no = l.filter(function (p) { return impideA(a, p.id); });
   if (a.asignado && a.asignado !== 'NO' && !personaA(a.asignado)) no.unshift({ id: a.asignado, alias: a.quien });
-  return '<select data-q="' + esc(a.id) + '" aria-label="Quién va a la de las ' + hm(a.Hora) + '"><option value="">' + ((datosA.propuesta[a.id] || {}).persona ? 'Elegir a otro…' : 'Sin asignar') + '</option><option value="NO"' + (a.asignado === 'NO' ? ' selected' : '') + '>No vamos</option>' +
+  return '<select data-q="' + esc(a.id) + '" aria-label="Quién va a la de las ' + hm(a.Hora) + '" title="Elegir quién va"><option value="">' + ((datosA.propuesta[a.id] || {}).persona ? 'Elegir a otro…' : 'Sin asignar') + '</option><option value="NO"' + (a.asignado === 'NO' ? ' selected' : '') + '>No vamos</option>' +
     grupo('Libres', libres) + grupo('Con algún impedimento', no) + '</select>';
 }
 
@@ -1245,15 +1245,16 @@ function filtradasA(l) {
   return l.filter(function (a) { return (!filtroA.persona || (filtroA.persona === 'sin' ? !a.asignado : a.asignado === filtroA.persona)) && (!filtroA.juz || a.Juzgado === filtroA.juz); });
 }
 function dibujarAudiencias() {
-  var sem = semanaA(), dia = vistaA === 'dia', hoy = hoyIso(), ed = editaA(), y = $('cuerpo').scrollTop;
+  var sem = semanaA(), dia = vistaA === 'dia', compacta = guardado('audCompacta') === '1', hoy = hoyIso(), ed = editaA(), y = $('cuerpo').scrollTop;
   var delDia = datosA.audiencias.filter(function (a) { return a.Fecha === diaA; }), base = dia ? delDia : datosA.audiencias, juz = {}, con = {};
   base.forEach(function (a) { if (a.Juzgado) juz[a.Juzgado] = 1; if (a.asignado) con[a.asignado] = a.quien; });
   if (filtroA.juz && !juz[filtroA.juz]) juz[filtroA.juz] = 1;
   if (filtroA.persona && filtroA.persona !== 'sin' && !con[filtroA.persona]) con[filtroA.persona] = (personaA(filtroA.persona) || {}).alias || 'Otra persona';
   var aceptar = dia ? delDia.filter(function (a) { return !a.asignado && (datosA.propuesta[a.id] || {}).persona; }) : [];
   function op(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }
-  $('cuerpo').innerHTML = '<div class="pag-a">' + (ed ? '<div class="banda"><span class="est-b" id="correoA"></span><button type="button" class="btn" id="buscarA">Buscar el mail</button><button type="button" class="btn" id="pegarA">Pegar un mail</button><button type="button" class="btn" id="nuevaA">Agregar audiencia</button></div>' : '') +
+  $('cuerpo').innerHTML = '<div class="pag-a' + (dia && compacta ? ' compacta' : '') + '">' + (ed ? '<div class="banda"><span class="est-b" id="correoA"></span><button type="button" class="btn" id="buscarA">Buscar el mail</button><button type="button" class="btn" id="pegarA">Pegar un mail</button><button type="button" class="btn" id="nuevaA">Agregar audiencia</button></div>' : '') +
     '<div class="fila-h"><div class="modos" role="group" aria-label="Vista">' + [['dia', 'Día'], ['semana', 'Semana']].map(function (v) { return '<button type="button" data-v="' + v[0] + '" aria-pressed="' + (v[0] === vistaA) + '">' + v[1] + '</button>'; }).join('') + '</div>' +
+    (dia ? '<button type="button" class="btn" id="compactaA" aria-pressed="' + compacta + '" title="Más audiencias a la vista, en renglones más bajos">Compacta</button>' : '') +
     '<button type="button" class="btn flecha" id="antesA" aria-label="Anterior">' + icono('plegar') + '</button><b class="semana" aria-live="polite">' + (dia ? esc(diaLargo(diaA).charAt(0).toUpperCase() + diaLargo(diaA).slice(1)) + ' ' + periodo(diaA, diaA) : periodo(sem.desde, mas(sem.desde, 4))) + '</b><button type="button" class="btn flecha sig" id="sigA" aria-label="Siguiente">' + icono('plegar') + '</button>' +
     ((dia ? diaA !== hoy : hoy < sem.desde || hoy > sem.hasta) ? '<button type="button" class="btn" id="hoyA">Hoy</button>' : '') +
     '<div class="filtros der"><select id="perA" aria-label="Filtrar por persona">' + op('', 'Todas las personas', !filtroA.persona) + op('sin', 'Sin asignar', filtroA.persona === 'sin') + Object.keys(con).sort(function (a, b) { return con[a] < con[b] ? -1 : 1; }).map(function (k) { return op(k, con[k], filtroA.persona === k); }).join('') + '</select>' +
@@ -1263,6 +1264,7 @@ function dibujarAudiencias() {
   if (ed) { $('buscarA').onclick = buscarMailAud; $('pegarA').onclick = pegarMailA; $('nuevaA').onclick = function () { fichaA(null); }; }
   function mover(n) { irDiaA(dia ? habilA(diaA, n) : mas(sem.desde, 7 * n)); }
   $('antesA').onclick = function () { mover(-1); if ($('antesA')) $('antesA').focus(); }; $('sigA').onclick = function () { mover(1); if ($('sigA')) $('sigA').focus(); };
+  if ($('compactaA')) $('compactaA').onclick = function () { guardado('audCompacta', compacta ? null : '1'); dibujarAudiencias(); $('compactaA').focus(); };
   if ($('hoyA')) $('hoyA').onclick = function () { irDiaA(hoy); };
   $('perA').onchange = function () { filtroA.persona = this.value; dibujarAudiencias(); $('perA').focus(); };
   $('juzA').onchange = function () { filtroA.juz = this.value; dibujarAudiencias(); $('juzA').focus(); };
@@ -1331,7 +1333,7 @@ function listaA(todas) {
   if (!l.length) return '<div class="vacio"><b>' + (todas.length ? 'Ninguna audiencia coincide con el filtro' : 'No hay audiencias cargadas para este día') + '</b>' + (todas.length || !ed ? '' : '<p>Tocá "Buscar el mail" con el webmail abierto en esta PC. También podés pegar el mail o agregarlas a mano.</p>') + '</div>';
   return '<div class="lista-a">' + l.map(function (a) {
     var p = !a.asignado && datosA.propuesta[a.id], q = p && personaA(p.persona), mal = impideA(a, a.asignado), pasada = a.Fecha < hoy || (a.Fecha === hoy && a.Hora < h), hora = a.Hora !== previa; previa = a.Hora;
-    var quien = ed ? (q ? '<div class="va propuesta ' + colorA(q.id) + '">' + avatarA(q.id, q.alias) + '<span class="n-va"><small>Propuesta</small><b>' + esc(q.alias) + '</b></span><button type="button" class="btn mini ok" data-ok="' + esc(a.id) + '">Confirmar</button></div>' + selectorA(a) :
+    var quien = ed ? (q ? '<div class="va propuesta ' + colorA(q.id) + '" title="' + esc(p.motivo || '') + '">' + avatarA(q.id, q.alias) + '<span class="n-va"><small>Propuesta</small><b>' + esc(q.alias) + '</b></span><button type="button" class="btn mini ok" data-ok="' + esc(a.id) + '">Confirmar</button></div>' + selectorA(a) :
       '<div class="va ' + colorA(a.asignado) + '">' + avatarA(a.asignado, a.quien) + selectorA(a) + '</div>') +
       (p ? '<p class="motivo">' + esc(p.motivo) + '</p>' : mal ? '<p class="motivo mal">Atención: ' + esc(a.quien) + ', ' + esc(mal) + '.</p>' : '') :
       '<div class="va ' + colorA(a.asignado) + '">' + avatarA(a.asignado, a.quien) + '<span class="n-va"><b>' + esc(a.mia ? 'Vas vos' : a.asignado ? a.quien : 'Sin asignar') + '</b></span></div>';
