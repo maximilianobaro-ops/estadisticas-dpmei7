@@ -7,6 +7,7 @@ var perfil = null, datosU = null, vistaU = 'personas', filtroU = '', verBajas = 
 var datosH = null, vistaH = 'semana', lunesH = null, modoH = 'Todos', personaH = '', datosL = null, vistaL = 'lista', mesL = null, datosM = null;
 
 var ICONOS = {
+  pjn: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   despacho: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
   audiencias: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
@@ -89,7 +90,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosA = null; datosD = {}; mesaLeida = 0; leidoD = {}; pedidoD = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
+  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosX = null; x = nuevaX(); m.solapa = 'ingresos'; datosA = null; datosD = {}; mesaLeida = 0; leidoD = {}; pedidoD = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -205,7 +206,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=49"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=50"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -376,7 +377,7 @@ var FILTROS_M = [
   ['apr', 'Aprobados hoy', function (f) { return f.estado === 'Aprobado' && (f.pasado || '').slice(0, 10) === datosM.hoy; }, 'Hoy no se aprobó ningún expediente.'],
   ['rech', 'Rechazados', function (f) { return f.estado === 'Rechazado'; }, 'No hay expedientes rechazados.']
 ];
-var m = { filtro: 'pend', buscar: '', juz: '', dias: 7, correo: null, abierto: false, sinTildar: {}, ocupado: false }, relojM = null, mesaLeida = 0;
+var m = { filtro: 'pend', buscar: '', juz: '', dias: 7, correo: null, abierto: false, sinTildar: {}, ocupado: false, solapa: 'ingresos' }, relojM = null, mesaLeida = 0;
 function urgenteM(f) { return /^s[ií]/i.test(f.urgente); }
 function faltan(f) { return [['juz', 'juzgado'], ['nro', 'número'], ['caratula', 'carátula'], ['despacha', 'despachante']].filter(function (c) { return !f[c[0]].trim(); }).map(function (c) { return c[1]; }); }
 function aprobable(f) { return f.pendiente && f.juz && f.nro && f.despacha; }
@@ -385,11 +386,20 @@ function estadoM(e) { return '<span class="pill est ' + ({ Pendiente: 'warn', Ap
 function chipM(j) { return j ? '<span class="juz">Jdo. ' + esc(j) + '</span>' : '<span class="mal">sin juzgado</span>'; }
 function cuantos(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios || uno + 's'); }
 function editaM() { return permiso('mesa').nivel === 'Ver y editar'; }
+/* Dos solapas: Ingresos (la Bandeja, para aprobar) y Expedientes (la planilla Ingresos y Egresos, solo para consultar). */
+function solapasM() {
+  return '<div class="tabs" role="tablist">' + [['ingresos', 'Ingresos'], ['expedientes', 'Expedientes']].map(function (t) {
+    return '<button type="button" class="tab" role="tab" data-sm="' + t[0] + '" aria-selected="' + (t[0] === m.solapa) + '">' + t[1] + '</button>';
+  }).join('') + '</div>';
+}
+function clicsSolapasM() { $('cuerpo').querySelectorAll('[data-sm]').forEach(function (b) { b.onclick = function () { if (m.solapa === b.dataset.sm) return; m.solapa = b.dataset.sm; mesa(); $('cuerpo').querySelector('[data-sm="' + m.solapa + '"]').focus(); }; }); }
+function enIngresosM() { return actual() === 'mesa' && m.solapa === 'ingresos'; }
 function mesa() {
-  if (datosM) dibujarMesa(); else $('cuerpo').innerHTML = '<p class="gris">Cargando los ingresos…</p>';
+  if (m.solapa === 'expedientes') { expedientes(); return; }
+  if (datosM) dibujarMesa(); else { $('cuerpo').innerHTML = solapasM() + '<p class="gris">Cargando los ingresos…</p>'; clicsSolapasM(); }
   pedirMesa(); clearInterval(relojM);
   relojM = setInterval(function () {
-    if (!perfil || actual() !== 'mesa') clearInterval(relojM);
+    if (!perfil || !enIngresosM()) clearInterval(relojM);
     else if (!m.ocupado && !document.hidden && $('capa').hidden) pedirMesa(true);
   }, 60000);
 }
@@ -397,11 +407,11 @@ function pedirMesa(callado) {
   return pedir('mesa', { dias: m.dias }).then(function (d) {
     if (d.dias !== m.dias) return;
     if (!perfil) return;
-    datosM = d; mesaLeida = Date.now(); agruparM(); avisos(); if (actual() === 'mesa') dibujarMesa();
+    datosM = d; mesaLeida = Date.now(); agruparM(); avisos(); if (enIngresosM()) dibujarMesa();
   }).catch(function (e) {
-    if (e.reingresar || actual() !== 'mesa' || callado) return;
+    if (e.reingresar || !enIngresosM() || callado) return;
     if (datosM) { avisar(e.message); dibujarMesa(); }
-    else $('cuerpo').innerHTML = '<div class="vacio"><b>No se pudieron cargar los ingresos</b><p>' + esc(e.message) + '</p></div>';
+    else { $('cuerpo').innerHTML = solapasM() + '<div class="vacio"><b>No se pudieron cargar los ingresos</b><p>' + esc(e.message) + '</p></div>'; clicsSolapasM(); }
   });
 }
 /** Cada correo con sus expedientes, del más nuevo al más viejo. */
@@ -431,7 +441,7 @@ function dibujarMesa() {
   datosM.correos.forEach(function (c) { c.juzgados.forEach(function (j) { juz[j] = 1; }); });
   if (!juz[m.juz]) m.juz = '';
   function op(v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; }
-  $('cuerpo').innerHTML = '<div class="pag-m">' + (datosM.prueba ? '<div class="franja">Datos de la planilla de prueba de 2027. No son los ingresos que hoy usa la oficina.</div>' : '') +
+  $('cuerpo').innerHTML = '<div class="pag-m">' + solapasM() + (datosM.prueba ? '<div class="franja">Datos de la planilla de prueba de 2027. No son los ingresos que hoy usa la oficina.</div>' : '') +
     '<div id="lecturaM" class="banda" hidden></div><div id="extM" class="cartel aviso-ext" hidden></div>' +
     '<div class="kpis" role="group" aria-label="Mostrar">' + FILTROS_M.map(function (x) {
       return '<button type="button" class="kpi ' + x[0] + '" data-f="' + x[0] + '" aria-pressed="' + (x[0] === m.filtro) + '"><b>' + datosM.filas.filter(x[2]).length + '</b><span>' + x[1] + '</span></button>';
@@ -441,7 +451,7 @@ function dibujarMesa() {
     '<select id="diasM" aria-label="Período">' + [[7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [0, 'Todo el semestre']].map(function (d) { return op(d[0], d[1], d[0] === m.dias); }).join('') + '</select>' +
     '<div class="ult"><span class="gris chico">' + (solo ? 'Los que despachás vos. ' : '') + (datosM.ultimo ? 'Último correo: ' + dm(datosM.ultimo) + ' ' + datosM.ultimo.slice(11) : 'Todavía no hay correos cargados.') + '</span><button type="button" class="btn mini" id="actM">↻ Actualizar</button></div></div>' +
     '<div id="tildesM" class="tildes"></div><div id="procM"></div><div id="correosM" class="correos"></div></section><div id="divM" class="divisor" title="Arrastrá para cambiar el ancho. Con doble clic vuelve al original."></div><section id="detalleM" class="detalle" aria-label="Expedientes del correo"></section></div></div>';
-  divisorM();
+  divisorM(); clicsSolapasM();
   $('cuerpo').querySelectorAll('.kpi').forEach(function (b) { b.onclick = function () { m.filtro = m.filtro === b.dataset.f ? '' : b.dataset.f; m.abierto = false; dibujarMesa(); $('cuerpo').querySelector('.kpi.' + b.dataset.f).focus(); }; });
   $('actM').onclick = function () { $('actM').disabled = true; $('actM').textContent = 'Actualizando…'; pedirMesa(); };
   $('buscarM').oninput = function () { m.buscar = this.value; listaM(); };
@@ -449,6 +459,108 @@ function dibujarMesa() {
   $('diasM').onchange = function () { m.dias = +this.value; this.disabled = true; pedirMesa(); };
   if (foco !== null) { $('buscarM').focus(); $('buscarM').setSelectionRange(foco, foco); }
   listaM(); $('correosM').scrollTop = y; lecturaM(); avanceM();
+}
+/* ===== Expedientes: consulta de Ingresos y Egresos. Se lee una vez y se busca en el navegador; se actualiza cada 5 minutos mientras está a la vista. ===== */
+function nuevaX() { return { buscar: '', estado: '', juz: '', limite: 100, abierto: '' }; }
+var datosX = null, leidaX = 0, relojX = null, x = nuevaX(), ESTADOS_X = [['', 'Todos'], ['sin', 'Sin despachar'], ['firma', 'A la firma'], ['obs', 'Observados'], ['mesa', 'Pase a Mesa'], ['egr', 'Egresados']];
+function expedientes() {
+  clearInterval(relojM); clearInterval(relojX);
+  if (datosX) dibujarX(); else { $('cuerpo').innerHTML = solapasM() + '<p class="gris">Cargando los expedientes…</p>'; clicsSolapasM(); }
+  if (!datosX || Date.now() - leidaX > 300000) pedirX();
+  relojX = setInterval(function () { if (!enExpedientes()) clearInterval(relojX); else if (!document.hidden && Date.now() - leidaX > 300000) pedirX(true); }, 30000);
+}
+function enExpedientes() { return !!perfil && actual() === 'mesa' && m.solapa === 'expedientes'; }
+function pedirX(callado) {
+  leidaX = Date.now();
+  return pedir('expedientes').then(function (d) {
+    if (!perfil) return;
+    prepararX(d); if (!enExpedientes()) return;
+    if ($('listaX')) { cabeceraX(); listaX(); } else dibujarX();
+  }).catch(function (e) {
+    leidaX = 0; if (e.reingresar || !enExpedientes() || callado) return;
+    if (datosX) { avisar(e.message); cabeceraX(); }
+    else { $('cuerpo').innerHTML = solapasM() + '<div class="vacio"><b>No se pudieron cargar los expedientes</b><p>' + esc(e.message) + '</p></div>'; clicsSolapasM(); }
+  });
+}
+/** Número sin ceros a la izquierda ni espacios y con el año completo, para juntar los ingresos de un mismo expediente. Los incidentes (/1, /CA001) son aparte. */
+function partesNro(n) {
+  var p = String(n || '').toUpperCase().replace(/\s+/g, '').match(/^0*(\d+)\/(\d{4}|\d{2})(\/.*)?$/);
+  return p ? { num: p[1], anio: p[2].length === 2 ? (+p[2] > 40 ? '19' : '20') + p[2] : p[2], resto: p[3] || '' } : null;
+}
+function prepararX(d) {
+  var base = Date.parse(d.base + 'T00:00:00Z'), hoy = Math.round((Date.parse(d.hoy + 'T00:00:00Z') - base) / 86400000), grupos = {}, juz = {};
+  function f(n) { return n === null ? '' : aIso(new Date(base + n * 86400000)); }
+  var l = d.filas.map(function (r, i) {
+    var o = { i: i, ing: r[0], juz: r[1], nro: r[2], car: r[3], desp: d.despachantes[r[4]] || '', vence: r[5], destino: (d.destinos[r[7]] || '').replace(/\s*->\s*/g, ' → '), pase: r[8], pjn: r[9] };
+    o.fIng = f(r[0]); o.fVence = f(r[5]); o.fFirma = f(r[6]); o.fPase = r[8] >= 0 && r[8] !== null ? f(r[8]) : ''; o.fPjn = f(r[9]);
+    o.estado = o.pjn !== null ? 'egr' : o.pase === -1 ? 'obs' : o.pase !== null ? 'mesa' : r[6] !== null && o.destino ? 'firma' : 'sin';
+    o.vencido = o.pjn === null && o.vence !== null && o.vence < hoy;
+    o.p = partesNro(o.nro); o.texto = norm([o.nro.replace(/\s+/g, ''), o.car, o.desp, o.destino].join(' ')); juz[o.juz] = 1;
+    o.clave = o.p ? o.p.num + '/' + o.p.anio + o.p.resto : 'fila ' + i; (grupos[o.clave] = grupos[o.clave] || []).push(o);
+    return o;
+  });
+  function nuevos(a, b) { return b.ing - a.ing || b.i - a.i; }
+  l.sort(nuevos); Object.keys(grupos).forEach(function (k) { grupos[k].sort(nuevos); });
+  datosX = { filas: l, grupos: grupos, juz: Object.keys(juz).filter(Boolean).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, '') || (a < b ? -1 : 1); }), hoy: d.hoy, hora: d.hora, todos: d.todos };
+}
+/** Cada palabra tiene que estar. "1234/26" y "001234/2026" son lo mismo; solo dígitos busca por el comienzo del número; "jdo 83" busca ese juzgado. */
+function buscadorX(q) {
+  var juz = null, pals = norm(q).replace(/\b(?:jdo|juz|juzgado)\b\.?\s*(t?\s*\d+)/, function (t, j) { juz = j.replace(/\s+/g, ''); return ' '; }).trim().split(/\s+/).filter(Boolean).map(function (w) {
+    var n = w.match(/^0*(\d+)\/(\d*)(\/.*)?$/), d = w.match(/^0*(\d+)$/);
+    if (n) return function (f) { return f.p ? f.p.num === n[1] && (f.p.anio.indexOf(n[2]) === 0 || n[2].length < 3 && f.p.anio.slice(2).indexOf(n[2]) === 0) && (!n[3] || f.p.resto.toLowerCase().indexOf(n[3]) === 0) : f.texto.indexOf(w) >= 0; };
+    if (d) return function (f) { return f.p ? f.p.num.indexOf(d[1]) === 0 : f.texto.indexOf(w) >= 0; };
+    return function (f) { return f.texto.indexOf(w) >= 0; };
+  });
+  return function (f) { return (juz === null || norm(f.juz).replace(/\s+/g, '') === juz) && pals.every(function (p) { return p(f); }); };
+}
+function dibujarX() {
+  $('cuerpo').innerHTML = '<div class="pag-x">' + solapasM() + '<div class="barra-x"><input type="search" id="buscarX" placeholder="Buscar por número, carátula o despachante" aria-label="Buscar expediente" autocomplete="off" value="' + esc(x.buscar) + '">' +
+    '<select id="juzX" aria-label="Juzgado"></select><span class="der gris chico" id="datosX"></span><button type="button" class="btn mini" id="actX">↻ Actualizar</button></div><div class="chips-x" id="chipsX" role="group" aria-label="Estado"></div><div id="listaX"></div></div>';
+  clicsSolapasM(); cabeceraX(); listaX();
+  var espera; $('buscarX').oninput = function () { var v = this.value; clearTimeout(espera); espera = setTimeout(function () { x.buscar = v; x.limite = 100; x.abierto = ''; if ($('listaX')) listaX(); }, 150); };
+  $('juzX').onchange = function () { x.juz = this.value; x.limite = 100; listaX(); };
+  $('actX').onclick = function () { $('actX').disabled = true; $('actX').textContent = 'Actualizando…'; pedirX(); };
+  $('chipsX').onclick = function (e) { var b = e.target.closest('[data-e]'); if (!b) return; x.estado = b.dataset.e; x.limite = 100; listaX(); $('chipsX').querySelector('[aria-pressed="true"]').focus(); };
+  $('listaX').onclick = function (e) {
+    var c = e.target.closest('[data-c]'), t = e.target.closest('tr[data-i]');
+    if (c) { copiarA(c.dataset.c, 'Número copiado'); return; }
+    if (e.target.closest('a')) return;
+    if (e.target.closest('#masX')) { x.limite += 200; listaX(); return; }
+    if (t) { var i = t.dataset.i, foco = !!e.target.closest('.abrir-x'); x.abierto = x.abierto === i ? '' : i; listaX(); if (foco) $('listaX').querySelector('tr[data-i="' + i + '"] .abrir-x').focus({ preventScroll: true }); }
+  };
+  if (matchMedia('(hover:hover)').matches) $('buscarX').focus();
+}
+function cabeceraX() {
+  $('juzX').innerHTML = '<option value="">Juzgado: todos</option>' + datosX.juz.map(function (j) { return '<option value="' + esc(j) + '"' + (j === x.juz ? ' selected' : '') + '>Jdo. ' + esc(j) + '</option>'; }).join('');
+  $('datosX').textContent = (datosX.todos ? '' : 'Los que despachás vos. ') + 'Datos al ' + dm(datosX.hoy) + ' ' + datosX.hora;
+  $('actX').disabled = false; $('actX').textContent = '↻ Actualizar';
+}
+function estadoX(f) {
+  return f.estado === 'egr' ? '<span class="pill">Egresado ' + dm(f.fPjn) + '</span>' : f.estado === 'mesa' ? '<span class="pill good">Pase a Mesa ' + dm(f.fPase) + '</span>' :
+    f.estado === 'obs' ? '<span class="pill warn">Observado' + (f.destino ? ' · ' + esc(f.destino) : '') + '</span>' : f.estado === 'firma' ? '<span class="pill info">A la firma · ' + esc(f.destino) + '</span>' : '<span class="pill ' + (f.fFirma ? 'warn">Sin destino' : 'crit">Sin despachar') + '</span>';
+}
+function linkPJN(f) {
+  if (!f.p) return '';
+  var j = f.juz.trim(), c = /^\d+$/.test(j) ? 1 : /^t\s*\d+$/i.test(j) ? 7 : /com/i.test(j) ? 10 : 0; // Civil, Trabajo o Comercial, igual que en Despacho
+  return '<a class="pjn-x" href="https://scw-beta.pjn.gov.ar/consulta?t=0' + (c ? '&amp;c=' + c : '') + '&amp;n=' + f.p.num + '&amp;a=' + f.p.anio + '" target="_blank" rel="noopener noreferrer" title="Abrir en el PJN" aria-label="Abrir ' + esc(f.nro) + ' en el PJN">' + icono('pjn') + '</a>';
+}
+function listaX() {
+  var va = buscadorX(x.buscar), l = datosX.filas.filter(function (f) { return (!x.juz || f.juz === x.juz) && va(f); }), n = {};
+  l.forEach(function (f) { n[f.estado] = (n[f.estado] || 0) + 1; }); n[''] = l.length;
+  $('chipsX').innerHTML = ESTADOS_X.map(function (e) { return '<button type="button" data-e="' + e[0] + '" aria-pressed="' + (e[0] === x.estado) + '">' + e[1] + ' <span>' + (n[e[0]] || 0).toLocaleString('es-AR') + '</span></button>'; }).join('');
+  if (x.estado) l = l.filter(function (f) { return f.estado === x.estado; });
+  if (!l.length) { $('listaX').innerHTML = '<div class="vacio"><b>No hay expedientes con esa búsqueda</b><p>Probá con el número sin el año, o con un apellido.</p></div>'; return; }
+  function fecha(f) { return f ? dm(f) + '/' + f.slice(0, 4) : '–'; }
+  $('listaX').innerHTML = '<div class="caja-x"><table class="reg-x"><thead><tr><th></th><th>Ingreso</th><th>Juz.</th><th>Nro.</th><th>Carátula</th><th>Despacha</th><th>Vence</th><th>Estado</th></tr></thead><tbody>' + l.slice(0, x.limite).map(function (f) {
+    var g = datosX.grupos[f.clave], ab = x.abierto === String(f.i);
+    return '<tr data-i="' + f.i + '"' + (ab ? ' class="ab"' : '') + '><td class="x-pjn">' + linkPJN(f) + '</td><td class="x-ing">' + fecha(f.fIng) + '</td><td class="x-juz">' + esc(f.juz) + '</td><td class="x-nro"><button type="button" class="abrir-x" aria-expanded="' + ab + '" title="Ver el recorrido">' + (esc(f.nro) || 'sin número') + '</button>' +
+      (f.nro ? '<button type="button" class="copiar-x" data-c="' + esc(f.nro.replace(/\s+/g, '')) + '" title="Copiar el número" aria-label="Copiar ' + esc(f.nro) + '">' + icono('copiar') + '</button>' : '') + '</td><td class="x-car">' + esc(f.car) + (g.length > 1 ? ' <span class="pill veces">' + g.length + ' ingresos</span>' : '') + '</td><td class="x-des">' + esc(f.desp) + '</td>' +
+      '<td class="x-ven' + (f.vencido ? ' mal' : '') + '">' + fecha(f.fVence) + '</td><td class="x-est">' + estadoX(f) + '</td></tr>' +
+      (ab ? '<tr class="rec-x"><td colspan="8"><div class="rec"><b>' + (g.length > 1 ? 'Los ' + g.length + ' ingresos de ' + esc(f.nro) : 'Recorrido de ' + esc(f.nro)) + '</b><table><thead><tr><th>Ingreso</th><th>Juz.</th><th>Despacha</th><th>Vence</th><th>A firmar</th><th>Destino</th><th>Pase a Mesa</th><th>PJN</th></tr></thead><tbody>' + g.map(function (y) {
+        function c(t, v) { return '<td data-t="' + t + '">' + (v || '–') + '</td>'; }
+        return '<tr' + (y === f && g.length > 1 ? ' class="este"' : '') + '>' + c('Ingreso', fecha(y.fIng)) + c('Juz.', esc(y.juz)) + c('Despacha', esc(y.desp)) + c('Vence', fecha(y.fVence)) + c('A firmar', fecha(y.fFirma)) + c('Destino', esc(y.destino)) + c('Pase a Mesa', y.pase === -1 ? 'Observado' : y.pase === -2 ? 'Sí, sin fecha' : fecha(y.fPase)) + c('PJN', fecha(y.fPjn)) + '</tr>';
+      }).join('') + '</tbody></table></div></td></tr>' : '');
+  }).join('') + '</tbody></table></div>' + (l.length > x.limite ? '<button type="button" class="btn" id="masX">Mostrar más (' + (l.length - x.limite).toLocaleString('es-AR') + ' restantes)</button>' : '');
 }
 /** Divisor entre la lista y el detalle. El ancho queda guardado en esta PC. */
 function divisorM() {
@@ -537,7 +649,7 @@ function accionM(datos, filas, texto) {
     clearInterval(sondeo); clearInterval(tic); m.ocupado = false;
     var e = m.fallo; m.fallo = null;
     if (!perfil) return;
-    if (actual() === 'mesa') { listaM(); avanceM(); }
+    if (enIngresosM()) { listaM(); avanceM(); }
     return pedirMesa(true).then(function () { if (e) throw e; });
   });
 }
@@ -670,7 +782,7 @@ document.addEventListener('mesa-prueba', function () { if ($('pruebaM')) { $('pr
 var lecturaVista = '';
 document.addEventListener('mesa-lectura', function () {
   if (perfil) avisos();
-  if (!perfil || actual() !== 'mesa' || !datosM) return;
+  if (!perfil || !enIngresosM() || !datosM) return;
   lecturaM();
   var l; try { l = JSON.parse(document.documentElement.dataset.mesaLectura); } catch (e) { return; }
   var ahora = [l.ultima, l.corriendo ? l.hecho : ''].join(); // terminó un correo o la revisión: se trae la lista
