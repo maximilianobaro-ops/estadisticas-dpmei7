@@ -301,6 +301,22 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* Hoja impresa: solo el contenido, en fondo claro */
+/* Audiencias, vista compacta: solo en pantalla ancha; la impresión y el celular quedan igual. */
+#compactaA[aria-pressed=true]{background:var(--info-bg);color:var(--info-ink)}
+@media screen and (max-width:760px){#compactaA{display:none}}
+@media screen and (min-width:761px){
+  .compacta .banda{padding:5px 12px;margin-bottom:8px}.compacta .fila-h,.compacta .resumen-a{margin-bottom:7px}
+  .compacta .aud{grid-template-columns:223px minmax(0,1fr) 174px;gap:0 8px;padding:5px 8px;align-items:center}
+  .compacta .hora{font-size:15.5px;line-height:1.35}.compacta .hora .pill,.compacta .hora .juz{display:inline-block;margin:0 0 0 7px;font-size:11.5px;vertical-align:1px}.compacta .hora .lugar{display:inline;margin:0;font-size:11.5px;letter-spacing:-.1px}.compacta .hora .lugar+.lugar{margin-left:5px}
+  .compacta .hora :is(.pill,.juz)+.lugar::before{content:'\A';white-space:pre}
+  .compacta .aud h3{display:block;font-size:14px;line-height:1.35}.compacta .aud h3 .nro{display:inline;min-width:0;margin-right:9px}.compacta .desp{font-size:13px}
+  .compacta .meta,.compacta .obs{display:inline;margin:0 6px 0 0;font-size:12px;line-height:1.7}.compacta .meta:empty{display:none}.compacta .meta>*{margin-right:4px}.compacta .meta .cod{font-size:12px}.compacta .meta .pill{font-size:11.5px;padding-left:7px;padding-right:7px}
+  .compacta .aud .btn.mini{height:23px;min-height:0;padding:0 7px;font-size:12px}
+  .compacta .quien-a{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px}.compacta .quien-a .va{flex:1;gap:7px;padding:1px 6px 1px 3px;border-radius:8px}.compacta .aud .ava{width:24px;height:24px;font-size:11px}
+  .compacta .va select{min-height:27px;padding:2px;font-size:13.5px}.compacta .n-va b{font-size:13.5px}.compacta .va.propuesta .ava{display:none}.compacta .va.propuesta{padding-left:9px}.compacta .n-va small,.compacta .motivo:not(.mal){display:none}
+  .compacta .va.propuesta+select{flex:none;width:24px;height:29px;min-height:0;margin:0;padding:0;color:transparent;appearance:none;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23808893' stroke-width='1.8'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") center/10px no-repeat}.compacta .va.propuesta+select option,.compacta .va.propuesta+select optgroup{color:var(--ink)}
+  .compacta .motivo.mal{margin:2px 0 0;font-size:12px;flex-basis:100%}
+}
 @page{margin:10mm}
 @media screen and (max-width:760px){#imprimir{display:none}}
 @media print{
