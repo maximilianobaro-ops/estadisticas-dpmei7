@@ -74,6 +74,7 @@ var ACCIONES = {
   guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
   borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); },
   despacho: function (ctx, b) { return verDespacho_(ctx, b); },
+  avisoFirma: function (ctx) { return avisoFirma_(ctx); },
   firmar: function (ctx, b) { return conCandado_(function () { return marcarFirmado_(ctx, b); }); }
 };
 
@@ -459,6 +460,19 @@ var OBJETOS = [
   ['Ejec. expensas', ['expensa']], ['Daños y perjuicios', ['daños', 'perjuicios']], ['Desalojo', ['desalojo']]
 ];
 
+/** Convierte las fechas de la planilla en días contados desde baseMs. */
+function lectorDias_(baseMs) {
+  // Si el año está mal tipeado (0206, 2016), se usa el del ingreso: si no, un expediente ya egresado contaría como pendiente.
+  return function (v, ingreso) {
+    var r = texto_(v).match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/); if (!r) return null;
+    var y = +r[3] < 100 && r[3].length < 3 ? +r[3] + 2000 : +r[3];
+    function num(a) { return Math.round((Date.UTC(a, r[2] - 1, +r[1]) - baseMs) / 86400000); }
+    if (y >= 2020 && y <= 2035) return num(y);
+    if (ingreso === undefined) return null;
+    y = new Date(baseMs + ingreso * 86400000).getUTCFullYear();
+    return num(y) < ingreso ? num(y + 1) : num(y);
+  };
+}
 /**
  * b: { seccion }. Lee la planilla de Ingresos y Egresos (propiedad "ingresosId"), sin modificarla, con el mismo formato
  * que usa la página de Estadísticas. Con "Lo propio", cada uno recibe lo que despacha o, en Firma y visado, lo que tiene como destino.
@@ -476,16 +490,7 @@ function verDespacho_(ctx, b) {
     return seccion === 'Firma y visado' ? texto_(f[7]).split(/\s*(?:->|→)\s*/).indexOf(nick) >= 0 : texto_(f[4]) === nick;
   }
   var ahora = new Date(), hoy = Utilities.formatDate(ahora, TZ, 'yyyy-MM-dd'), base = (hoy.slice(0, 4) - 1) + '-01-01', baseMs = Date.UTC(+base.slice(0, 4), 0, 1); // desde el año anterior: cubre los semestres que cruzan el año
-  // Si el año está mal tipeado (0206, 2016), se usa el del ingreso: si no, un expediente ya egresado contaría como pendiente.
-  function dia(v, ingreso) {
-    var r = texto_(v).match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/); if (!r) return null;
-    var y = +r[3] < 100 && r[3].length < 3 ? +r[3] + 2000 : +r[3];
-    function num(a) { return Math.round((Date.UTC(a, r[2] - 1, +r[1]) - baseMs) / 86400000); }
-    if (y >= 2020 && y <= 2035) return num(y);
-    if (ingreso === undefined) return null;
-    y = new Date(baseMs + ingreso * 86400000).getUTCFullYear();
-    return num(y) < ingreso ? num(y + 1) : num(y);
-  }
+  var dia = lectorDias_(baseMs);
   function objeto(c) {
     c = texto_(c).toLowerCase();
     for (var i = 0; i < OBJETOS.length; i++) if (OBJETOS[i][1].some(function (p) { return c.indexOf(p) >= 0; })) return i;
@@ -524,6 +529,19 @@ function puedeFirmar_(ctx) {
 /** f: columnas B a K. Está a la firma, sin pase a mesa ni egreso, y quien pide es el último del destino ("Angie -> Dra." lo firma la Dra.). */
 function firmable_(ctx, f) {
   return !!texto_(f[6]) && !texto_(f[8]) && !texto_(f[9]) && texto_(f[7]).split(/\s*(?:->|→)\s*/).pop() === ctx.persona['Nick Firma'];
+}
+/** Para la alerta del menú: cuántos tiene a la firma quien pregunta, cuántos ya vencieron y cuántos vencen hoy. */
+function avisoFirma_(ctx) {
+  exigir_(ctx, 'Firma y visado', 'Lo propio');
+  var id = PropertiesService.getScriptProperties().getProperty('ingresosId'), r = { total: 0, vencidos: 0, hoy: 0 };
+  if (!id || !ctx.persona['Nick Firma']) return r;
+  var h = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd').split('-'), dia = lectorDias_(Date.UTC(+h[0], h[1] - 1, +h[2])); // días desde hoy
+  leerIngresos_(id, 'B2:K').forEach(function (f) {
+    var ingreso = dia(f[0]); if (ingreso === null || !firmable_(ctx, f)) return;
+    var v = dia(f[5], ingreso); r.total++;
+    if (v !== null && v < 0) r.vencidos++; else if (v === 0) r.hoy++;
+  });
+  return r;
 }
 function claveFila_(f) { return [f[0], f[1], f[2], f[3], f[4], f[6], f[7]].map(texto_).join('|'); }
 function leerIngresos_(id, rango) {

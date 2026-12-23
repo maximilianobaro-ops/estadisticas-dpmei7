@@ -508,6 +508,10 @@ function iniciar(datos, refresco){
     if (o.ing<MIN) MIN=o.ing; if (o.ing>ULT && o.ing<=HOY) ULT=o.ing;
     return o;
   });
+  // Alerta del menú del panel: solo si están todos los de esta persona (en "Despacho" con acceso a lo propio faltarían los de otros despachantes).
+  if(EN && D.firmar && parent.panelAvisoFirma && (D.todo || SECC==='firma')){
+    var mias=F.filter(function(r){ return D.firmar[r.i]; }); parent.panelAvisoFirma({total:mias.length, vencidos:mias.filter(function(r){ return r.venc; }).length, hoy:mias.filter(function(r){ return r.vence===HOY; }).length});
+  }
   // Vistas del mismo expediente que siguen pendientes. El número se compara sin ceros a la izquierda, sin espacios y con el año completo; los incidentes (/1, /CA001) son aparte.
   var porNro={}; F.forEach(function(r){ if(!r.pend) return; var k=claveNro(r.nro); if(k) (porNro[k]=porNro[k]||[]).push(r); });
   Object.keys(porNro).forEach(function(k){ if(porNro[k].length>1) porNro[k].forEach(function(r){ r.vistas=porNro[k]; }); });
