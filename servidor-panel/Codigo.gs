@@ -74,7 +74,7 @@ var ACCIONES = {
   guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
   borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); },
   despacho: function (ctx, b) { return verDespacho_(ctx, b); },
-  avisoFirma: function (ctx) { return avisoFirma_(ctx); },
+  avisosDespacho: function (ctx) { return avisosDespacho_(ctx); },
   firmar: function (ctx, b) { return conCandado_(function () { return marcarFirmado_(ctx, b); }); }
 };
 
@@ -513,7 +513,7 @@ function verDespacho_(ctx, b) {
   });
   return {
     base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
-    despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer
+    nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer
   };
 }
 
@@ -530,16 +530,22 @@ function puedeFirmar_(ctx) {
 function firmable_(ctx, f) {
   return !!texto_(f[6]) && !texto_(f[8]) && !texto_(f[9]) && texto_(f[7]).split(/\s*(?:->|→)\s*/).pop() === ctx.persona['Nick Firma'];
 }
-/** Para la alerta del menú: cuántos tiene a la firma quien pregunta, cuántos ya vencieron y cuántos vencen hoy. */
-function avisoFirma_(ctx) {
-  exigir_(ctx, 'Firma y visado', 'Lo propio');
-  var id = PropertiesService.getScriptProperties().getProperty('ingresosId'), r = { total: 0, vencidos: 0, hoy: 0 };
-  if (!id || !ctx.persona['Nick Firma']) return r;
+/** Para las alertas del menú, solo de quien pregunta. Firma: lo que tiene a la firma. Despacho: lo que tiene sin despachar y, en "corregir", lo observado o sin destino. */
+function avisosDespacho_(ctx) {
+  function ve(x) { return ctx.perfil.secciones.some(function (s) { return s.seccion === x; }); }
+  var id = PropertiesService.getScriptProperties().getProperty('ingresosId'), nick = ctx.persona['Nick Despacho'], firma = ctx.persona['Nick Firma'], r = {};
+  if (ve('Firma y visado')) r.firma = { total: 0, vencidos: 0, hoy: 0 };
+  if (ve('Despacho')) r.despacho = { total: 0, vencidos: 0, hoy: 0, corregir: 0 };
+  if (!r.firma && !r.despacho) throw aviso_('No tenés permiso para esta sección.');
+  if (!id || !(r.firma && firma) && !(r.despacho && nick)) return r;
   var h = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd').split('-'), dia = lectorDias_(Date.UTC(+h[0], h[1] - 1, +h[2])); // días desde hoy
   leerIngresos_(id, 'B2:K').forEach(function (f) {
-    var ingreso = dia(f[0]); if (ingreso === null || !firmable_(ctx, f)) return;
-    var v = dia(f[5], ingreso); r.total++;
-    if (v !== null && v < 0) r.vencidos++; else if (v === 0) r.hoy++;
+    var ingreso = dia(f[0]); if (ingreso === null) return;
+    function sumar(a) { var v = dia(f[5], ingreso); a.total++; if (v !== null && v < 0) a.vencidos++; else if (v === 0) a.hoy++; }
+    if (r.firma && firma && firmable_(ctx, f)) sumar(r.firma);
+    if (!r.despacho || !nick || texto_(f[4]) !== nick || dia(f[9], ingreso) !== null) return;
+    var pase = texto_(f[8]), enviado = dia(f[6], ingreso) !== null;
+    if (/^obs/i.test(pase) || !pase && enviado && !texto_(f[7])) r.despacho.corregir++; else if (!pase && !enviado) sumar(r.despacho);
   });
   return r;
 }

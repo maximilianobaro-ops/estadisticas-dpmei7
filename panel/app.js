@@ -89,7 +89,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosA = null; datosD = {}; mesaLeida = 0; firmaA = null; firmaLeida = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
+  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosA = null; datosD = {}; mesaLeida = 0; leidoD = {}; pedidoD = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -124,20 +124,25 @@ function avisoMesa() {
   return p.length ? { clase: u ? 'ya' : 'prox', texto: cuantos(p.length, 'pendiente') + (u ? ', ' + cuantos(u, 'urgente') : '') } : null;
 }
 /** Aviso de Firma y visado: lo que tiene a la firma quien ingresó. Lleno si algo venció o vence hoy. */
-var firmaA = null, firmaLeida = 0;
+var leidoD = {}, pedidoD = 0, pantallaD = 0;
 function avisoFirma() {
-  var a = firmaA; if (!permiso('firma') || !a || !a.total) return null;
+  var a = leidoD.firma; if (!permiso('firma') || !a || !a.total) return null;
   return { clase: a.vencidos || a.hoy ? 'ya' : 'prox', texto: a.total + ' a tu firma' + (a.vencidos ? ', ' + cuantos(a.vencidos, 'vencido') : a.hoy ? ', ' + cuantos(a.hoy, 'vence hoy', 'vencen hoy') : '') };
 }
-/** La llama la página del marco cada vez que lee la lista o se marca algo: así la alerta no espera. */
-window.panelAvisoFirma = function (a) { if (perfil) { firmaA = a; firmaLeida = Date.now(); avisos(); } };
-/** Desde las otras secciones se consulta cada 5 minutos. */
-function vigilarFirma() {
-  if (!perfil || !permiso('firma') || actual() === 'firma' || document.hidden || Date.now() - firmaLeida < 290000) return;
-  var u = perfil.usuario.id; firmaLeida = Date.now();
-  pedir('avisoFirma').then(function (r) { if (perfil && perfil.usuario.id === u && actual() !== 'firma') window.panelAvisoFirma(r); }).catch(function () {});
+/** Aviso de Despacho: lo que tiene sin despachar quien ingresó y lo que le toca corregir (observados o sin destino). Lleno si algo venció, vence hoy o hay que corregirlo. */
+function avisoDespacho() {
+  var a = leidoD.despacho; if (!permiso('despacho') || !a || !a.total && !a.corregir) return null;
+  return { clase: a.vencidos || a.hoy || a.corregir ? 'ya' : 'prox', texto: [a.total ? a.total + ' a despachar' : '', a.vencidos ? cuantos(a.vencidos, 'vencido') : a.hoy ? cuantos(a.hoy, 'vence hoy', 'vencen hoy') : '', a.corregir ? a.corregir + ' a corregir' : ''].filter(Boolean).join(', ') };
 }
-function avisoDe(id) { return id === 'firma' ? avisoFirma() : id === 'audiencias' ? avisoAudiencias() : id === 'homeoffice' ? avisoTurno() : id === 'licencias' ? avisoLicencias() : id === 'mesa' ? avisoMesa() : null; }
+/** La llama la página del marco cada vez que lee la lista o se marca algo: así las alertas no esperan. a: { firma, despacho }, solo lo que esa página conoce completo. */
+window.panelAvisos = function (a) { if (perfil) { pantallaD = Date.now(); Object.keys(a).forEach(function (k) { leidoD[k] = a[k]; }); if (a.firma && a.despacho) pedidoD = pantallaD; avisos(); } };
+/** Sin una lista abierta se consulta cada 5 minutos. Si mientras tanto la página del marco informó algo, vale lo suyo. */
+function vigilarFirma() {
+  if (!perfil || !permiso('firma') && !permiso('despacho') || document.hidden || Date.now() - pedidoD < 290000) return;
+  var u = perfil.usuario.id, desde = pedidoD = Date.now();
+  pedir('avisosDespacho').then(function (r) { if (perfil && perfil.usuario.id === u && pantallaD < desde) { leidoD = r; avisos(); } }).catch(function () {});
+}
+function avisoDe(id) { return id === 'firma' ? avisoFirma() : id === 'despacho' ? avisoDespacho() : id === 'audiencias' ? avisoAudiencias() : id === 'homeoffice' ? avisoTurno() : id === 'licencias' ? avisoLicencias() : id === 'mesa' ? avisoMesa() : null; }
 /** Vuelve a dibujar los avisos del menú y de Inicio si cambiaron. */
 var avisosVistos = '';
 function avisos() {
@@ -200,7 +205,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=45"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=46"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
