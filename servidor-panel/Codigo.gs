@@ -73,7 +73,8 @@ var ACCIONES = {
   licencias: function (ctx) { exigir_(ctx, SECCION_LIC, 'Lo propio'); return verLicencias_(ctx); },
   guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
   borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); },
-  despacho: function (ctx, b) { return verDespacho_(ctx, b); }
+  despacho: function (ctx, b) { return verDespacho_(ctx, b); },
+  firmar: function (ctx, b) { return conCandado_(function () { return marcarFirmado_(ctx, b); }); }
 };
 
 function atender_(correo, body) {
@@ -459,7 +460,7 @@ var OBJETOS = [
 ];
 
 /**
- * b: { seccion }. Lee la planilla de Ingresos y Egresos (propiedad "ingresosId"), siempre SOLO LECTURA, con el mismo formato
+ * b: { seccion }. Lee la planilla de Ingresos y Egresos (propiedad "ingresosId"), sin modificarla, con el mismo formato
  * que usa la página de Estadísticas. Con "Lo propio", cada uno recibe lo que despacha o, en Firma y visado, lo que tiene como destino.
  */
 function verDespacho_(ctx, b) {
@@ -491,19 +492,96 @@ function verDespacho_(ctx, b) {
     return -1;
   }
   function idx(l, v) { var i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }
-  var despachantes = [], destinos = [], filas = [], caratulas = {};
-  (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f) {
+  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, firma = puedeFirmar_(ctx);
+  (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f, n) {
     var ingreso = dia(f[0]); if (ingreso === null || !mia(f)) return;
     // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
     var pase = texto_(f[8]), p = !pase ? null : /^obs/i.test(pase) ? -1 : dia(pase, ingreso), pjn = dia(f[9], ingreso);
     if (pase && p === null) p = -2;
+    if (firma && firmable_(ctx, f)) firmar[filas.length] = [n + 2, claveFila_(f)]; // fila de la planilla y contenido, para reencontrarla
     if (pjn === null) caratulas[filas.length] = texto_(f[3]).slice(0, 140);
     filas.push([ingreso, texto_(f[1]), texto_(f[2]), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), p, pjn, texto_(f[10]) ? 1 : 0, objeto(f[3])]);
   });
   return {
     base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
-    despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas
+    despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar
   };
+}
+
+/* ===== Firmado: lo único que el panel escribe en Ingresos y Egresos ===== */
+
+var HOJA_INGRESOS = 'Ingresos y Egresos';
+/** La propiedad "firmaHabilitados" dice quiénes pueden usarlo: IDs de Personas separados por coma, o "todos". Sin ella, nadie. */
+function puedeFirmar_(ctx) {
+  var l = lista_(PropertiesService.getScriptProperties().getProperty('firmaHabilitados'));
+  return !!ctx.persona['Nick Firma'] && (l.indexOf('todos') >= 0 || l.indexOf(ctx.persona.ID) >= 0) &&
+    ctx.perfil.secciones.some(function (s) { return s.seccion === 'Firma y visado'; });
+}
+/** f: columnas B a K. Está a la firma, sin pase a mesa ni egreso, y quien pide es el último del destino ("Angie -> Dra." lo firma la Dra.). */
+function firmable_(ctx, f) {
+  return !!texto_(f[6]) && !texto_(f[8]) && !texto_(f[9]) && texto_(f[7]).split(/\s*(?:->|→)\s*/).pop() === ctx.persona['Nick Firma'];
+}
+function claveFila_(f) { return [f[0], f[1], f[2], f[3], f[4], f[6], f[7]].map(texto_).join('|'); }
+function leerIngresos_(id, rango) {
+  return Sheets.Spreadsheets.Values.get(id, "'" + HOJA_INGRESOS + "'!" + rango, { valueRenderOption: 'FORMATTED_VALUE' }).values || [];
+}
+/** Ubica el expediente aunque se hayan insertado u ordenado filas. Ante la duda, no elige. */
+function buscarFila_(id, fila, clave) {
+  var f = fila >= 2 ? leerIngresos_(id, 'B' + fila + ':K' + fila)[0] : null;
+  if (f && claveFila_(f) === clave) return { fila: fila, f: f };
+  var l = [];
+  leerIngresos_(id, 'B2:K').forEach(function (x, i) { if (claveFila_(x) === clave) l.push({ fila: i + 2, f: x }); });
+  if (l.length === 1) return l[0];
+  throw aviso_(l.length ? 'Hay dos filas iguales de ese expediente y no sé cuál es. Marcalo en la planilla.' : 'Ese expediente cambió en la planilla. Actualizá la lista y probá de nuevo.', { conflicto: true });
+}
+/**
+ * b: { fila, clave, deshacer }. Escribe la fecha del día en "Pase Mesa" (columna J), solo si está vacía, y vuelve a leer para confirmar.
+ * "deshacer" es el comprobante que devolvió la marca: vacía la celda si todavía tiene esa fecha, el mismo día y la misma persona.
+ */
+function marcarFirmado_(ctx, b) {
+  var id = PropertiesService.getScriptProperties().getProperty('ingresosId');
+  if (!id || !puedeFirmar_(ctx)) throw aviso_('No tenés habilitado marcar expedientes como firmados.');
+  return firmarEn_(ctx, id, b);
+}
+function firmarEn_(ctx, id, b) {
+  var clave = String(b.clave || ''), hoy = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
+  var fecha = hoy.split('-').reverse().join('/'), prueba = firmar_(['firmado', ctx.correo, hoy, clave].join('|'));
+  function esHoy(v) { var m = texto_(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return !!m && +m[1] === +hoy.slice(8) && +m[2] === +hoy.slice(5, 7) && m[3] === hoy.slice(0, 4); }
+  var r = buscarFila_(id, Math.floor(+b.fila) || 0, clave), celda = "'" + HOJA_INGRESOS + "'!J" + r.fila, exp = 'Jdo. ' + texto_(r.f[1]) + ' · ' + texto_(r.f[2]);
+  if (b.deshacer) {
+    if (b.deshacer !== prueba) throw aviso_('Solo se puede deshacer el mismo día. Corregilo en la planilla.');
+    if (!esHoy(r.f[8]) || texto_(r.f[9])) throw aviso_('Alguien ya lo modificó en la planilla (' + (texto_(r.f[9]) ? 'tiene egreso' : texto_(r.f[8]) || 'está vacío') + '). No cambié nada.', { conflicto: true });
+    Sheets.Spreadsheets.Values.clear({}, id, celda);
+    registrar_(ctx, [['Firmado: deshacer', exp, fecha, '']]);
+    return { fila: r.fila, clave: clave, hoy: hoy };
+  }
+  if (!firmable_(ctx, r.f)) throw aviso_(texto_(r.f[8]) ? 'Ya tenía "' + texto_(r.f[8]) + '" en Pase a Mesa. No cambié nada.' : 'Ese expediente ya no está a tu firma. No cambié nada.', { conflicto: true });
+  var vecinas = leerIngresos_(id, 'B' + Math.max(2, r.fila - 40) + ':K' + (r.fila + 40));
+  Sheets.Spreadsheets.Values.update({ values: [[fecha]] }, id, celda, { valueInputOption: 'USER_ENTERED' });
+  var x = leerIngresos_(id, 'B' + r.fila + ':K' + r.fila)[0] || [];
+  if (claveFila_(x) !== clave || !esHoy(x[8])) {
+    // Justo se insertaron o borraron filas y se escribió en la de al lado: se le devuelve lo que tenía.
+    var otra = claveFila_(x), antes = vecinas.filter(function (f) { return claveFila_(f) === otra; })[0];
+    if (esHoy(x[8]) && otra !== clave && (antes || !texto_(x[0]))) {
+      if (antes && texto_(antes[8])) Sheets.Spreadsheets.Values.update({ values: [[antes[8]]] }, id, celda, { valueInputOption: 'USER_ENTERED' });
+      else Sheets.Spreadsheets.Values.clear({}, id, celda);
+    }
+    throw aviso_('La planilla se estaba modificando y no pude confirmar la marca. Actualizá la lista y revisá ese expediente.', { conflicto: true });
+  }
+  registrar_(ctx, [['Firmado', exp, '', fecha]]);
+  return { fila: r.fila, clave: clave, hoy: hoy, deshacer: prueba };
+}
+
+/** Prueba desde el editor, sobre la planilla de PRUEBA (mesaId): marca y deshace el primer expediente a la firma de Maxi. Deja todo como estaba, salvo dos renglones en Registro. */
+function probarFirmado() {
+  var id = mesaId_(), padron = leerPadron_(), p = padron.personas.filter(function (x) { return x['Nick Firma'] === 'Maxi'; })[0];
+  if (id === PropertiesService.getScriptProperties().getProperty('ingresosId')) throw new Error('No es la planilla de prueba.');
+  var ctx = { correo: 'prueba', persona: p, padron: padron }, fila = 0, f;
+  leerIngresos_(id, 'B2:K').some(function (x, i) { if (firmable_(ctx, x)) { fila = i + 2; f = x; return true; } });
+  if (!fila) throw new Error('No hay expedientes a la firma de Maxi en la planilla de prueba.');
+  var clave = claveFila_(f), r = firmarEn_(ctx, id, { fila: fila, clave: clave });
+  var medio = leerIngresos_(id, 'B' + fila + ':N' + fila)[0], u = firmarEn_(ctx, id, { fila: fila, clave: clave, deshacer: r.deshacer });
+  console.log(JSON.stringify({ fila: fila, marcada: medio[8], columnaN: medio[12], deshecha: texto_((leerIngresos_(id, 'B' + fila + ':K' + fila)[0] || [])[8]) === '', u: u.fila }));
 }
 
 /* ===== Mesa de Entradas ===== */
