@@ -214,7 +214,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=61"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=62"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1257,7 +1257,7 @@ function dibujarAudiencias() {
   $('cuerpo').innerHTML = '<div class="pag-a' + (dia && compacta ? ' compacta' : '') + '">' + (ed ? '<div class="banda"><span class="est-b" id="correoA"></span><button type="button" class="btn" id="buscarA">Buscar el mail</button><button type="button" class="btn" id="pegarA">Pegar un mail</button><button type="button" class="btn" id="nuevaA">Agregar audiencia</button></div>' : '') +
     '<div class="fila-h"><div class="modos" role="group" aria-label="Vista">' + [['dia', 'Día'], ['semana', 'Semana']].map(function (v) { return '<button type="button" data-v="' + v[0] + '" aria-pressed="' + (v[0] === vistaA) + '">' + v[1] + '</button>'; }).join('') + '</div>' +
     (dia ? '<button type="button" class="btn" id="compactaA" aria-pressed="' + compacta + '" title="Más audiencias a la vista, en renglones más bajos">Compacta</button>' : '') + '<i class="corte"></i>' +
-    '<button type="button" class="btn flecha" id="antesA" aria-label="Anterior">' + icono('plegar') + '</button><b class="semana" aria-live="polite">' + (dia ? esc(diaLargo(diaA).charAt(0).toUpperCase() + diaLargo(diaA).slice(1)) + ' ' + periodo(diaA, diaA) : periodo(sem.desde, mas(sem.desde, 4))) + '</b><button type="button" class="btn flecha sig" id="sigA" aria-label="Siguiente">' + icono('plegar') + '</button>' +
+    '<button type="button" class="btn flecha" id="antesA" aria-label="Anterior">' + icono('plegar') + '</button><label class="semana elegir" title="Elegir el día en un calendario"><b aria-live="polite">' + (dia ? esc(diaLargo(diaA).charAt(0).toUpperCase() + diaLargo(diaA).slice(1)) + ' ' + periodo(diaA, diaA) : periodo(sem.desde, mas(sem.desde, 4))) + '</b><input type="date" id="fechaA" aria-label="Elegir el día" value="' + diaA + '"></label><button type="button" class="btn flecha sig" id="sigA" aria-label="Siguiente">' + icono('plegar') + '</button>' +
     ((dia ? diaA !== hoy : hoy < sem.desde || hoy > sem.hasta) ? '<button type="button" class="btn" id="hoyA">Hoy</button>' : '') +
     '<div class="filtros der"><select id="perA" aria-label="Filtrar por persona">' + op('', 'Todas las personas', !filtroA.persona) + op('sin', 'Sin asignar', filtroA.persona === 'sin') + Object.keys(con).sort(function (a, b) { return con[a] < con[b] ? -1 : 1; }).map(function (k) { return op(k, con[k], filtroA.persona === k); }).join('') + '</select>' +
     '<select id="juzA" aria-label="Filtrar por juzgado">' + op('', 'Todos los juzgados', !filtroA.juz) + Object.keys(juz).sort(function (a, b) { return parseInt(a.replace(/\D/g, ''), 10) - parseInt(b.replace(/\D/g, ''), 10); }).map(function (j) { return op(j, 'Juzgado ' + j, filtroA.juz === j); }).join('') + '</select></div></div>' +
@@ -1267,6 +1267,8 @@ function dibujarAudiencias() {
   function mover(n) { irDiaA(dia ? habilA(diaA, n) : mas(sem.desde, 7 * n)); }
   $('antesA').onclick = function () { mover(-1); if ($('antesA')) $('antesA').focus(); }; $('sigA').onclick = function () { mover(1); if ($('sigA')) $('sigA').focus(); };
   if ($('compactaA')) $('compactaA').onclick = function () { guardado('audCompacta', compacta ? null : '1'); dibujarAudiencias(); $('compactaA').focus(); };
+  $('fechaA').onclick = function () { try { this.showPicker(); } catch (e) { /* se abre solo o se escribe */ } };
+  $('fechaA').onchange = function () { if (!/^20\d\d-/.test(this.value)) return; var d = new Date(this.value + 'T00:00:00Z').getUTCDay(); irDiaA(d === 0 || d === 6 ? habilA(this.value, 1) : this.value); };
   if ($('hoyA')) $('hoyA').onclick = function () { irDiaA(hoy); };
   $('perA').onchange = function () { filtroA.persona = this.value; dibujarAudiencias(); $('perA').focus(); };
   $('juzA').onchange = function () { filtroA.juz = this.value; dibujarAudiencias(); $('juzA').focus(); };

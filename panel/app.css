@@ -108,6 +108,7 @@ tr.baja td{opacity:.6}
 .cartel{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--navy2);border-radius:8px;padding:10px 14px;margin-bottom:16px}
 .cartel.turno{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--gold)}
 .semana{font-size:16px;min-width:190px;text-align:center}
+.elegir{position:relative;cursor:pointer}.elegir b{border-bottom:1px dashed currentColor}.elegir input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}.elegir:hover b{color:var(--gold)}.elegir:focus-within{outline:2px solid var(--gold);outline-offset:3px;border-radius:6px}
 .flecha{padding:0;width:36px;display:grid;place-items:center}.flecha.sig svg{transform:rotate(180deg)}
 .corto{display:none}
 .filtros{display:flex;flex-wrap:wrap;gap:10px}
@@ -328,7 +329,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 }
 @page{margin:10mm}
 @media screen and (max-width:760px){#imprimir{display:none}}
-@media print{
+@media print{.elegir b{border:0}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   html,body,.app,main,.pag-m{height:auto;min-height:0;overflow:visible}body{background:#fff;font-size:12px}
   .lado,.abajo,.barra,.capa,.nota-flot,.tabs,.btn,.ico,.divisor,.modos,.flecha,.filtros,.barra-x,.chips-x,.franja,.copiar-x,.x-pjn,.reg-x>thead th:first-child,.rec-ed,.rec-x .rec>b,main input,main select,main textarea,.hoja-tabla .app{display:none!important}
