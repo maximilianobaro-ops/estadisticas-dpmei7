@@ -65,7 +65,7 @@ function pedir(accion, datos) {
 
 /* ===== Ingreso ===== */
 function mostrarIngreso(aviso) {
-  $('app').hidden = true; $('capa').hidden = true; $('ingreso').hidden = false; $('botonGoogle').hidden = false;
+  window.panelFirmas = {}; $('app').hidden = true; $('capa').hidden = true; $('ingreso').hidden = false; $('botonGoogle').hidden = false;
   $('ingresoTxt').textContent = 'Ingresá con tu cuenta de Google.';
   $('ingresoAviso').hidden = !aviso; $('ingresoAviso').textContent = aviso || '';
   prepararGoogle();
@@ -186,13 +186,21 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=39"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=40"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
   var n = permiso(id), clave = n && NIVELES_TODO.indexOf(n.nivel) >= 0 ? 'todo' : id, d = datosD[clave];
   if (d && !releer && Date.now() - d.leido < d.segundos * 1000) return Promise.resolve(d);
   return pedir('despacho', { seccion: n ? n.seccion : '' }).then(function (r) { r.leido = Date.now(); if (perfil) datosD[clave] = r; return r; });
+};
+/** Marca un expediente como firmado, o lo deshace. Recuerda lo marcado en esta visita para poder deshacerlo. */
+window.panelFirmas = {};
+window.panelFirmar = function (x) {
+  return pedir('firmar', x).then(function (r) {
+    if (r.deshacer) panelFirmas[r.clave] = r; else delete panelFirmas[r.clave];
+    return r;
+  });
 };
 /** Pasa de una sección a otra desde el marco, si la persona tiene acceso. */
 window.panelIr = function (id) { if (permiso(id)) location.hash = id; };
