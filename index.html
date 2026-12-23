@@ -336,7 +336,7 @@ var PATRIMONIAL = ['13','17','39','44','54','58','59','60','96','97','101','107'
 var D = null;          // datos crudos
 var F = [];            // filas enriquecidas
 var HOY = 0, ULT = 0, MIN = 0;
-var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', fuero:'', juz:'', vista:'resumen', estado:'vencidos', buscar:'', limite:200, ordP:{k:'vence',d:1}, ordD:{k:'asig',d:-1}, ordF:{k:'firma',d:-1} };
+var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', fuero:'', juz:'', vista:'resumen', estado:'vencidos', buscar:'', limite:200, ordP:{k:'vence',d:1}, ordD:{k:/[?&]panel=despacho/.test(location.search)?'sin':'asig',d:-1}, ordF:{k:'firma',d:-1} };
 
 /* ===== Dentro del panel =====
    El panel la abre en un marco con ?panel=<sección>: se ven solo las vistas de esa sección y los datos los trae el panel. */
@@ -345,7 +345,8 @@ var PANELES = {
   firma: { vistas:{ pendientes:'Expedientes', firma:'Rendimiento' }, estado:'A la firma', estados:['A la firma','Observado','Pase a mesa'] },
   estadisticas: { vistas:{ resumen:'Resumen', ingresos:'Ingresos', pendientes:'Pendientes y vencidos' }, estado:'vencidos' }
 };
-var SECC = (/[?&]panel=(\w+)/.exec(location.search)||[])[1], EN = null;
+var SECC = (/[?&]panel=(\w+)/.exec(location.search)||[])[1], EN = null,
+    LISTA = SECC==='despacho' || SECC==='firma'; // listas de trabajo, con vista partida
 try { if (window.parent!==window && window.parent.panelDatos) EN = PANELES[SECC] || null; } catch(e){}
 
 /* ===== Utilidades ===== */
@@ -508,9 +509,12 @@ function iniciar(datos, refresco){
     if (o.ing<MIN) MIN=o.ing; if (o.ing>ULT && o.ing<=HOY) ULT=o.ing;
     return o;
   });
-  // Alerta del menú del panel: solo si están todos los de esta persona (en "Despacho" con acceso a lo propio faltarían los de otros despachantes).
-  if(EN && D.firmar && parent.panelAvisoFirma && (D.todo || SECC==='firma')){
-    var mias=F.filter(function(r){ return D.firmar[r.i]; }); parent.panelAvisoFirma({total:mias.length, vencidos:mias.filter(function(r){ return r.venc; }).length, hoy:mias.filter(function(r){ return r.vence===HOY; }).length});
+  // Alertas del menú del panel, solo con los datos completos de esta persona: quien ve lo propio recibe en cada sección nada más que lo de esa sección.
+  if(EN && parent.panelAvisos){ var av={};
+    if(D.firmar && (D.todo || SECC==='firma')){ var mias=F.filter(function(r){ return D.firmar[r.i]; }); av.firma={total:mias.length, vencidos:mias.filter(function(r){ return r.venc; }).length, hoy:mias.filter(function(r){ return r.vence===HOY; }).length}; }
+    if(D.nick!=null && (D.todo || SECC==='despacho')){ var des=F.filter(function(r){ return D.nick && r.pend && r.desp===D.nick; }), sd=des.filter(function(r){ return r.estado==='Sin despacho'; });
+      av.despacho={total:sd.length, vencidos:sd.filter(function(r){ return r.venc; }).length, hoy:sd.filter(function(r){ return r.vence===HOY; }).length, corregir:des.filter(function(r){ return r.estado==='Observado'||r.estado==='Falta destino'; }).length}; }
+    parent.panelAvisos(av);
   }
   // Vistas del mismo expediente que siguen pendientes. El número se compara sin ceros a la izquierda, sin espacios y con el año completo; los incidentes (/1, /CA001) son aparte.
   var porNro={}; F.forEach(function(r){ if(!r.pend) return; var k=claveNro(r.nro); if(k) (porNro[k]=porNro[k]||[]).push(r); });
@@ -596,8 +600,8 @@ function render(){
   dibujar();
 }
 
-/* --- Vista partida de Firma y visado: el listado y, angosto, el rendimiento. El divisor se arrastra y el ancho queda guardado en este navegador. --- */
-var PARTIDO_MIN=880, CLAVE_PART='dpmei7FirmaPartido', CLAVE_ANCHO='dpmei7FirmaAncho', ANCHO_DEF=310;
+/* --- Vista partida de Despacho y de Firma y visado: el listado y, angosto, el rendimiento. El divisor se arrastra y el ancho queda guardado en este navegador. --- */
+var PARTIDO_MIN=880, CLAVE_PART=SECC==='despacho'?'dpmei7DespachoPartido':'dpmei7FirmaPartido', CLAVE_ANCHO=SECC==='despacho'?'dpmei7DespachoAncho':'dpmei7FirmaAncho', ANCHO_DEF=310;
 function local(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} return null; }
 function vistaActual(){ return st.vista==='partido' && innerWidth<PARTIDO_MIN ? 'pendientes' : st.vista; }
 function anchoTotal(){ var c=$('cuerpo'), e=getComputedStyle(c); return c.clientWidth-parseFloat(e.paddingLeft)-parseFloat(e.paddingRight); }
@@ -606,7 +610,7 @@ function vPartido(R,P){
   var w=limitarAncho(+local(CLAVE_ANCHO)||ANCHO_DEF), izq=anchoTotal()-w-16;
   $('cuerpo').innerHTML='<div class="partido" style="grid-template-columns:minmax(0,1fr) 16px '+w+'px"><div class="part-l"><div class="fl" role="group" aria-label="Filtros del listado"></div>'+vPendientes(R,P,izq-32)+'</div>'+
     '<div class="divisor" role="separator" aria-orientation="vertical" aria-label="Ancho del rendimiento" aria-valuenow="'+w+'" tabindex="0" title="Arrastrá para cambiar el ancho. Doble clic: ancho original"><i></i></div>'+
-    '<div class="part-r"><div class="fr" role="group" aria-label="Período del rendimiento"><b>Rendimiento de todos</b><span>'+esc(P.t)+'</span></div>'+vFirma(F,P,w-24)+'</div></div>';
+    '<div class="part-r"><div class="fr" role="group" aria-label="Período del rendimiento"><b>'+(D.todo?'Rendimiento de todos':'Tu rendimiento')+'</b><span>'+esc(P.t)+'</span></div>'+(SECC==='despacho'?vDespacho:vFirma)(F,P,w-24)+'</div></div>';
   dibujar();
 }
 function guardarAncho(w){ local(CLAVE_ANCHO,w==null?null:String(limitarAncho(w))); render(); }
@@ -720,7 +724,8 @@ function vIngresos(R,P){
   return h;
 }
 
-function vDespacho(R,P){
+function vDespacho(R,P,an){
+  var c2=!an||an>=440, corto=!!an&&an<700;
   var per={};
   function g(k){ return per[k]=per[k]||{k:k,asig:0,desp:0,plazo:0,dem:[],sin:0,falta:0,firma:0,obs:0,venc:0}; }
   R.forEach(function(r){ if(!r.desp) return; var o;
@@ -734,21 +739,27 @@ function vDespacho(R,P){
   var tot=L.reduce(function(s,o){ s.asig+=o.asig; s.desp+=o.desp; s.plazo+=o.plazo; s.sin+=o.sin; s.falta+=o.falta; s.firma+=o.firma; s.obs+=o.obs; s.venc+=o.venc; s.dem=s.dem.concat(o.dem); return s; },{asig:0,desp:0,plazo:0,sin:0,falta:0,firma:0,obs:0,venc:0,dem:[]});
   function th(k,t,izq){ return '<th data-ord="D:'+k+'" class="'+(izq?'izq':'')+'">'+t+(o.k===k?' <span class="ord">'+(o.d>0?'▲':'▼')+'</span>':'')+'</th>'; }
   var h='<div class="kpis">'+kpi('Despachados',nf(tot.desp),esc(P.t))+kpi('En plazo',pc(tot.plazo,tot.desp),'despachados antes de vencer','good')+kpi('Demora media',(media(tot.dem)==null?'—':String(media(tot.dem)).replace('.',','))+' d','ingreso → a la firma')+kpi('Pendientes de despacho',nf(tot.sin),'en total · '+nf(tot.venc)+' vencidos'+(tot.falta?' · además, '+nf(tot.falta)+' sin destino':''),'crit')+'</div>';
-  h+='<div class="card"><h3>Rendimiento por despachante</h3><div class="nota">Asignados y despachados: dentro del período. Sin despacho, a la firma y observados: total pendiente a la fecha, sin importar el período. Falta destino: tiene fecha en "A firmar" pero no a quién se envió. Clic en un título para ordenar.</div><div class="tabla-wrap"><table><thead><tr>'+
-    th('k','Despachante',1)+th('asig','Asignados')+th('desp','Despachados')+th('pp','En plazo')+th('dm','Demora media')+th('sin','Sin despacho')+th('venc','Vencidos')+th('falta','Falta destino')+th('firma','A la firma')+th('obs','Observados')+'</tr></thead><tbody>'+
-    L.map(function(o){ return '<tr><td><b>'+esc(o.k)+'</b></td><td>'+nf(o.asig)+'</td><td>'+nf(o.desp)+'<span class="mb" style="width:'+Math.round(o.desp*80/maxA)+'px"></span></td><td>'+(o.pp==null?'—':'<span class="pill '+(o.pp>=90?'p-good':o.pp>=70?'p-warn':'p-crit')+'">'+String(o.pp).replace('.',',')+' %</span>')+'</td><td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td><td>'+nf(o.sin)+'</td><td class="'+(o.venc?'num-crit':'')+'">'+nf(o.venc)+'</td><td class="'+(o.falta?'num-crit':'')+'">'+nf(o.falta)+'</td><td>'+nf(o.firma)+'</td><td>'+nf(o.obs)+'</td></tr>'; }).join('')+
+  h+='<div class="card"><h3>Rendimiento por despachante</h3><div class="nota">'+(corto?'Pend. = sin despacho, total a la fecha. Desp. = despachados en el período.':'Asignados y despachados: dentro del período. Sin despacho, a la firma y observados: total pendiente a la fecha, sin importar el período. Falta destino: tiene fecha en "A firmar" pero no a quién se envió. Clic en un título para ordenar.')+(EN&&SECC==='despacho'?' Clic en un nombre: ver sus expedientes.':'')+'</div><div class="tabla-wrap"><table><thead><tr>'+
+    (corto ? th('k','Despachante',1)+th('sin','Pend.')+th('venc','Venc.')+(c2?th('falta','S/dest.')+th('obs','Obs.')+th('asig','Asig.'):'')+th('desp','Desp.')+(c2?th('pp','En plazo'):'')
+    : th('k','Despachante',1)+th('asig','Asignados')+th('desp','Despachados')+th('pp','En plazo')+th('dm','Demora media')+th('sin','Sin despacho')+th('venc','Vencidos')+th('falta','Falta destino')+th('firma','A la firma')+th('obs','Observados'))+'</tr></thead><tbody>'+
+    L.map(function(o){
+      var plazo='<td>'+(o.pp==null?'—':'<span class="pill '+(o.pp>=90?'p-good':o.pp>=70?'p-warn':'p-crit')+'">'+String(o.pp).replace('.',',')+' %</span>')+'</td>', sin='<td>'+nf(o.sin)+'</td><td class="'+(o.venc?'num-crit':'')+'">'+nf(o.venc)+'</td>', falta='<td class="'+(o.falta?'num-crit':'')+'">'+nf(o.falta)+'</td>';
+      return '<tr'+filaRev(o.k)+'><td><b>'+nomRev(o.k)+'</b></td>'+(corto ? sin+(c2?falta+'<td>'+nf(o.obs)+'</td><td>'+nf(o.asig)+'</td>':'')+'<td>'+nf(o.desp)+'</td>'+(c2?plazo:'')
+        : '<td>'+nf(o.asig)+'</td><td>'+nf(o.desp)+'<span class="mb" style="width:'+Math.round(o.desp*80/maxA)+'px"></span></td>'+plazo+'<td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td>'+sin+falta+'<td>'+nf(o.firma)+'</td><td>'+nf(o.obs)+'</td>')+'</tr>'; }).join('')+
     '</tbody></table></div></div>';
-  h+='<div class="card" style="margin-top:14px"><h3>Despachos por día</h3><div class="nota">Expedientes pasados a la firma cada día (últimos días hábiles del período).</div>'+mapaCalor(R,P,function(r){return r.afirmar;},function(r){return r.desp;})+'</div>';
+  h+='<div class="card" style="margin-top:14px"><h3>Asignados y despachados por día</h3><div class="nota"><b>12 (15)</b> = ese día le ingresaron 12 y despachó 15. Solo días hábiles; el color indica cuánto le ingresó.'+(an?' Con más ancho se ven más días.':'')+'</div>'+mapaCalor(R,P,function(r){return r.ing;},function(r){return r.desp;},function(r){return r.afirmar;},an?Math.max(2,Math.floor((an-90)/48)):0,['Le ingresaron','despachó'])+'</div>';
   return h;
 }
 
 /** an: ancho disponible en la vista partida; con poco lugar muestra menos columnas y menos días. */
 /* "Ana" como revisor incluye lo que visa para otro ("Ana → Dra."). Donde existen los dos, el destino exacto se elige aparte ("=Ana"), para que coincida con la fila del rendimiento. */
 function destinosExactos(){ var m={}; F.forEach(function(r){ if(r.destino.indexOf(' → ')>0){ m[r.destino]=1; m[r.destino.split(' → ')[0]]=1; } }); return Object.keys(m).filter(function(k){ return F.some(function(r){return r.destino===k;}); }).sort(function(a,b){return a.localeCompare(b,'es');}); }
-function valorRev(k){ return destinosExactos().indexOf(k)<0 ? k : '='+k; }
-/* Clic en un destino del rendimiento: el listado muestra solo lo suyo. En la vista partida, otro clic en el mismo vuelve a mostrar todo. */
-function filaRev(k){ return !(EN&&SECC==='firma')||k==='Sin destino' ? '' : ' data-rev="'+esc(k)+'"'+(vistaActual()==='partido'&&st.rev===valorRev(k)?' class="sel"':''); }
-function nomRev(k){ if(!filaRev(k)) return esc(k); var s=vistaActual()==='partido'&&st.rev===valorRev(k); return '<button type="button" class="nomrev" aria-pressed="'+s+'" title="'+(s?'Volver a mostrar todos':'Ver los expedientes de '+esc(k))+'">'+esc(k)+'</button>'; }
+function valorRev(k){ return SECC==='despacho' ? k : destinosExactos().indexOf(k)<0 ? k : '='+k; }
+/* Despacho filtra por despachante; Firma y visado, por revisor. */
+var POR=SECC==='despacho'?'desp':'rev';
+/* Clic en un nombre del rendimiento: el listado muestra solo lo suyo. En la vista partida, otro clic en el mismo vuelve a mostrar todo. */
+function filaRev(k){ return !(EN&&LISTA)||k==='Sin destino' ? '' : ' data-rev="'+esc(k)+'"'+(vistaActual()==='partido'&&st[POR]===valorRev(k)?' class="sel"':''); }
+function nomRev(k){ if(!filaRev(k)) return esc(k); var s=vistaActual()==='partido'&&st[POR]===valorRev(k); return '<button type="button" class="nomrev" aria-pressed="'+s+'" title="'+(s?'Volver a mostrar todos':'Ver los expedientes de '+esc(k))+'">'+esc(k)+'</button>'; }
 function vFirma(R,P,an){
   var c2=!an||an>=440, c3=!an||an>=540;
   var per={};
@@ -772,7 +783,8 @@ function vFirma(R,P,an){
 }
 
 /** Cuadro por día. Con fd2 agrega un segundo dato entre paréntesis; el color sigue al primero. */
-function mapaCalor(R,P,fd,fk,fd2,maxD){
+function mapaCalor(R,P,fd,fk,fd2,maxD,dice){
+  dice=dice||['Recibió','firmó'];
   var dias=diasActivos(P); if(dias.length>12) dias=dias.slice(-12);
   if(dias.length<6){ var todos={}; F.forEach(function(r){var d=fd(r); if(d!=null&&d<=P.b) todos[d]=1;}); dias=Object.keys(todos).map(Number).filter(habil).sort(function(a,b){return a-b;}).slice(-10); }
   if(maxD) dias=dias.slice(-maxD);
@@ -787,7 +799,7 @@ function mapaCalor(R,P,fd,fk,fd2,maxD){
   function color(v){ if(!v) return 'var(--h0)'; var i=Math.min(5,Math.floor((v/mx)*6-0.0001)); return 'var('+cols[Math.max(0,i)]+')'; }
   function tinta(v){ return !v ? 'var(--ink)' : Math.floor((v/mx)*6-0.0001)>=5 ? 'var(--h-max)' : v/mx>0.5 ? '#fff' : 'var(--ink)'; }
   var h='<div class="tabla-wrap"><table class="hm"><thead><tr><th></th>'+dias.map(function(d){return '<th>'+DIAS[dow(d)]+'<br>'+fmtc(d)+'</th>';}).join('')+(maxD?'':'<th>Total</th>')+'</tr></thead><tbody>'+
-    ks.map(function(k){ return '<tr'+(fd2?filaRev(k):'')+'><td class="nom">'+(fd2?nomRev(k):esc(k))+'</td>'+dias.map(function(d){ var v=m[k][d]||0, w=(m2[k]||{})[d]||0; return '<td data-tip="'+esc(k)+' · '+DIAS[dow(d)]+' '+fmt(d)+'<br>'+(fd2?'Recibió <b>'+v+'</b> · firmó <b>'+w+'</b>':'<b>'+v+'</b> expediente'+(v===1?'':'s'))+'" style="background:'+color(v)+';color:'+tinta(v)+'">'+texto(v,w)+'</td>'; }).join('')+(maxD?'':'<td class="tot">'+(fd2?texto(tot[k],tot2[k]||0):tot[k])+'</td>')+'</tr>'; }).join('')+
+    ks.map(function(k){ return '<tr'+(fd2?filaRev(k):'')+'><td class="nom">'+(fd2?nomRev(k):esc(k))+'</td>'+dias.map(function(d){ var v=m[k][d]||0, w=(m2[k]||{})[d]||0; return '<td data-tip="'+esc(k)+' · '+DIAS[dow(d)]+' '+fmt(d)+'<br>'+(fd2?dice[0]+' <b>'+v+'</b> · '+dice[1]+' <b>'+w+'</b>':'<b>'+v+'</b> expediente'+(v===1?'':'s'))+'" style="background:'+color(v)+';color:'+tinta(v)+'">'+texto(v,w)+'</td>'; }).join('')+(maxD?'':'<td class="tot">'+(fd2?texto(tot[k],tot2[k]||0):tot[k])+'</td>')+'</tr>'; }).join('')+
     '</tbody></table></div><div class="escala">menos '+['--h0'].concat(cols).map(function(c){return '<i style="background:var('+c+')"></i>';}).join('')+' más (máx. '+mx+' en un día)</div>';
   return h;
 }
@@ -872,7 +884,7 @@ function copiar(b){
 }
 /** an: ancho disponible en la vista partida. Si no entra todo, abrevia las fechas y saca lo que se deduce de lo demás. */
 function vPendientes(R,P,an){
-  var pend=R.filter(function(r){return r.pend && (!EN || !EN.estados || EN.estados.indexOf(r.estado)>=0);}), espera=SECC==='firma' && EN;
+  var pend=R.filter(function(r){return r.pend && (!EN || !EN.estados || EN.estados.indexOf(r.estado)>=0);}), espera=SECC==='firma' && EN, util=EN && LISTA; // util: accesos al PJN, copiar y vistas repetidas
   var est=[['vencidos','Vencidos',function(r){return r.venc;}],['todos','Todos',function(){return true;}],['Sin despacho','Sin despacho',function(r){return r.estado==='Sin despacho';}],['Falta destino','Falta destino',function(r){return r.estado==='Falta destino';}],['A la firma','A la firma',function(r){return r.estado==='A la firma';}],['Observado','Observados',function(r){return r.estado==='Observado';}],['Pase a mesa','Pase a mesa',function(r){return r.estado==='Pase a mesa';}]];
   if(EN && EN.estados) est=EN.estados.map(function(k){ return est.filter(function(e){return e[0]===k;})[0]; }).concat(est.slice(0,2));
   var fsel=est.filter(function(e){return e[0]===st.estado;})[0]||est[0];
@@ -890,12 +902,12 @@ function vPendientes(R,P,an){
   if(!L.length) return h+'<div class="vacio">No hay expedientes con estos filtros.</div></div>';
   var ch=an&&an<1000, uno=['vencidos','todos'].indexOf(fsel[0])<0, vIng=!ch, vEst=!ch||!uno, vEsp=espera&&(!ch||uno&&an>=680), fe=ch?fmtc:fmt;
   function fecha(d,cls){ return '<td class="'+cls+'"'+(ch&&d!=null?' title="'+fmt(d)+'"':'')+'>'+(d==null?'—':fe(d))+'</td>'; }
-  h+='<div class="tabla-wrap"><table class="lp'+(espera?' lf':'')+(ch?' lc':'')+'"><thead><tr>'+(espera?'<th class="c-pjn" title="Abrir en el PJN"></th>':'')+(vIng?th('ing','Ingreso',1):'')+th('juz','Juz.',1)+th('nro','Nro.',1)+th('car','Carátula',1)+th('desp','Despacha',1)+th('vence','Vence')+th('atraso','Atraso')+(vEst?th('estado','Estado',1):'')+th('rev','Revisor',1)+(espera?th('afirmar','A la firma'):'')+(vEsp?th('espera','Espera'):'')+'</tr></thead><tbody>'+
+  h+='<div class="tabla-wrap"><table class="lp'+(util?' lf':'')+(ch?' lc':'')+'"><thead><tr>'+(util?'<th class="c-pjn" title="Abrir en el PJN"></th>':'')+(vIng?th('ing','Ingreso',1):'')+th('juz','Juz.',1)+th('nro','Nro.',1)+th('car','Carátula',1)+th('desp','Despacha',1)+th('vence','Vence')+th('atraso','Atraso')+(vEst?th('estado','Estado',1):'')+th('rev','Revisor',1)+(espera?th('afirmar','A la firma'):'')+(vEsp?th('espera','Espera'):'')+'</tr></thead><tbody>'+
     L.slice(0,st.limite).map(function(r){
       var cls={ 'Sin despacho':'p-gris','Falta destino':'p-crit','A la firma':'p-info','Observado':'p-warn','Pase a mesa':'p-good' }[r.estado];
-      return '<tr'+(espera&&r.vistas?' class="rep"':'')+(ch?' title="Ingreso '+fmt(r.ing)+'"':'')+'>'+(espera?'<td class="c-pjn">'+enlacePJN(r)+'</td>':'')+(vIng?'<td class="c-ing">'+fmt(r.ing)+'</td>':'')+'<td class="izq c-juz">'+esc(r.juz)+'</td>'+
-        '<td class="izq c-nro">'+esc(r.nro)+(espera?'<button type="button" class="copiar" data-copiar="'+esc(r.nro.replace(/\s+/g,''))+'" title="Copiar el número" aria-label="Copiar '+esc(r.nro)+'">'+IC_COPIAR+'</button>':'')+'</td>'+
-        '<td class="car">'+esc(r.car)+(espera?marcaVistas(r):'')+'</td><td class="izq c-des">'+(espera?conBoton(esc(r.desp),botonFirma(r,'observado')):esc(r.desp))+'</td>'+fecha(r.vence,'c-ven')+
+      return '<tr'+(util&&r.vistas?' class="rep"':'')+(ch?' title="Ingreso '+fmt(r.ing)+'"':'')+'>'+(util?'<td class="c-pjn">'+enlacePJN(r)+'</td>':'')+(vIng?'<td class="c-ing">'+fmt(r.ing)+'</td>':'')+'<td class="izq c-juz">'+esc(r.juz)+'</td>'+
+        '<td class="izq c-nro">'+esc(r.nro)+(util?'<button type="button" class="copiar" data-copiar="'+esc(r.nro.replace(/\s+/g,''))+'" title="Copiar el número" aria-label="Copiar '+esc(r.nro)+'">'+IC_COPIAR+'</button>':'')+'</td>'+
+        '<td class="car">'+esc(r.car)+(util?marcaVistas(r):'')+'</td><td class="izq c-des">'+(espera?conBoton(esc(r.desp),botonFirma(r,'observado')):esc(r.desp))+'</td>'+fecha(r.vence,'c-ven')+
         '<td class="c-atr">'+(r.venc?'<span class="pill p-crit">! '+r.atraso+' d</span>':'<span class="pill p-good">en plazo</span>')+'</td>'+
         (vEst?'<td class="izq c-est"><span class="pill '+cls+'">'+esc(r.estado)+'</span></td>':'')+
         '<td class="izq c-rev">'+conBoton(esc(r.destino||r.rev)+(r.revPrevisto?' <span style="color:var(--ink3)">(previsto)</span>':''),espera?botonFirma(r,'firmado'):'')+'</td>'+
@@ -993,13 +1005,13 @@ $('limpiar').addEventListener('click',function(){ st.rev=st.desp=st.fuero=st.juz
 $('recargar').addEventListener('click',function(){ if (!EN && window.API_URL && D && sesion()) pedirDatos(true); else cargar(); });
 $('salir').addEventListener('click',function(){ if (window.API_URL && sesion() && confirm('¿Cerrar la sesión en este navegador?')) salir(); });
 $('btnFiltros').addEventListener('click',function(){ document.querySelector('.filtros').classList.toggle('abiertos'); });
-document.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(!b) return; st.vista=b.dataset.v; st.limite=200; if(SECC==='firma'&&EN) local(CLAVE_PART,st.vista==='partido'?'1':null); render(); });
+document.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(!b) return; st.vista=b.dataset.v; st.limite=200; if(LISTA&&EN) local(CLAVE_PART,st.vista==='partido'?'1':null); render(); });
 $('cuerpo').addEventListener('click',function(e){
   var bv=e.target.closest('[data-vistas]'); if(bv){ st.buscar=st.buscar===bv.dataset.vistas?'':bv.dataset.vistas; st.estado=st.buscar?'todos':EN.estado; st.limite=200; render(); return; }
   var bf=e.target.closest('[data-firmar]'); if(bf){ pedirFirma(+bf.dataset.firmar,bf.dataset.marca); return; }
   var bc=e.target.closest('[data-copiar]'); if(bc){ copiar(bc); return; }
   var fr=e.target.closest('[data-rev]');
-  if(fr){ var rv=fr.dataset.rev, boton=!!e.target.closest('.nomrev'), hm=!!e.target.closest('.hm'); st.rev=vistaActual()==='partido'&&st.rev===valorRev(rv)?'':valorRev(rv); $('fRevisor').value=st.rev; st.limite=200; if(vistaActual()!=='partido') st.vista='pendientes'; tip(e,null); render(); scrollTo(0,0);
+  if(fr){ var rv=fr.dataset.rev, boton=!!e.target.closest('.nomrev'), hm=!!e.target.closest('.hm'); st[POR]=vistaActual()==='partido'&&st[POR]===valorRev(rv)?'':valorRev(rv); $(POR==='desp'?'fDesp':'fRevisor').value=st[POR]; st.limite=200; if(vistaActual()!=='partido') st.vista='pendientes'; tip(e,null); render(); scrollTo(0,0);
     if(boton) document.querySelectorAll('.part-r '+(hm?'.hm':'table:not(.hm)')+' [data-rev]').forEach(function(x){ if(x.dataset.rev===rv) x.querySelector('.nomrev').focus({preventScroll:true}); }); return; }
   var k=e.target.closest('[data-ir]');
   if(k){ var v=k.dataset.ir.split(':'); if(EN && !EN.vistas[v[0]]){ parent.panelIr(v[0]); return; } st.vista=v[0]; if(v[1]) st.estado=v[1]; st.limite=200; render(); scrollTo(0,0); return; }
@@ -1017,7 +1029,7 @@ if (EN){
   var orden=Object.keys(EN.vistas), tabs=document.querySelector('.tabs');
   document.querySelectorAll('.tab').forEach(function(b){ var n=orden.indexOf(b.dataset.v); b.hidden=n<0; if(n>=0){ b.style.order=n; b.textContent=EN.vistas[b.dataset.v]; } });
   st.vista=orden[0]; st.estado=EN.estado;
-  if (SECC==='firma'){
+  if (LISTA){
     tabs.insertAdjacentHTML('beforeend','<button class="tab tab-ic" data-v="partido" role="tab" style="order:5" title="Ver juntos los expedientes y el rendimiento" aria-label="Expedientes y rendimiento juntos"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16"></path></svg></button>');
     if (local(CLAVE_PART)) st.vista='partido';
   }
