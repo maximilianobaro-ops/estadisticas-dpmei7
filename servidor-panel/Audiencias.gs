@@ -15,6 +15,7 @@ var PATRIMONIALES = [13, 17, 39, 44, 54, 58, 59, 60, 96, 97, 101, 107]; // si no
 ACCIONES.audiencias = function (ctx, b) { exigir_(ctx, SECCION_AUD, 'Lo propio'); return verAudiencias_(ctx, b); };
 ACCIONES.audienciasCorreo = function (ctx, b) { return editarAudiencias_(ctx, b, cargarCorreoAud_); };
 ACCIONES.audienciasFicha = function (ctx, b) { return editarAudiencias_(ctx, b, subirFichaAud_); };
+ACCIONES.audienciasAdjuntar = function (ctx, b) { return editarAudiencias_(ctx, b, adjuntarFichaAud_); };
 ACCIONES.audienciasAsignar = function (ctx, b) { return editarAudiencias_(ctx, b, asignarAud_); };
 ACCIONES.audienciasGuardar = function (ctx, b) { return editarAudiencias_(ctx, b, guardarAud_); };
 ACCIONES.audienciasCopiar = function (ctx, b) { return editarAudiencias_(ctx, b, copiarDiaAud_); };
@@ -272,18 +273,27 @@ function subirFichaAud_(ctx, b) {
   var d = leerAud_(), c = d.correos.filter(function (x) { return x.msg === b.msg; })[0], adj = c && c.adjuntos.filter(function (x) { return x.nombre === b.nombre && !x.enlace; })[0];
   if (!c) throw aviso_('Ese mail no está cargado.');
   if (!adj) return { dia: c.fecha };
-  if (typeof Drive === 'undefined') throw aviso_('Falta autorizar el guardado de fichas en Drive.');
-  var ext = (adj.nombre.match(/\.(\w+)$/) || [])[1] || '', TIPOS = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', odt: 'application/vnd.oasis.opendocument.text' }, tipo = TIPOS[ext.toLowerCase()];
-  if (!tipo) throw aviso_('Solo se guardan fichas en PDF o Word.');
-  var blob = Utilities.newBlob(Utilities.base64Decode(texto_(b.datos)), tipo, adj.nombre);
-  if (!blob.getBytes().length) throw aviso_('El archivo llegó vacío.');
-  var f = Drive.Files.create({ name: adj.nombre, parents: [carpetaAud_(c.fecha)] }, blob, { fields: 'id' });
-  adj.enlace = 'https://drive.google.com/file/d/' + f.id + '/view';
+  adj.enlace = guardarArchivoAud_(adj.nombre, b.datos, c.fecha);
   var suyas = deQuienEs_(adj.nombre, d.lista.filter(function (a) { return a.Fecha === c.fecha && !a.Estado; }));
   suyas.forEach(function (a) { a.Archivos = deArchivos_(archivos_(a.Archivos).concat(adj)); a.Ficha = 'Hay'; });
   escribirAud_(suyas, [{ range: "'Correos'!H" + c.fila, values: [[deArchivos_(c.adjuntos)]] }]); // todo junto: o se anotan las dos hojas o ninguna
   return { dia: c.fecha };
 }
+/** Guarda un archivo (base64) en la carpeta del día y devuelve su enlace. */
+function guardarArchivoAud_(nombre, datos, fecha) {
+  if (typeof Drive === 'undefined') throw aviso_('Falta autorizar el guardado de fichas en Drive.');
+  var ext = (nombre.match(/\.(\w+)$/) || [])[1] || '', TIPOS = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', odt: 'application/vnd.oasis.opendocument.text' }, tipo = TIPOS[ext.toLowerCase()];
+  if (!tipo) throw aviso_('Solo se guardan fichas en PDF o Word.');
+  var blob = Utilities.newBlob(Utilities.base64Decode(texto_(datos)), tipo, nombre);
+  if (!blob.getBytes().length) throw aviso_('El archivo llegó vacío.');
+  return 'https://drive.google.com/file/d/' + Drive.Files.create({ name: nombre, parents: [carpetaAud_(fecha)] }, blob, { fields: 'id' }).id + '/view';
+}
+/** b: { fecha, nombre, datos (base64), breve: true }. Sube una ficha elegida en el formulario; el enlace que devuelve se une a la audiencia al guardarla. */
+function adjuntarFichaAud_(ctx, b) {
+  var nombre = nombreFicha_(b.nombre);
+  return { nombre: nombre, enlace: guardarArchivoAud_(nombre, b.datos, fecha_(b.fecha).iso) };
+}
+function nombreFicha_(t) { return texto_(t).replace(/[\n|]/g, ' ').slice(-200) || 'Ficha'; }
 /** Carpeta del día (AAAA-MM-DD) dentro de la de fichas. Con el permiso drive.file, el panel solo ve las carpetas que creó él. */
 function carpetaAud_(fecha) {
   var pr = PropertiesService.getScriptProperties(), raiz = pr.getProperty('fichasId'), TIPO = 'application/vnd.google-apps.folder';
@@ -394,7 +404,7 @@ function asignarAud_(ctx, b) {
   escribirAud_(cambiadas); registrar_(ctx, lineas);
 }
 
-/** b: { id (vacío = nueva), antes: {campos}, datos: {campos}, enlace (ficha, opcional), quitar } */
+/** b: { id (vacío = nueva), antes: {campos}, datos: {campos}, fichas: [{ nombre, enlace }] (opcional), quitar } */
 function guardarAud_(ctx, b) {
   var d = leerAud_(), a = b.id ? audDe_(d, b.id) : { Estado: '', Correo: '' }, x = b.datos || {}, antes = b.antes || {};
   if (b.id && EDITA_AUD.some(function (c) { return antes[c] !== undefined && texto_(antes[c]) !== a[c]; })) throw aviso_('Otra persona corrigió esta audiencia mientras la editabas. Actualizá y volvé a intentar.', { conflicto: true });
@@ -412,10 +422,10 @@ function guardarAud_(ctx, b) {
   if (a.Juzgado && !/^(T|C|CC)?\d{1,3}$/i.test(a.Juzgado)) throw aviso_('Escribí solo el número del juzgado, por ejemplo 83.');
   if (['', 'Hay', 'Pendiente'].indexOf(a.Ficha || '') < 0) throw aviso_('Dato desconocido de la ficha.');
   if (a['Conexión'] && /^\w+:/.test(a['Conexión']) && !/^https:\/\/\S+$/.test(a['Conexión'])) throw aviso_('El enlace de conexión tiene que empezar con https://');
-  var enlace = texto_(b.enlace);
-  if (enlace) {
-    if (!/^https:\/\/\S+$/.test(enlace)) throw aviso_('El enlace de la ficha tiene que empezar con https://');
-    a.Archivos = deArchivos_(archivos_(a.Archivos).concat({ nombre: texto_(b.nombre).replace(/[\n|]/g, ' ') || 'Ficha', enlace: enlace })); a.Ficha = 'Hay'; tocados.push('Ficha');
+  var fichas = (Array.isArray(b.fichas) ? b.fichas : b.enlace ? [{ nombre: b.nombre, enlace: b.enlace }] : []).slice(0, 20).map(function (y) { return { nombre: nombreFicha_(y.nombre), enlace: texto_(y.enlace) }; });
+  if (fichas.length) {
+    if (!fichas.every(function (y) { return /^https:\/\/\S+$/.test(y.enlace); })) throw aviso_('El enlace de la ficha tiene que empezar con https://');
+    a.Archivos = deArchivos_(archivos_(a.Archivos).concat(fichas)); a.Ficha = 'Hay'; tocados.push('Ficha');
   }
   a['A revisar'] = ''; // quien la corrige ya la revisó
   if (b.id) escribirAud_([a]); else agregarAud_(d, [a]);

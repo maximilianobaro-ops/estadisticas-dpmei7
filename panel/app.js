@@ -186,7 +186,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=42"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=43"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1103,22 +1103,49 @@ function whatsappA(l) {
 }
 
 /* ----- Corregir, agregar y pegar ----- */
+var MAX_FICHA = 25 * 1024 * 1024; // el mismo tope que las fichas del mail
+function enBase64(archivo) {
+  return new Promise(function (ok, no) {
+    var l = new FileReader();
+    l.onload = function () { ok(l.result.slice(l.result.indexOf(',') + 1)); };
+    l.onerror = function () { no(new Error('No se pudo leer "' + archivo.name + '". Elegilo de nuevo.')); };
+    l.readAsDataURL(archivo);
+  });
+}
 function fichaA(a) {
-  var v = a || { Fecha: diaA, Hora: '', Modalidad: 'Presencial' };
+  var subidas = {}, v = a || { Fecha: diaA, Hora: '', Modalidad: 'Presencial' };
   function c(n, tipo, cl, ay) { return '<label class="c' + (cl || '') + '">' + n + (ay ? ' <span class="ayuda">' + ay + '</span>' : '') + '<input type="' + tipo + '" name="' + n + '" value="' + esc(v[n]) + '" maxlength="1000"></label>'; }
   function s(n, l) { return '<label class="c">' + n + '<select name="' + n + '">' + l.map(function (o) { return '<option value="' + esc(o[0]) + '"' + ((v[n] || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>'; }
   var f = ventanaM(a ? 'Corregir audiencia' : 'Agregar audiencia', c('Fecha', 'date') + c('Hora', 'time') + c('Carátula', 'text', ' ancho') + c('Juzgado', 'text', '', '(solo el número)') + c('Expte.', 'text') + c('Objeto', 'text', ' ancho') +
     s('Modalidad', ['Presencial', 'Virtual', 'Mixta', 'Entrevista'].map(function (x) { return [x, x]; })) + c('Despachante', 'text') + c('Conexión', 'text', ' ancho', '(dirección, enlace o "Zoom" y el ID)') + c('Código', 'text') + c('Teléfono', 'text') +
-    s('Ficha', [['', 'Sin datos'], ['Hay', 'Hay ficha'], ['Pendiente', 'Pendiente']]) + '<label class="c">Sumar ficha <span class="ayuda">(enlace)</span><input type="url" name="enlace" maxlength="500"></label>' + c('Observación', 'text', ' ancho'), 'Guardar', function () {
-      var d = { id: a ? a.id : '', datos: {}, antes: {}, enlace: f.elements.enlace.value.trim() };
+    s('Ficha', [['', 'Sin datos'], ['Hay', 'Hay ficha'], ['Pendiente', 'Pendiente']]) + '<label class="c">Ficha en Drive <span class="ayuda">(enlace)</span><input type="url" name="enlace" maxlength="500"></label>' +
+    '<label class="c ancho">Adjuntar ficha <span class="ayuda">(PDF o Word; podés elegir varias)</span><input type="file" name="archivos" multiple accept=".pdf,.doc,.docx,.odt"></label>' + c('Observación', 'text', ' ancho'), 'Guardar', function () {
+      var d = { id: a ? a.id : '', datos: {}, antes: {} }, enlace = f.elements.enlace.value.trim(), arch = [].slice.call(f.elements.archivos.files);
       ['Fecha', 'Hora', 'Carátula', 'Juzgado', 'Expte.', 'Objeto', 'Modalidad', 'Despachante', 'Conexión', 'Código', 'Teléfono', 'Ficha', 'Observación'].forEach(function (n) { d.datos[n] = f.elements[n].value.trim(); if (a) d.antes[n] = a[n]; });
       var z = d.datos['Conexión'].match(/^zoom\D*([\d\s]+)$/i); if (z) d.datos['Conexión'] = 'Zoom ' + z[1].replace(/\s/g, '');
       if (!d.datos.Fecha) return 'Completá la fecha.'; if (!d.datos.Hora) return 'Completá la hora.'; if (!d.datos['Carátula']) return 'Completá la carátula.';
-      guardar(d, a ? 'Audiencia corregida' : 'Audiencia agregada');
+      if (enlace && !/^https:\/\/\S+$/.test(enlace)) return 'El enlace de la ficha tiene que empezar con https://';
+      var mal = arch.filter(function (x) { return !/\.(pdf|docx?|odt)$/i.test(x.name); })[0], pesada = arch.filter(function (x) { return x.size > MAX_FICHA; })[0], vacia = arch.filter(function (x) { return !x.size; })[0];
+      if (mal) return '"' + mal.name + '" no es PDF ni Word.'; if (pesada) return '"' + pesada.name + '" pesa más de 25 MB.'; if (vacia) return '"' + vacia.name + '" está vacío.';
+      var ok = a ? 'Audiencia corregida' : 'Audiencia agregada', b = f.querySelector('[type=submit]'); trabado(true);
+      subirFichas(arch, d.datos.Fecha, function (i) { b.textContent = arch.length > 1 ? 'Subiendo ficha ' + i + ' de ' + arch.length + '…' : 'Subiendo la ficha…'; }).then(function (l) {
+        b.textContent = 'Guardando…'; d.fichas = l.concat(enlace ? [{ nombre: 'Ficha', enlace: enlace }] : []); guardar(d, ok);
+      }).catch(falla);
     });
-  function guardar(d, ok) {
-    var bs = f.querySelectorAll('.pie button'), err = f.querySelector('.err'); err.hidden = true; bs.forEach(function (b) { b.disabled = true; });
-    mandarA('audienciasGuardar', d, ok).then(cerrarCapa).catch(function (e) { err.textContent = e.message; err.hidden = false; bs.forEach(function (b) { b.disabled = false; }); });
+  function trabado(si) { f.querySelectorAll('.pie button').forEach(function (b) { b.disabled = si; }); if (si) f.querySelector('.err').hidden = true; else f.querySelector('[type=submit]').textContent = 'Guardar'; }
+  function falla(e) { if (e.reingresar) return; var err = f.querySelector('.err'); err.textContent = e.message; err.hidden = false; trabado(false); }
+  function guardar(d, ok) { trabado(true); mandarA('audienciasGuardar', d, ok).then(cerrarCapa).catch(falla); }
+  /** Sube los archivos de a uno. Lo que ya subió no se repite si hay que volver a tocar Guardar. */
+  function subirFichas(arch, fecha, alSubir) {
+    return arch.reduce(function (antes, x, i) {
+      return antes.then(function (l) {
+        var k = [fecha, x.name, x.size, x.lastModified].join('|');
+        if (subidas[k]) return l.concat(subidas[k]);
+        alSubir(i + 1);
+        return enBase64(x).then(function (t) { return pedir('audienciasAdjuntar', { fecha: fecha, nombre: x.name, datos: t, breve: true }); })
+          .then(function (r) { subidas[k] = { nombre: r.nombre, enlace: r.enlace }; return l.concat(subidas[k]); });
+      });
+    }, Promise.resolve([]));
   }
   if (a) {
     var b = document.createElement('button'), seguro = false; b.type = 'button'; b.className = 'btn borrar'; b.textContent = 'Quitar de la agenda';
