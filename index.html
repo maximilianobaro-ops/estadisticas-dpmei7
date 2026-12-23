@@ -581,7 +581,7 @@ function armarFiltros(){
   var ds=ordenar(cuenta(F,function(r){return r.desp;})).map(function(x){return x.k;}).sort(function(a,b){return a.localeCompare(b,'es');});
   $('fDesp').innerHTML='<option value="">Todos</option>'+ds.map(function(r){return '<option>'+esc(r)+'</option>';}).join('');
   var js=Object.keys(cuenta(F,function(r){return r.juz;})).sort(function(a,b){return (+a)-(+b);});
-  $('fJuz').innerHTML='<option value="">Todos</option>'+js.map(function(r){return '<option value="'+esc(r)+'">'+esc(r)+' · '+fueroDe(r)+'</option>';}).join('');
+  $('fJuz').innerHTML='<option value="">Todos</option>'+js.map(function(r){return '<option value="'+esc(r)+'">'+esc(r)+' · '+(/^t\s*\d+$/i.test(r)?'Trabajo':/com|^c\s*\d+$/i.test(r)?'Comercial':/^cc\s*\d+$/i.test(r)?'Penal':fueroDe(r))+'</option>';}).join('');
   $('desde').value=iso(MIN); $('hasta').value=iso(ULT);
 }
 
@@ -913,11 +913,11 @@ function mapaCalor(R,P,fd,fk,fd2,maxD,dice){
 }
 
 /* Abre el expediente en la consulta web del PJN (versión nueva): con cámara, número y año en la dirección, busca sola; si no hay sesión, primero la pide.
-   Juzgado con número = Civil (1); "T80" = Trabajo (7); "com" = Comercial (10). Otros: queda el formulario cargado para elegir la jurisdicción. */
+   Juzgado con número = Civil (1); "T80" = Trabajo (7); "C1" o "7 com" = Comercial (10); "CC41" = Criminal y Correccional (9). Otros: queda el formulario cargado para elegir la jurisdicción. */
 function enlacePJN(r){
   var m=/^\s*(\d+)\s*\/\s*(\d{4}|\d{2})(?!\d)/.exec(r.nro||''), j=String(r.juz||'').trim(); if(!m) return '';
   var an=+m[2]; if(an<100) an+=an<=new Date().getFullYear()%100?2000:1900;
-  var c=/^\d+$/.test(j)?1:/^t\s*\d+$/i.test(j)?7:/com/i.test(j)?10:0;
+  var c=/^\d+$/.test(j)?1:/^t\s*\d+$/i.test(j)?7:/com|^c\s*\d+$/i.test(j)?10:/^cc\s*\d+$/i.test(j)?9:0;
   var u='https://scw-beta.pjn.gov.ar/consulta?t=0'+(c?'&c='+c:'')+'&n='+(+m[1])+'&a='+an;
   return '<a class="pjn" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" title="Abrir en el PJN" aria-label="Abrir '+esc(m[1]+'/'+m[2])+' en el PJN">'+IC_PJN+'</a>';
 }

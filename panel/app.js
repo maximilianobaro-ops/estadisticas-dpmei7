@@ -272,7 +272,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=65"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=66"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -658,7 +658,7 @@ function estadoX(f) {
 }
 function linkPJN(f) {
   if (!f.p) return '';
-  var j = f.juz.trim(), c = /^\d+$/.test(j) ? 1 : /^t\s*\d+$/i.test(j) ? 7 : /com/i.test(j) ? 10 : 0; // Civil, Trabajo o Comercial, igual que en Despacho
+  var j = f.juz.trim(), c = /^\d+$/.test(j) ? 1 : /^t\s*\d+$/i.test(j) ? 7 : /com|^c\s*\d+$/i.test(j) ? 10 : /^cc\s*\d+$/i.test(j) ? 9 : 0; // Civil, Trabajo, Comercial o Criminal y Correccional, igual que en Despacho
   return '<a class="pjn-x" href="https://scw-beta.pjn.gov.ar/consulta?t=0' + (c ? '&amp;c=' + c : '') + '&amp;n=' + f.p.num + '&amp;a=' + f.p.anio + '" target="_blank" rel="noopener noreferrer" title="Abrir en el PJN" aria-label="Abrir ' + esc(f.nro) + ' en el PJN">' + icono('pjn') + '</a>';
 }
 function listaX() {
