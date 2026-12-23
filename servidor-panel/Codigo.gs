@@ -551,14 +551,20 @@ function guardarMarca_(ctx, hoy, prueba, sacar) {
   PropertiesService.getScriptProperties().setProperty('marcas_' + ctx.persona.ID, JSON.stringify({ dia: hoy, l: l.slice(-500) }));
 }
 /**
- * b: { fila, clave, marca, deshacer }. Escribe en "Pase Mesa" (columna J) la fecha del día o, con marca "observado", la palabra "Observado";
+ * b: { fila, clave, marca, deshacer }, o { varias: [los mismos datos de cada una] }. Escribe en "Pase Mesa" (columna J) la fecha del día o, con marca "observado", la palabra "Observado";
  * solo si está vacía, y vuelve a leer para confirmar.
  * "deshacer" es el comprobante que devolvió la marca: vacía la celda si todavía tiene lo mismo, el mismo día y la misma persona.
  */
 function marcarFirmado_(ctx, b) {
   var id = PropertiesService.getScriptProperties().getProperty('ingresosId');
   if (!id || !puedeFirmar_(ctx)) throw aviso_('No tenés habilitado marcar expedientes como firmados u observados.');
-  return firmarEn_(ctx, id, b);
+  if (!Array.isArray(b.varias)) return firmarEn_(ctx, id, b);
+  // Varias vistas del mismo expediente: cada una se controla por separado y, si alguna no se puede, las demás quedan hechas.
+  if (!b.varias.length || b.varias.length > 20) throw aviso_('Se pueden marcar hasta 20 juntas.');
+  return { varias: b.varias.map(function (x) {
+    try { return firmarEn_(ctx, id, x || {}); }
+    catch (e) { if (!e.publico) console.error(e.stack || e); return { error: e.publico ? e.message : 'No se pudo guardar. Probá de nuevo.' }; }
+  }) };
 }
 function firmarEn_(ctx, id, b) {
   var clave = String(b.clave || ''), hoy = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');

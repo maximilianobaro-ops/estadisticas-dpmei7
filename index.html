@@ -143,6 +143,7 @@ td{padding:7px 10px;border-bottom:1px solid var(--line2);text-align:right;white-
 tr:hover td{background:rgba(37,125,224,.05)}
 .copiar{border:0;background:none;color:var(--ink3);cursor:pointer;padding:3px 5px;margin-left:3px;border-radius:6px;vertical-align:middle;line-height:0}.copiar:hover{color:var(--ink);background:var(--h1)}.copiar.ok{color:#1e8e3e}
 td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align:left}.pjn{display:inline-block;color:var(--s1);padding:4px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.pjn:hover{background:var(--h1)}td.c-pjn{white-space:nowrap}.firmar{border:0;background:none;color:var(--good-ink);cursor:pointer;padding:3px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.firmar:hover{background:var(--good-bg)}.con-ic{display:flex;align-items:center;justify-content:space-between;gap:4px}.firmar.observado{color:var(--warn-ink)}.firmar.observado:hover{background:var(--warn-bg)}.firmar.des{color:var(--ink2)}.firmar.des:hover{background:var(--line2)}
+.varias{width:min(460px,calc(100vw - 24px));padding:20px 22px;border:1px solid var(--line2);border-radius:14px;background:var(--card);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.35)}.varias::backdrop{background:rgba(0,0,0,.45)}.varias h3{margin:0 0 4px;font-size:17px}.varias ul{list-style:none;margin:12px 0;padding:0;border-top:1px solid var(--line2)}.varias li{padding:9px 0;border-bottom:1px solid var(--line2);font-size:13.5px}.varias li small{color:var(--ink2)}.varias p{margin:0 0 12px;color:var(--ink2);font-size:13px}.varias .pie-v{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}.varias .pie-v button{height:38px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}.varias .pie-v .si{background:var(--navy);border-color:var(--s1);color:#fff}
 .nota-firma{position:fixed;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:10px;background:var(--navy);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13.5px}.nota-firma[hidden]{display:none}.nota-firma button{border:0;background:none;color:var(--gold-soft);font:inherit;font-weight:700;cursor:pointer;padding:4px 6px;text-decoration:underline}.pjn:focus-visible{outline:2px solid var(--s1)}.copiar{margin-top:-4px;margin-bottom:-2px}
 @media(min-width:761px){table.lf th,table.lf td{padding-left:6px;padding-right:6px}table.lf td.car{min-width:158px}table.lc th,table.lc td{padding-left:4px;padding-right:4px}table.lc td.car{min-width:126px}table.lf .c-pjn{padding-left:2px;padding-right:0}}
 @media(max-width:879px){.tab-ic{display:none}}
@@ -315,6 +316,7 @@ html,body{overflow-x:hidden}
 <main class="cuerpo" id="cuerpo"><div class="cargando">Cargando datos de la planilla…</div></main>
 <div class="pie" id="pie"></div>
 <div class="tip" id="tip"></div>
+<dialog class="varias" id="varias" aria-labelledby="variasT"></dialog>
 <div class="nota-firma" id="notaFirma" role="status" hidden></div>
 
 <script>
@@ -805,24 +807,53 @@ function botonFirma(r,m0){
 }
 function conBoton(t,b){ return b ? '<span class="con-ic"><span>'+t+'</span>'+b+'</span>' : t; }
 var FIRMANDO=false;
-function marcarFirma(i,m){
-  var r=F[i], des=m==='des', x=r&&((des?D.deshacer:D.firmar)||{})[i]; if(!x||FIRMANDO) return; FIRMANDO=true;
-  document.querySelectorAll('[data-firmar="'+i+'"][data-marca="'+m+'"]').forEach(function(b){ b.classList.add('girando'); });
-  parent.panelFirmar(des?{fila:x[0],clave:x[1],deshacer:x[2],marca:r.obs?'observado':'firmado'}:{fila:x[0],clave:x[1],marca:m}).then(function(d){
-    FIRMANDO=false; var a=F[i];
-    if(!a||a.nro!==r.nro||a.juz!==r.juz||a.ing!==r.ing){ pedirDatos(true); return; } // la lista se actualizó mientras tanto
-    D.firmar=D.firmar||{}; D.deshacer=D.deshacer||{};
-    if(des){ D.filas[i][7]=null; delete D.deshacer[i]; D.firmar[i]=[d.fila,d.clave]; }
-    else { D.filas[i][7]=m==='observado'?-1:deIso(d.hoy); delete D.firmar[i]; D.deshacer[i]=[d.fila,d.clave,d.deshacer]; }
+/** Si el expediente tiene otras vistas que también puede marcar, pregunta antes: todas o solo esa. */
+function pedirFirma(i,m){
+  var r=F[i], otras=m==='des'||!r||!r.vistas?[]:r.vistas.filter(function(x){ return x!==r&&(D.firmar||{})[x.i]; });
+  if(!otras.length){ marcarFirma([i],m); return; }
+  if(FIRMANDO||!D.firmar[i]) return;
+  var l=[r].concat(otras).sort(function(a,b){ return a.ing-b.ing; }), n=l.length, resto=r.vistas.filter(function(x){ return !(D.firmar||{})[x.i]; }), d=$('varias');
+  var claves=l.map(function(x){ return D.firmar[x.i]; }), esta=[D.firmar[i]], obs=m==='observado';
+  d.innerHTML='<h3 id="variasT">'+esc(r.nro)+' tiene '+n+' vistas a tu firma</h3><p>'+(obs?'¿Observás':'¿Marcás como firmadas')+' todas juntas?</p><ul>'+l.map(function(x){
+      return '<li>'+(x===r?'<b>':'')+'Ingreso '+fmt(x.ing)+(x===r?'</b> · la que tocaste':'')+'<br><small>Jdo. '+esc(x.juz)+' · '+esc(x.desp)+(x.vence!=null?' · Vence '+fmt(x.vence):'')+'</small></li>'; }).join('')+'</ul>'+
+    (resto.length?'<p>'+(resto.length===1?'Hay otra que no se marca: ':'Hay otras '+resto.length+' que no se marcan: ')+resto.map(function(x){ return esc(x.estado)+' ('+esc(x.estado==='A la firma'||x.estado==='Pase a mesa'?x.destino||x.desp:x.desp)+')'; }).join(', ')+'.</p>':'')+
+    '<div class="pie-v"><button type="button" data-n="">Cancelar</button><button type="button" data-n="1">Solo esta</button><button type="button" class="si" data-n="todas">'+(obs?'Observar':'Firmar')+' las '+n+'</button></div>';
+  d.onclick=function(e){
+    var b=e.target.closest('[data-n]'); if(!b){ if(e.target===d) d.close(); return; }
+    d.close(); if(!b.dataset.n) return;
+    // la lista pudo actualizarse con el mensaje abierto: se las busca de nuevo por fila y contenido
+    var q=b.dataset.n==='1'?esta:claves, is=q.map(function(c){ return Object.keys(D.firmar||{}).filter(function(k){ return D.firmar[k][0]===c[0]&&D.firmar[k][1]===c[1]; })[0]; });
+    if(is.some(function(k){ return k===undefined; })){ notaFirma('La lista cambió mientras tanto. Revisala y volvé a marcar.'); return; }
+    marcarFirma(is.map(Number),m);
+  };
+  d.showModal(); d.querySelector('.si').focus();
+}
+/** is: posiciones en F de lo que se marca o se deshace. */
+function marcarFirma(is,m){
+  var des=m==='des', de=(des?D.deshacer:D.firmar)||{}, l=is.filter(function(i){ return F[i]&&de[i]; }).map(function(i){ return {i:i,r:F[i],x:de[i]}; }); if(!l.length||FIRMANDO) return; FIRMANDO=true;
+  l.forEach(function(q){ document.querySelectorAll('[data-firmar="'+q.i+'"][data-marca="'+m+'"]').forEach(function(b){ b.classList.add('girando'); }); });
+  var ps=l.map(function(q){ return des?{fila:q.x[0],clave:q.x[1],deshacer:q.x[2],marca:q.r.obs?'observado':'firmado'}:{fila:q.x[0],clave:q.x[1],marca:m}; }), nro=esc(l[0].r.nro);
+  parent.panelFirmar(ps.length>1?{varias:ps}:ps[0]).then(function(d){
+    FIRMANDO=false; var rs=d.varias||[d];
+    if(l.some(function(q){ var a=F[q.i]; return !a||a.nro!==q.r.nro||a.juz!==q.r.juz||a.ing!==q.r.ing; })){ pedirDatos(true); return; } // la lista se actualizó mientras tanto
+    D.firmar=D.firmar||{}; D.deshacer=D.deshacer||{}; var bien=[], mal=[];
+    l.forEach(function(q,n){
+      var y=rs[n], i=q.i; if(!y||y.error){ mal.push(y&&y.error||'No se pudo guardar.'); return; }
+      bien.push(i);
+      if(des){ D.filas[i][7]=null; delete D.deshacer[i]; D.firmar[i]=[y.fila,y.clave]; }
+      else { D.filas[i][7]=m==='observado'?-1:deIso(y.hoy); delete D.firmar[i]; D.deshacer[i]=[y.fila,y.clave,y.deshacer]; }
+    });
     var leido=D._leido; iniciar(D,true); D._leido=leido;
-    if(des) notaFirma(esc(r.nro)+' volvió a la firma.'); else notaFirma(esc(r.nro)+(m==='observado'?' observado. Vuelve al despachante.':' firmado. Pase a Mesa: '+fmt(deIso(d.hoy))+'.'),i);
+    var k=bien.length, v=k>1, t=!k?'':des?(v?': '+k+' vistas volvieron a la firma.':' volvió a la firma.'):m==='observado'?(v?': '+k+' vistas observadas. Vuelven al despachante.':' observado. Vuelve al despachante.'):(v?': '+k+' vistas firmadas':' firmado')+'. Pase a Mesa: '+fmt(deIso(rs.filter(function(y){ return y&&y.hoy; })[0].hoy))+'.';
+    notaFirma((k?nro+t:'')+(mal.length?' '+(k?(mal.length===1?'Una no se pudo: ':mal.length+' no se pudieron: '):'')+esc(mal[0]):''),des||!k?null:bien);
+    if(mal.length) pedirDatos(true);
   }).catch(function(e){ FIRMANDO=false; if(e.reingresar) return; notaFirma(esc(e.message)); if(e.conflicto) pedirDatos(true); else render(); });
 }
-function notaFirma(h,i){
-  var n=$('notaFirma'); n.innerHTML='<span>'+h+'</span>'+(i!=null?'<button type="button" data-firmar="'+i+'" data-marca="des">Deshacer</button>':''); n.hidden=false;
-  clearTimeout(notaFirma.t); notaFirma.t=setTimeout(function(){ n.hidden=true; },i!=null?12000:7000);
+function notaFirma(h,is){
+  var n=$('notaFirma'); n.innerHTML='<span>'+h+'</span>'+(is?'<button type="button" data-deshacer="'+is.join()+'">Deshacer</button>':''); n.hidden=false;
+  clearTimeout(notaFirma.t); notaFirma.t=setTimeout(function(){ n.hidden=true; },is?12000:7000);
 }
-$('notaFirma').addEventListener('click',function(e){ var b=e.target.closest('[data-firmar]'); if(b){ $('notaFirma').hidden=true; marcarFirma(+b.dataset.firmar,b.dataset.marca); } });
+$('notaFirma').addEventListener('click',function(e){ var b=e.target.closest('[data-deshacer]'); if(b){ $('notaFirma').hidden=true; marcarFirma(b.dataset.deshacer.split(',').map(Number),'des'); } });
 var IC_FIRMAR='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"></path><path d="M5 16l1-4L16.5 1.8l3 3L9 15z" transform="translate(0 .7)"></path></svg>',
   IC_OBSERVAR='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12h-9l-5 4v-4H4zM12 7.2v3.4M12 13v.1"></path></svg>',
   IC_DESHACER='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"></path></svg>';
@@ -961,7 +992,7 @@ $('btnFiltros').addEventListener('click',function(){ document.querySelector('.fi
 document.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(!b) return; st.vista=b.dataset.v; st.limite=200; if(SECC==='firma'&&EN) local(CLAVE_PART,st.vista==='partido'?'1':null); render(); });
 $('cuerpo').addEventListener('click',function(e){
   var bv=e.target.closest('[data-vistas]'); if(bv){ st.buscar=st.buscar===bv.dataset.vistas?'':bv.dataset.vistas; st.estado=st.buscar?'todos':EN.estado; st.limite=200; render(); return; }
-  var bf=e.target.closest('[data-firmar]'); if(bf){ marcarFirma(+bf.dataset.firmar,bf.dataset.marca); return; }
+  var bf=e.target.closest('[data-firmar]'); if(bf){ pedirFirma(+bf.dataset.firmar,bf.dataset.marca); return; }
   var bc=e.target.closest('[data-copiar]'); if(bc){ copiar(bc); return; }
   var fr=e.target.closest('[data-rev]');
   if(fr){ var rv=fr.dataset.rev, boton=!!e.target.closest('.nomrev'), hm=!!e.target.closest('.hm'); st.rev=vistaActual()==='partido'&&st.rev===valorRev(rv)?'':valorRev(rv); $('fRevisor').value=st.rev; st.limite=200; if(vistaActual()!=='partido') st.vista='pendientes'; tip(e,null); render(); scrollTo(0,0);
