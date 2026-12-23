@@ -90,7 +90,30 @@ function avisarCon(t, boton, fn) {
 }
 
 /* ===== Servidor ===== */
-function pedir(accion, datos) {
+/* Mientras se guarda: cartel abajo, línea en movimiento arriba y ruedita en lo que se tocó. Las que ya muestran su propio avance no están en la lista. */
+var GUARDAN = { firmar: 1, enviar: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, borrarRol: 1, guardarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1 };
+var guardandose = 0, relojG, tocado = null;
+document.addEventListener('click', function (e) { tocado = e.target.closest && e.target.closest('button'); }, true);
+document.addEventListener('change', function (e) { tocado = e.target; }, true);
+function empiezaGuardar(texto) {
+  guardandose++;
+  var c = $('guardando'), f = !$('capa').hidden && $('capa').querySelector('[type=submit]'), b = f && !(tocado && tocado.isConnected && tocado.closest('#capa .pie')) ? f : tocado;
+  if (b && b.isConnected && b.tagName === 'SELECT') b = b.closest('.va') || b;
+  if (b && b.isConnected) b.classList.add('guarda');
+  c.lastChild.textContent = texto || 'Guardando…'; c.hidden = false; $('nota').hidden = true; document.body.classList.add('guardando');
+  clearTimeout(relojG); relojG = setTimeout(function () { c.lastChild.textContent = 'Sigue guardando. Esperá un momento…'; }, 6000);
+  return function () {
+    if (b) b.classList.remove('guarda');
+    if (--guardandose) return;
+    clearTimeout(relojG); c.hidden = true; document.body.classList.remove('guardando');
+  };
+}
+function pedir(accion, datos, texto) {
+  if (!GUARDAN[accion]) return mandarPedido(accion, datos);
+  var termina = empiezaGuardar(texto);
+  return mandarPedido(accion, datos).then(function (d) { termina(); return d; }, function (e) { termina(); throw e; });
+}
+function mandarPedido(accion, datos) {
   var cuerpo = Object.assign({ accion: accion }, datos || {});
   if (!cuerpo.token) cuerpo.sesion = guardado(CLAVE);
   return fetch(window.PANEL.API_URL, { method: 'POST', body: JSON.stringify(cuerpo) })
@@ -249,7 +272,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=64"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=65"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -260,9 +283,9 @@ window.panelDatos = function (id, releer) {
 /** Audiencias para la solapa de Estadísticas. */
 window.panelAudiencias = function () { return pedir('audienciasNumeros', {}); };
 /** Marca un expediente como firmado u observado, o lo deshace. */
-window.panelFirmar = function (x) { return pedir('firmar', x); };
+window.panelFirmar = function (x, texto) { tocado = null; return pedir('firmar', x, texto); };
 /** Pasa un expediente a la firma, o lo deshace. */
-window.panelEnviar = function (x) { return pedir('enviar', x); };
+window.panelEnviar = function (x, texto) { tocado = null; return pedir('enviar', x, texto); };
 /** Si esa persona está hoy de licencia, hasta cuándo ("" = hasta nuevo aviso); si no, null. */
 window.panelDeLicencia = function (alias) {
   var hoy = hoyIso(), l = (perfil && perfil.licencias || []).filter(function (x) { return x.alias === alias && x.Desde <= hoy && (!x.Hasta || x.Hasta >= hoy); })[0];
@@ -723,7 +746,7 @@ function formularioX(d) {
   function guardar() {
     mandar({ fila: d.fila, id: d.id, antes: v, cambios: cambios }, 'Guardando…', function (r) {
       avisarCon('Guardado en la planilla.', 'Deshacer', function () {
-        avisar('Deshaciendo…'); pedir('guardarExpediente', { fila: r.fila, id: r.id, valores: r.valores, deshacer: true }).then(function () { avisar('Listo, quedó como estaba.'); if (perfil) pedirX(true); }).catch(function (e) { if (!e.reingresar) avisar(e.message); });
+        pedir('guardarExpediente', { fila: r.fila, id: r.id, valores: r.valores, deshacer: true }, 'Deshaciendo…').then(function () { avisar('Listo, quedó como estaba.'); if (perfil) pedirX(true); }).catch(function (e) { if (!e.reingresar) avisar(e.message); });
       });
     });
   }
