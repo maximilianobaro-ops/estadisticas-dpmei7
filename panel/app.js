@@ -206,7 +206,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=50"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=51"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -556,9 +556,9 @@ function listaX() {
     return '<tr data-i="' + f.i + '"' + (ab ? ' class="ab"' : '') + '><td class="x-pjn">' + linkPJN(f) + '</td><td class="x-ing">' + fecha(f.fIng) + '</td><td class="x-juz">' + esc(f.juz) + '</td><td class="x-nro"><button type="button" class="abrir-x" aria-expanded="' + ab + '" title="Ver el recorrido">' + (esc(f.nro) || 'sin número') + '</button>' +
       (f.nro ? '<button type="button" class="copiar-x" data-c="' + esc(f.nro.replace(/\s+/g, '')) + '" title="Copiar el número" aria-label="Copiar ' + esc(f.nro) + '">' + icono('copiar') + '</button>' : '') + '</td><td class="x-car">' + esc(f.car) + (g.length > 1 ? ' <span class="pill veces">' + g.length + ' ingresos</span>' : '') + '</td><td class="x-des">' + esc(f.desp) + '</td>' +
       '<td class="x-ven' + (f.vencido ? ' mal' : '') + '">' + fecha(f.fVence) + '</td><td class="x-est">' + estadoX(f) + '</td></tr>' +
-      (ab ? '<tr class="rec-x"><td colspan="8"><div class="rec"><b>' + (g.length > 1 ? 'Los ' + g.length + ' ingresos de ' + esc(f.nro) : 'Recorrido de ' + esc(f.nro)) + '</b><table><thead><tr><th>Ingreso</th><th>Juz.</th><th>Despacha</th><th>Vence</th><th>A firmar</th><th>Destino</th><th>Pase a Mesa</th><th>PJN</th></tr></thead><tbody>' + g.map(function (y) {
+      (ab ? '<tr class="rec-x"><td colspan="8"><div class="rec"><b>' + (g.length > 1 ? 'Los ' + g.length + ' ingresos de ' + esc(f.nro) : 'Recorrido de ' + esc(f.nro)) + '</b><table><thead><tr><th>Ingreso</th><th>Juz.</th><th>Despacha</th><th>Vence</th><th>A firmar</th><th>Destino</th><th>Pase a Mesa</th><th>PJN</th><th>Estado</th></tr></thead><tbody>' + g.map(function (y) {
         function c(t, v) { return '<td data-t="' + t + '">' + (v || '–') + '</td>'; }
-        return '<tr' + (y === f && g.length > 1 ? ' class="este"' : '') + '>' + c('Ingreso', fecha(y.fIng)) + c('Juz.', esc(y.juz)) + c('Despacha', esc(y.desp)) + c('Vence', fecha(y.fVence)) + c('A firmar', fecha(y.fFirma)) + c('Destino', esc(y.destino)) + c('Pase a Mesa', y.pase === -1 ? 'Observado' : y.pase === -2 ? 'Sí, sin fecha' : fecha(y.fPase)) + c('PJN', fecha(y.fPjn)) + '</tr>';
+        return '<tr' + (y === f && g.length > 1 ? ' class="este"' : '') + '>' + c('Ingreso', fecha(y.fIng)) + c('Juz.', esc(y.juz)) + c('Despacha', esc(y.desp)) + c('Vence', fecha(y.fVence)) + c('A firmar', fecha(y.fFirma)) + c('Destino', esc(y.destino)) + c('Pase a Mesa', y.pase === -1 ? 'Observado' : y.pase === -2 ? 'Sí, sin fecha' : fecha(y.fPase)) + c('PJN', fecha(y.fPjn)) + '<td class="rec-est">' + estadoX(y) + '</td></tr>';
       }).join('') + '</tbody></table></div></td></tr>' : '');
   }).join('') + '</tbody></table></div>' + (l.length > x.limite ? '<button type="button" class="btn" id="masX">Mostrar más (' + (l.length - x.limite).toLocaleString('es-AR') + ' restantes)</button>' : '');
 }
