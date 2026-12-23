@@ -318,9 +318,9 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .compacta .motivo.mal{margin:2px 0 0;font-size:12px;flex-basis:100%}
 }
 @media screen and (max-width:760px){
-  #compactaA{flex:1}.corte{display:block;flex:0 0 100%;height:0}.corte~:not(.filtros){margin-top:-12px}.compacta .corte~:not(.filtros){margin-top:-7px}.compacta .hora .lugar+.lugar{display:inline-block;margin-left:0}.compacta .hora .lugar:has(+.lugar){margin-right:6px}#compactaA~.semana{flex:1;text-align:center}
-  .compacta .banda{padding:7px 10px;gap:6px}.compacta .banda .est-b{flex-basis:100%;font-size:12.5px}.compacta .banda .btn{padding:0 6px;font-size:12.5px}
-  .compacta .fila-h{gap:7px}.compacta .fila-h .filtros{display:grid;grid-template-columns:1fr 1fr;gap:7px}.compacta .fila-h .filtros select{min-width:0;font-size:13.5px}
+  #compactaA{flex:1}.corte{display:block;flex:0 0 100%;height:0}.corte~:not(.filtros){margin-top:-7px}.compacta .hora .lugar+.lugar{display:inline-block;margin-left:0}.compacta .hora .lugar:has(+.lugar){margin-right:6px}.corte~.semana{flex:1;text-align:center}
+  .pag-a .banda{padding:7px 10px;gap:6px;margin-bottom:8px}.pag-a .banda .est-b{flex-basis:100%;font-size:12.5px}.pag-a .banda .btn{padding:0 6px;font-size:12.5px}
+  .pag-a .fila-h{gap:7px;margin-bottom:7px}.pag-a .fila-h .filtros{display:grid;grid-template-columns:1fr 1fr;gap:7px}.pag-a .fila-h .filtros select{min-width:0;font-size:13.5px}.pag-a .resumen-a{margin-bottom:7px}.pag-a .modos:has(+.corte){flex:1}
   .compacta .aud{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:8px 10px;align-items:start}.compacta .cuerpo-a{grid-column:1/-1;grid-row:2}.compacta .quien-a{grid-column:2;grid-row:1;margin:0;width:124px}
   .compacta .quien-a:has(.propuesta),.compacta .quien-a:has(.mal){grid-column:1/-1;grid-row:3;width:auto}
   .compacta .hora .pill,.compacta .hora .juz{margin-left:5px}.compacta .va select{min-height:32px}.compacta .va.propuesta+select{width:34px;height:34px}

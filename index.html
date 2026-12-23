@@ -283,6 +283,7 @@ html,body{overflow-x:hidden}
   thead{display:table-header-group}tr{break-inside:avoid}th{position:static}table.lp th,table.lp td{padding:5px 6px;font-size:11.5px}table.lp td.car{min-width:0;max-width:none;width:45%}
 }
 @media print and (orientation:portrait){.en-panel table.lp th,.en-panel table.lp td{padding:4px 3px;font-size:10px;letter-spacing:0}.en-panel table.lp th{font-size:8.5px}.en-panel table.lp td .pill,.en-panel table.lp .atraso{font-size:9.5px;padding-left:4px;padding-right:4px}.en-panel table.lp td.car{min-width:130px;width:auto}}
+.en-audiencias .f-rev,.en-audiencias .pie{display:none}
 </style>
 </head>
 <body>
@@ -304,6 +305,7 @@ html,body{overflow-x:hidden}
   <button class="tab" data-v="despacho" role="tab">Despacho</button>
   <button class="tab" data-v="firma" role="tab">Revisión y firma</button>
   <button class="tab" data-v="pendientes" role="tab">Pendientes y vencidos</button>
+  <button class="tab" data-v="audiencias" role="tab" hidden>Audiencias</button>
 </nav>
 
 <div class="filtros">
@@ -318,7 +320,7 @@ html,body{overflow-x:hidden}
   <span id="rangoInputs" style="display:none">
     <input type="date" id="desde"> – <input type="date" id="hasta">
   </span>
-  <label class="fx">Revisor <select id="fRevisor"></select></label>
+  <label class="fx f-rev">Revisor <select id="fRevisor"></select></label>
   <label class="fx">Despachante <select id="fDesp"></select></label>
   <label class="fx">Fuero <select id="fFuero"><option value="">Todos</option><option>Familia</option><option>Patrimonial</option><option>Otros</option></select></label>
   <label class="fx">Juzgado <select id="fJuz"></select></label>
@@ -356,7 +358,7 @@ var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', fuero:'', juz:'', v
 var PANELES = {
   despacho: { vistas:{ pendientes:'Pendientes', despacho:'Rendimiento' }, estado:'Sin despacho', estados:['Sin despacho','Falta destino','Observado'] },
   firma: { vistas:{ pendientes:'Expedientes', firma:'Rendimiento' }, estado:'A la firma', estados:['A la firma','Observado','Pase a mesa'] },
-  estadisticas: { vistas:{ resumen:'Resumen', ingresos:'Ingresos', pendientes:'Pendientes y vencidos' }, estado:'vencidos' }
+  estadisticas: { vistas:{ resumen:'Resumen', ingresos:'Ingresos', pendientes:'Pendientes y vencidos', audiencias:'Audiencias' }, estado:'vencidos' }
 };
 var SECC = (/[?&]panel=(\w+)/.exec(location.search)||[])[1], EN = null,
     LISTA = SECC==='despacho' || SECC==='firma'; // listas de trabajo, con vista partida
@@ -417,6 +419,7 @@ function ingresar(){
   google.accounts.id.prompt();
 }
 function pedirDatos(silencioso){
+  AUD_VENCE=true; // se vuelve a leer si la solapa está a la vista
   if (!silencioso){ devolverFiltros(); $('cuerpo').innerHTML='<div class="cargando">Cargando datos de la planilla…</div>'; }
   else $('recargar').classList.add('girando');
   if (EN){
@@ -594,10 +597,11 @@ function repartirFiltros(){
 }
 function render(){
   if (!D) return;
+  document.body.classList.toggle('en-audiencias',st.vista==='audiencias');
   var foco=document.activeElement; devolverFiltros();
-  var P=periodo();
+  var P=st.vista==='audiencias'?periodoAud():periodo();
   var R=filtrar();
-  var filtros=[st.rev&&('revisor '+st.rev.replace('=','')),st.desp&&('despachante '+st.desp),st.fuero&&('fuero '+st.fuero),st.juz&&('Jdo. '+st.juz)].filter(Boolean);
+  var filtros=[st.rev&&st.vista!=='audiencias'&&('revisor '+st.rev.replace('=','')),st.desp&&('despachante '+st.desp),st.fuero&&('fuero '+st.fuero),st.juz&&('Jdo. '+st.juz)].filter(Boolean);
   $('btnFiltros').textContent='Filtros'+(filtros.length?' ('+filtros.length+')':'');
   $('periodo').title=P.t;
   $('rangoTxt').innerHTML='<b>'+esc(P.t)+'</b>'+(filtros.length?' · '+esc(filtros.join(' · ')):'');
@@ -609,6 +613,7 @@ function render(){
   else if (st.vista==='ingresos') h=vIngresos(R,P);
   else if (st.vista==='despacho') h=vDespacho(R,P);
   else if (st.vista==='firma') h=vFirma(R,P);
+  else if (st.vista==='audiencias') h=vAudiencias(P);
   else h=vPendientes(R,P);
   $('cuerpo').innerHTML=h;
   dibujar();
@@ -713,6 +718,70 @@ function serieDiaria(R,P){
   if (enP.length<10){ enP=dias.slice(-15); ext=true; }
   var ci=cuenta(R,function(r){return r.ing;}), ce=cuenta(R,function(r){return r.pjn;});
   return {dias:enP,ext:ext,ing:enP.map(function(d){return ci[d]||0;}),egr:enP.map(function(d){return ce[d]||0;})};
+}
+
+/* --- Audiencias: solo dentro del panel, que trae los datos --- */
+var AUD=null, AUD_PIDE=false, AUD_VENCE=true;
+var MOTIVOS=[ // sobre el objeto y, si no alcanza, la carátula; vale el primero que coincide
+  ['Escucha (art. 12 CDN)',/\b12\b[^.;]{0,12}\bcdn\b/],
+  ['Control de legalidad',/\b40\b.{0,8}\b(ley )?26\.?061|control de legal/],
+  ['Violencia (ley 24.417)',/24\.?417|\bdvf\b|violencia/],
+  ['Capacidad y salud mental',/\b(35|40|42)\b.{0,8}\bccc|capacidad|evaluacion art/],
+  ['Guarda y adopción',/\b(609|613|614|617)\b|guarda|adopcion/],
+  ['Alimentos (639 y 640)',/\b(639|640)\b/],
+  ['Conciliación (art. 36)',/\b36\b.{0,8}\bcpcc/],
+  ['Preliminar (art. 360)',/\b360\b/]
+];
+function motivoAud(o,c){ var q=[o,c].map(function(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }), i, k;
+  for(k=0;k<2;k++) for(i=0;i<MOTIVOS.length;i++) if(MOTIVOS[i][1].test(q[k])) return MOTIVOS[i][0];
+  return 'Otras'; }
+function traerAud(){
+  if(AUD_PIDE) return; AUD_PIDE=true; AUD_VENCE=false;
+  parent.panelAudiencias().then(function(r){
+    AUD=r.filas.map(function(f){ return {dia:deIso(f[0]),hora:f[1],juz:f[2],mod:f[3]||'Sin dato',motivo:f[3]==='Entrevista'?'Entrevista en Defensoría':motivoAud(f[5],f[4]),desp:f[6],quien:f[7],fuero:fueroDe(f[2])}; }).filter(function(a){ return a.dia!=null && a.dia<=HOY; });
+    AUD.todas=r.todas;
+  }).catch(function(e){ if(AUD&&AUD.length) return; AUD=[]; AUD.error=e.message; AUD_VENCE=true; }).then(function(){ AUD_PIDE=false; if(st.vista==='audiencias') render(); });
+}
+/* El período se cuenta sobre los días con audiencias, no sobre los ingresos. */
+function periodoAud(){
+  if(!AUD||!AUD.length) return periodo();
+  var u=ULT, m=MIN, ds=AUD.map(function(a){return a.dia;}), P;
+  ULT=Math.max.apply(null,ds); MIN=Math.min.apply(null,ds);
+  try { P=periodo(); if(st.p==='todo') P.t='Desde el '+fmt(MIN); } finally { ULT=u; MIN=m; }
+  return P;
+}
+function vAudiencias(P){
+  if(AUD_VENCE&&!(AUD&&AUD.error)) traerAud();
+  if(!AUD){ return '<div class="cargando">Leyendo las audiencias…</div>'; }
+  if(AUD.error) return '<div class="card"><div class="vacio">No se pudieron leer las audiencias: '+esc(AUD.error)+'</div></div>';
+  var A=AUD.filter(function(a){ return en(a.dia,P) && (!st.desp||a.desp===st.desp) && (!st.fuero||a.fuero===st.fuero) && (!st.juz||a.juz===st.juz); });
+  if(!A.length) return '<div class="card"><div class="vacio">Sin audiencias en el período con estos filtros.</div></div>';
+  var no=A.filter(function(a){return a.quien==='NO';}).length, V=A.filter(function(a){return a.quien&&a.quien!=='NO';}), sin=A.length-no-V.length, dias=Object.keys(cuenta(A,function(a){return a.dia;})).map(Number).sort(function(a,b){return a-b;});
+  function son(m){ return A.filter(function(a){return a.mod===m;}).length; }
+  function lista(k,l){ return ordenar(cuenta(l||A,k)).map(function(x){return {k:x.k,v:x.v};}); }
+  var pre=son('Presencial'), vir=son('Virtual'), mix=son('Mixta'), ent=son('Entrevista');
+  var h='<div class="kpis">'+kpi('Audiencias',nf(A.length),dias.length>1?String(Math.round(A.length*10/dias.length)/10).replace('.',',')+' por día, en '+dias.length+' días':esc(P.t))+
+    kpi('Con asistencia',nf(V.length),pc(V.length,A.length)+(sin?' · '+nf(sin)+' sin asignar':''),'good')+
+    kpi('No fuimos',nf(no),pc(no,A.length),no?'warn':'')+
+    kpi('Presenciales',nf(pre),pc(pre,A.length)+(mix?' · además, '+nf(mix)+' mixta'+(mix===1?'':'s'):''))+
+    kpi('Virtuales',nf(vir),pc(vir,A.length)+(ent?' · además, '+nf(ent)+' entrevista'+(ent===1?'':'s'):''),'gold')+'</div>';
+  // Quién fue
+  var per={}; V.forEach(function(a){ a.quien.split(' y ').forEach(function(q){ var o=per[q]=per[q]||{k:q,t:0,p:0,v:0,e:0,d:{}}; o.t++; if(a.mod==='Virtual')o.v++; else if(a.mod==='Entrevista')o.e++; else o.p++; o.d[a.dia]=1; }); });
+  var L=Object.keys(per).map(function(k){return per[k];}).sort(function(a,b){return b.t-a.t;});
+  h+='<div class="grid g2"><div class="card"><h3>Quién fue</h3><div class="nota">Según el reparto cargado. La mixta cuenta como presencial.</div><div class="tabla-wrap"><table><thead><tr><th>Persona</th><th>Total</th><th>%</th><th>Presencial</th><th>Virtual</th><th>Entrevistas</th><th>Días</th></tr></thead><tbody>'+
+    L.map(function(o){ return '<tr><td>'+esc(o.k)+'</td><td><b>'+nf(o.t)+'</b></td><td>'+pc(o.t,V.length)+'</td><td>'+nf(o.p)+'</td><td>'+nf(o.v)+'</td><td>'+nf(o.e)+'</td><td>'+nf(Object.keys(o.d).length)+'</td></tr>'; }).join('')+'</tbody></table></div></div>';
+  // Por día o, si son muchos, por semana (cada barra lleva la fecha del lunes)
+  var sem=dias.length>25, g=cuenta(A,function(a){ return sem?a.dia-((dow(a.dia)+6)%7):a.dia; }), ks=Object.keys(g).map(Number).sort(function(a,b){return a-b;});
+  h+='<div class="card"><h3>Audiencias por '+(sem?'semana':'día')+'</h3><div class="nota">'+(sem?'Cada barra es una semana, con la fecha del lunes.':'Días con audiencias en el período.')+'</div>'+slot(columnas,{dias:ks,v:ks.map(function(k){return g[k];}),n:'Audiencias'})+'</div></div>';
+  var col={Familia:'var(--s1)',Patrimonial:'var(--s2)',Otros:'var(--s3)'};
+  var pj=ordenar(cuenta(A,function(a){return a.juz;})).map(function(x){return {k:'Jdo. '+x.k,v:x.v,c:col[fueroDe(x.k)],tip:fueroDe(x.k)};}), resto=pj.splice(14);
+  if(resto.length) pj.push({k:'Otros ('+resto.length+' juzg.)',v:resto.reduce(function(s,x){return s+x.v;},0),c:col.Otros,tip:resto.map(function(x){return x.k+': '+x.v;}).join(' · ')});
+  h+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Por motivo</h3><div class="nota">Clasificación por palabras del objeto y, si no alcanza, de la carátula.</div>'+slot(barras,{items:lista(function(a){return a.motivo;}),unidad:'audiencias',total:A.length})+'</div>'+
+    '<div class="card"><h3>Por juzgado</h3><div class="leyenda"><span><i style="background:var(--s1)"></i>Familia</span><span><i style="background:var(--s2)"></i>Patrimonial</span><span><i style="background:var(--s3)"></i>Otros</span></div>'+slot(barras,{items:pj,unidad:'audiencias',total:A.length})+'</div></div>';
+  var hs=lista(function(a){return a.hora&&a.hora.slice(0,2)+' h';}).sort(function(a,b){return a.k<b.k?-1:1;});
+  h+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Por horario</h3><div class="nota">Hora de inicio.</div>'+slot(barras,{items:hs,unidad:'audiencias',total:A.length})+'</div>'+
+    '<div class="card"><h3>Por despachante</h3><div class="nota">Quién lleva el expediente.</div>'+slot(barras,{items:lista(function(a){return a.desp;}),unidad:'audiencias',total:A.length})+'</div></div>';
+  return h;
 }
 
 function vIngresos(R,P){

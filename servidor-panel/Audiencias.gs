@@ -609,3 +609,112 @@ function proximasAudiencias_(ctx) {
   try { return proximasAud_(ctx, leerAud_().lista, Utilities.formatDate(new Date(), TZ_AUD, 'yyyy-MM-dd'), NIVELES.indexOf(s.nivel) >= NIVELES.indexOf('Ver todo')); }
   catch (err) { console.error(err.stack || err); return []; }
 }
+
+/* ----- Números para Estadísticas ----- */
+
+/** Todas las audiencias en forma breve. Con "Lo propio" en Estadísticas, solo las de cada uno. */
+ACCIONES.audienciasNumeros = function (ctx) {
+  exigir_(ctx, 'Estadísticas', 'Lo propio');
+  var nivel = ctx.perfil.secciones.filter(function (s) { return s.seccion === 'Estadísticas'; })[0].nivel, todas = NIVELES.indexOf(nivel) >= NIVELES.indexOf('Ver todo');
+  var porId = {}, nick = {}; ctx.padron.personas.forEach(function (p) { porId[p.ID] = p; });
+  function despachante(t) { // el que lo lleva, con el nombre que usa la planilla de Ingresos y Egresos
+    if (!(t in nick)) { var p = despachanteReal_(ctx.padron, t); nick[t] = p ? p['Nick Despacho'] || p.Alias || p.Nombres : texto_(t.split('/').pop()); }
+    return nick[t];
+  }
+  return {
+    todas: todas,
+    filas: leerAud_().lista.filter(function (a) { return !a.Estado && (todas || esPropia_(ctx, a)); }).map(function (a) {
+      var p = porId[a['ID asignado']];
+      return [a.Fecha, a.Hora, a.Juzgado, a.Modalidad, a['Carátula'], a.Objeto, despachante(a.Despachante), a['ID asignado'] === NO_VAMOS ? NO_VAMOS : p ? p.Alias || p.Nombres : a.Asignado];
+    })
+  };
+};
+
+/* ----- Migración de la Web de audiencias (se ejecuta desde el editor) ----- */
+
+var ORIGEN_WEB = 'web:', ID_AFUERA = 'EX'; // EX = fue alguien que ya no está en el padrón, o fueron dos
+
+/** Lee, sin tocarlas, las planillas "Audiencias DD-MM-AAAA" de días anteriores a hoy. No trae fichas ni enlaces a documentos. */
+function leerWebAud_(padron, avisos) {
+  var raiz = PropertiesService.getScriptProperties().getProperty('audienciasDiaId'), hoy = Utilities.formatDate(new Date(), TZ_AUD, 'yyyy-MM-dd'), dias = {};
+  function listar(q) {
+    var l = [], t; do { var r = Drive.Files.list({ q: q + ' and trashed = false', fields: 'nextPageToken,files(id,name,parents)', pageSize: 1000, pageToken: t }); l = l.concat(r.files || []); t = r.nextPageToken; } while (t);
+    return l;
+  }
+  var carpetas = {}; listar("'" + raiz + "' in parents and mimeType = 'application/vnd.google-apps.folder'").forEach(function (c) { carpetas[c.id] = c.name; });
+  listar("name contains 'Audiencias' and mimeType = 'application/vnd.google-apps.spreadsheet'").forEach(function (x) {
+    var m = x.name.match(/^Audiencias (\d{2})-(\d{2})-(\d{4})$/); if (!m || !(x.parents || []).some(function (p) { return carpetas[p]; })) return;
+    var f = m[3] + '-' + m[2] + '-' + m[1]; if (f >= hoy) return;
+    if (dias[f]) { avisos.push('Dos planillas del ' + f); return; }
+    dias[f] = x.id;
+  });
+  var l = [];
+  Object.keys(dias).sort().forEach(function (f) {
+    Utilities.sleep(1100); // Google admite 60 lecturas por minuto
+    var v = Sheets.Spreadsheets.Values.get(dias[f], 'A1:K300', { valueRenderOption: 'UNFORMATTED_VALUE' }).values || [], cab = (v[0] || []).map(texto_), n = 0;
+    COLS_DIA.slice(0, 9).forEach(function (c) { if (cab.indexOf(c) < 0) avisos.push(f + ': falta la columna ' + c); });
+    v.slice(1).forEach(function (r) {
+      function de(c) { var i = cab.indexOf(c); return i < 0 ? '' : r[i]; }
+      if (!texto_(de('Carátula')) && !texto_(de('Expte.'))) return;
+      l.push(deLaWeb_(padron, f, de, avisos)); n++;
+    });
+    if (!n) avisos.push(f + ': sin audiencias');
+  });
+  return l;
+}
+/** Una fila de la planilla vieja con las columnas del panel. */
+function deLaWeb_(padron, f, de, avisos) {
+  var a = {}, h = de('Hora'), m; COLS_AUD.forEach(function (c) { a[c] = ''; });
+  a.Fecha = f; a.Correo = ORIGEN_WEB + f;
+  if (typeof h === 'number') a.Hora = new Date(Math.round((h % 1) * 1440) * 60000).toISOString().slice(11, 16);
+  else if ((m = texto_(h).match(/^(\d{1,2})[:.](\d{2})/))) a.Hora = hora_(m[1], m[2]);
+  else avisos.push(f + ': hora "' + texto_(h) + '"');
+  ['Juzgado', 'Carátula', 'Expte.', 'Objeto', 'Despachante'].forEach(function (c) { a[c] = limpio_(de(c)); });
+  var mod = norm_(de('Modalidad')); a.Modalidad = MODALIDADES_AUD.filter(function (x) { return mod.indexOf(norm_(x)) === 0; })[0] || (/mixt|semi|hibrid/.test(mod) ? 'Mixta' : /zoom|meet|remot/.test(mod) ? 'Virtual' : /entrevista/.test(mod + ' ' + norm_(de('Objeto'))) ? 'Entrevista' : '');
+  if (!a.Modalidad) avisos.push(f + ' ' + a.Hora + ': modalidad "' + texto_(de('Modalidad')) + '"');
+  var c = texto_(de('Conexión')); m = c.match(/^ID:?\s*([\d ]{9,})(?:\s*·\s*(.*))?$/i);
+  if (m) { a['Conexión'] = 'Zoom ' + m[1].replace(/ /g, ''); a['Código'] = limpio_(texto_(m[2]).replace(/^(?:c[oó]digo|contraseña|clave)(?: de acceso)?:?\s*/i, '')); }
+  else a['Conexión'] = /drive\.google|docs\.google/.test(c) ? '' : c.replace(/^(?:Direcci[oó]n|Meet):\s*/i, '');
+  var q = texto_(de('Asignado')), p, dos;
+  if (/^ver\s/i.test(q)) { avisos.push(f + ' ' + a.Hora + ': "' + q + '" queda sin asignar'); q = ''; }
+  if (/^no(\s|$)/i.test(q)) { a['ID asignado'] = NO_VAMOS; a.Asignado = 'No vamos'; }
+  else if (q) {
+    p = /polverini/i.test(q) ? padron.personas.filter(defensora_)[0] : personaAud_(padron, (q.match(/\(([^)]+)\)/) || [])[1] || q);
+    if (!p) { // fueron dos: "Sole y Facu"
+      dos = q.split(/\s*\/\s*|\s+y\s+/).map(function (x) { return personaAud_(padron, x); });
+      if (dos.length > 1 && dos.every(Boolean)) { a['ID asignado'] = ID_AFUERA; a.Asignado = dos.map(function (x) { return x.Alias || x.Nombres; }).join(' y '); return a; }
+    }
+    a['ID asignado'] = p ? p.ID : ID_AFUERA; a.Asignado = p ? p.Alias || p.Nombres : q;
+    if (!p) avisos.push('Asignado fuera del padrón: ' + q);
+  } else avisos.push(f + ' ' + a.Hora + ': sin asignado');
+  return a;
+}
+/** Suma al panel lo que falta. A lo que ya está solo le completa quién fue, si no lo tenía. */
+function migrarWebAud_(escribir) {
+  var padron = leerPadron_(), avisos = [], web = leerWebAud_(padron, avisos), d = leerAud_(), usadas = {}, nuevas = [], completadas = [], iguales = 0;
+  function n(t) { return norm_(t).replace(/[^a-z0-9]/g, ''); }
+  web.forEach(function (x) {
+    var y = null, dia = d.lista.filter(function (a) { return a.Fecha === x.Fecha && !usadas[a.ID]; });
+    [['Hora', 'Expte.', 'Carátula'], ['Hora', 'Expte.'], ['Hora', 'Carátula'], ['Expte.', 'Objeto'], ['Hora', 'Juzgado']].forEach(function (cs) {
+      if (!y) y = dia.filter(function (a) { return cs.every(function (c) { return n(a[c]) && n(a[c]) === n(x[c]); }); })[0];
+    });
+    if (!y) y = dia.filter(function (a) { return a.Hora && a.Hora === x.Hora && ![a.Juzgado, a['Expte.'], x.Juzgado, x['Expte.']].some(n); })[0]; // las que no son de un juzgado
+    if (!y) { nuevas.push(x); return; }
+    usadas[y.ID] = true;
+    if (y.Estado) return;
+    if (!y['ID asignado'] && x['ID asignado']) { y['ID asignado'] = x['ID asignado']; y.Asignado = x.Asignado; completadas.push(y); }
+    else if (y['ID asignado'] !== x['ID asignado']) avisos.push('Distinto asignado: ' + x.Fecha + ' ' + x.Hora + ' Jdo. ' + x.Juzgado + ': panel ' + y.Asignado + ', web ' + x.Asignado);
+    else iguales++;
+  });
+  if (escribir && (nuevas.length || completadas.length)) {
+    escribirAud_(completadas); agregarAud_(d, nuevas);
+    registrar_({ persona: { Alias: 'Migración' }, correo: 'desde el editor' }, [['Audiencias migradas', 'Web de audiencias', '', nuevas.length + ' nuevas, ' + completadas.length + ' completadas']]);
+  }
+  var c = {}; avisos.forEach(function (t) { c[t] = (c[t] || 0) + 1; });
+  console.log((escribir ? 'MIGRADO' : 'ENSAYO') + ': ' + web.length + ' leídas, ' + nuevas.length + ' nuevas, ' + completadas.length + ' completadas, ' + iguales + ' iguales. Días nuevos con filas en el panel: ' +
+    nuevas.filter(function (x) { return d.lista.some(function (a) { return a.Fecha === x.Fecha; }); }).map(function (x) { return x.Fecha + ' ' + x.Hora + ' ' + x.Juzgado; }).join('; '));
+  console.log(Object.keys(c).map(function (t) { return t + (c[t] > 1 ? ' (' + c[t] + ')' : ''); }).join('\n') || 'Sin avisos');
+  return { nuevas: nuevas, completadas: completadas };
+}
+function ensayarMigracion() { migrarWebAud_(false); }
+function migrarAudiencias() { migrarWebAud_(true); }
