@@ -635,10 +635,10 @@ function firmarEn_(ctx, id, b) {
 /* A firmar: el despachante lo pasa a quien visa o firma. Completa lo que falte de "A firmar" (H, fecha del día) y "Destino" (I). */
 var ENVIOS = ['enviado HI', 'enviado I', 'enviado H'];
 function puedeEnviar_(ctx) { return ctx.perfil.secciones.some(function (s) { return s.seccion === 'Despacho'; }); }
-/** Sin pase a mesa ni egreso y sin enviar. Cada uno, lo suyo; con "Ver y editar" en Despacho, lo de cualquiera. */
+/** Sin pase a mesa ni egreso y sin enviar. Cada uno, solo lo suyo, cualquiera sea su nivel de acceso. */
 function enviable_(ctx, f) {
   if (!texto_(f[0]) || texto_(f[8]) || texto_(f[9]) || texto_(f[6]) && texto_(f[7])) return false;
-  return !!ctx.persona['Nick Despacho'] && texto_(f[4]) === ctx.persona['Nick Despacho'] || ctx.perfil.secciones.some(function (s) { return s.seccion === 'Despacho' && s.nivel === 'Ver y editar'; });
+  return !!ctx.persona['Nick Despacho'] && texto_(f[4]) === ctx.persona['Nick Despacho'];
 }
 /** Las opciones del desplegable de la columna Destino. */
 function destinosPosibles_(id) {
@@ -703,9 +703,9 @@ function enviarEn_(ctx, id, b) {
 function probarEnvio() {
   var id = mesaId_(), padron = leerPadron_(), p = padron.personas.filter(function (x) { return x['Nick Firma'] === 'Maxi'; })[0], fila = 0, f;
   if (id === PropertiesService.getScriptProperties().getProperty('ingresosId')) throw new Error('No es la planilla de prueba.');
-  var ctx = { correo: 'prueba', persona: p, padron: padron, perfil: { secciones: [{ seccion: 'Despacho', nivel: 'Ver y editar' }] } };
+  var ctx = { correo: 'prueba', persona: p, padron: padron, perfil: { secciones: [{ seccion: 'Despacho', nivel: 'Lo propio' }] } };
   function ver() { return JSON.stringify(leerIngresos_(id, 'B' + fila + ':P' + fila)[0].filter(function (x, i) { return i > 4; })); }
-  leerIngresos_(id, 'B2:K').some(function (x, i) { if (enviable_(ctx, x) && !texto_(x[6]) && !texto_(x[7])) { fila = i + 2; f = x; return true; } });
+  leerIngresos_(id, 'B2:K').some(function (x, i) { p['Nick Despacho'] = texto_(x[4]); if (enviable_(ctx, x) && !texto_(x[6]) && !texto_(x[7])) { fila = i + 2; f = x; return true; } });
   if (!fila) throw new Error('No hay expedientes sin despachar en la planilla de prueba.');
   console.log('fila ' + fila + ' antes ' + ver() + ' opciones ' + destinosPosibles_(id).join(', '));
   var r = enviarEn_(ctx, id, { fila: fila, clave: claveFila_(f), destino: 'Maxi' });
