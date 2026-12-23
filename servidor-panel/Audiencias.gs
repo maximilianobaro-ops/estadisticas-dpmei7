@@ -618,14 +618,19 @@ ACCIONES.audienciasNumeros = function (ctx) {
   var nivel = ctx.perfil.secciones.filter(function (s) { return s.seccion === 'Estadísticas'; })[0].nivel, todas = NIVELES.indexOf(nivel) >= NIVELES.indexOf('Ver todo');
   var porId = {}, nick = {}; ctx.padron.personas.forEach(function (p) { porId[p.ID] = p; });
   function despachante(t) { // el que lo lleva, con el nombre que usa la planilla de Ingresos y Egresos
-    if (!(t in nick)) { var p = despachanteReal_(ctx.padron, t); nick[t] = p ? p['Nick Despacho'] || p.Alias || p.Nombres : texto_(t.split('/').pop()); }
-    return nick[t];
+    if (t in nick) return nick[t];
+    var u = texto_(texto_(t).split('/').pop().replace(/\(.*$/, '')), p = despachanteReal_(ctx.padron, u);
+    if (!p && u.indexOf(',') > 0) p = ctx.padron.personas.filter(function (x) { return norm_(x.Apellido) === norm_(u.split(',')[0]); })[0];
+    return (nick[t] = p ? p['Nick Despacho'] || p.Alias || p.Nombres : u);
   }
+  // Antes se anotaba "En Defe" o "Trabajo 79" en el lugar del juzgado
+  function juzgado(a) { var n = (a.Juzgado.match(/\d+/) || [])[0]; return /defe/i.test(a.Juzgado) ? '' : !n ? a.Juzgado : /trab/i.test(a.Juzgado) ? 'Trab. ' + n : n; }
+  function modalidad(a) { return /defe/i.test(a.Juzgado) || /^\s*entrevista/i.test(a.Objeto) ? 'Entrevista' : a.Modalidad; }
   return {
     todas: todas,
     filas: leerAud_().lista.filter(function (a) { return !a.Estado && (todas || esPropia_(ctx, a)); }).map(function (a) {
       var p = porId[a['ID asignado']];
-      return [a.Fecha, a.Hora, a.Juzgado, a.Modalidad, a['Carátula'], a.Objeto, despachante(a.Despachante), a['ID asignado'] === NO_VAMOS ? NO_VAMOS : p ? p.Alias || p.Nombres : a.Asignado];
+      return [a.Fecha, a.Hora, juzgado(a), modalidad(a), a['Carátula'], a.Objeto, despachante(a.Despachante), a['ID asignado'] === NO_VAMOS ? NO_VAMOS : p ? p.Alias || p.Nombres : a.Asignado];
     })
   };
 };
