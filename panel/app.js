@@ -7,6 +7,7 @@ var perfil = null, datosU = null, vistaU = 'personas', filtroU = '', verBajas = 
 var datosH = null, vistaH = 'semana', lunesH = null, modoH = 'Todos', personaH = '', datosL = null, vistaL = 'lista', mesL = null, datosM = null;
 
 var ICONOS = {
+  lapiz: '<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/>',
   pjn: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   despacho: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
@@ -45,6 +46,12 @@ function guardado(k, v) {
 function norm(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 var relojNota;
 function avisar(t) { $('nota').textContent = t; $('nota').hidden = false; clearTimeout(relojNota); relojNota = setTimeout(function () { $('nota').hidden = true; }, 3500); }
+
+/** Aviso con un botón: queda a la vista más tiempo. */
+function avisarCon(t, boton, fn) {
+  avisar(t); clearTimeout(relojNota); var b = document.createElement('button'); b.type = 'button'; b.className = 'lnk'; b.textContent = boton;
+  b.onclick = function () { $('nota').hidden = true; fn(); }; $('nota').append(' ', b); relojNota = setTimeout(function () { $('nota').hidden = true; }, 12000);
+}
 
 /* ===== Servidor ===== */
 function pedir(accion, datos) {
@@ -206,7 +213,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=51"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=52"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -386,7 +393,7 @@ function estadoM(e) { return '<span class="pill est ' + ({ Pendiente: 'warn', Ap
 function chipM(j) { return j ? '<span class="juz">Jdo. ' + esc(j) + '</span>' : '<span class="mal">sin juzgado</span>'; }
 function cuantos(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios || uno + 's'); }
 function editaM() { return permiso('mesa').nivel === 'Ver y editar'; }
-/* Dos solapas: Ingresos (la Bandeja, para aprobar) y Expedientes (la planilla Ingresos y Egresos, solo para consultar). */
+/* Dos solapas: Ingresos (la Bandeja, para aprobar) y Expedientes (la planilla Ingresos y Egresos). */
 function solapasM() {
   return '<div class="tabs" role="tablist">' + [['ingresos', 'Ingresos'], ['expedientes', 'Expedientes']].map(function (t) {
     return '<button type="button" class="tab" role="tab" data-sm="' + t[0] + '" aria-selected="' + (t[0] === m.solapa) + '">' + t[1] + '</button>';
@@ -491,7 +498,7 @@ function prepararX(d) {
   var base = Date.parse(d.base + 'T00:00:00Z'), hoy = Math.round((Date.parse(d.hoy + 'T00:00:00Z') - base) / 86400000), grupos = {}, juz = {};
   function f(n) { return n === null ? '' : aIso(new Date(base + n * 86400000)); }
   var l = d.filas.map(function (r, i) {
-    var o = { i: i, ing: r[0], juz: r[1], nro: r[2], car: r[3], desp: d.despachantes[r[4]] || '', vence: r[5], destino: (d.destinos[r[7]] || '').replace(/\s*->\s*/g, ' → '), pase: r[8], pjn: r[9] };
+    var o = { i: i, ing: r[0], juz: r[1], nro: r[2], car: r[3], desp: d.despachantes[r[4]] || '', vence: r[5], destino: (d.destinos[r[7]] || '').replace(/\s*->\s*/g, ' → '), pase: r[8], pjn: r[9], fila: r[10] };
     o.fIng = f(r[0]); o.fVence = f(r[5]); o.fFirma = f(r[6]); o.fPase = r[8] >= 0 && r[8] !== null ? f(r[8]) : ''; o.fPjn = f(r[9]);
     o.estado = o.pjn !== null ? 'egr' : o.pase === -1 ? 'obs' : o.pase !== null ? 'mesa' : r[6] !== null && o.destino ? 'firma' : 'sin';
     o.vencido = o.pjn === null && o.vence !== null && o.vence < hoy;
@@ -501,7 +508,7 @@ function prepararX(d) {
   });
   function nuevos(a, b) { return b.ing - a.ing || b.i - a.i; }
   l.sort(nuevos); Object.keys(grupos).forEach(function (k) { grupos[k].sort(nuevos); });
-  datosX = { filas: l, grupos: grupos, juz: Object.keys(juz).filter(Boolean).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, '') || (a < b ? -1 : 1); }), hoy: d.hoy, hora: d.hora, todos: d.todos };
+  datosX = { filas: l, grupos: grupos, juz: Object.keys(juz).filter(Boolean).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, '') || (a < b ? -1 : 1); }), hoy: d.hoy, hora: d.hora, todos: d.todos, editar: d.editar };
 }
 /** Cada palabra tiene que estar. "1234/26" y "001234/2026" son lo mismo; solo dígitos busca por el comienzo del número; "jdo 83" busca ese juzgado. */
 function buscadorX(q) {
@@ -525,6 +532,7 @@ function dibujarX() {
     var c = e.target.closest('[data-c]'), t = e.target.closest('tr[data-i]');
     if (c) { copiarA(c.dataset.c, 'Número copiado'); return; }
     if (e.target.closest('a')) return;
+    var ed = e.target.closest('[data-ed]'); if (ed) { editarX(datosX.filas.filter(function (f) { return String(f.i) === ed.dataset.ed; })[0], ed); return; }
     if (e.target.closest('#masX')) { x.limite += 200; listaX(); return; }
     if (t) { var i = t.dataset.i, foco = !!e.target.closest('.abrir-x'); x.abierto = x.abierto === i ? '' : i; listaX(); if (foco) $('listaX').querySelector('tr[data-i="' + i + '"] .abrir-x').focus({ preventScroll: true }); }
   };
@@ -556,11 +564,73 @@ function listaX() {
     return '<tr data-i="' + f.i + '"' + (ab ? ' class="ab"' : '') + '><td class="x-pjn">' + linkPJN(f) + '</td><td class="x-ing">' + fecha(f.fIng) + '</td><td class="x-juz">' + esc(f.juz) + '</td><td class="x-nro"><button type="button" class="abrir-x" aria-expanded="' + ab + '" title="Ver el recorrido">' + (esc(f.nro) || 'sin número') + '</button>' +
       (f.nro ? '<button type="button" class="copiar-x" data-c="' + esc(f.nro.replace(/\s+/g, '')) + '" title="Copiar el número" aria-label="Copiar ' + esc(f.nro) + '">' + icono('copiar') + '</button>' : '') + '</td><td class="x-car">' + esc(f.car) + (g.length > 1 ? ' <span class="pill veces">' + g.length + ' ingresos</span>' : '') + '</td><td class="x-des">' + esc(f.desp) + '</td>' +
       '<td class="x-ven' + (f.vencido ? ' mal' : '') + '">' + fecha(f.fVence) + '</td><td class="x-est">' + estadoX(f) + '</td></tr>' +
-      (ab ? '<tr class="rec-x"><td colspan="8"><div class="rec"><b>' + (g.length > 1 ? 'Los ' + g.length + ' ingresos de ' + esc(f.nro) : 'Recorrido de ' + esc(f.nro)) + '</b><table><thead><tr><th>Ingreso</th><th>Juz.</th><th>Despacha</th><th>Vence</th><th>A firmar</th><th>Destino</th><th>Pase a Mesa</th><th>PJN</th><th>Estado</th></tr></thead><tbody>' + g.map(function (y) {
+      (ab ? '<tr class="rec-x"><td colspan="8"><div class="rec"><b>' + (g.length > 1 ? 'Los ' + g.length + ' ingresos de ' + esc(f.nro) : 'Recorrido de ' + esc(f.nro)) + '</b><table><thead><tr><th>Ingreso</th><th>Juz.</th><th>Despacha</th><th>Vence</th><th>A firmar</th><th>Destino</th><th>Pase a Mesa</th><th>PJN</th><th>Estado</th>' + (datosX.editar ? '<th></th>' : '') + '</tr></thead><tbody>' + g.map(function (y) {
         function c(t, v) { return '<td data-t="' + t + '">' + (v || '–') + '</td>'; }
-        return '<tr' + (y === f && g.length > 1 ? ' class="este"' : '') + '>' + c('Ingreso', fecha(y.fIng)) + c('Juz.', esc(y.juz)) + c('Despacha', esc(y.desp)) + c('Vence', fecha(y.fVence)) + c('A firmar', fecha(y.fFirma)) + c('Destino', esc(y.destino)) + c('Pase a Mesa', y.pase === -1 ? 'Observado' : y.pase === -2 ? 'Sí, sin fecha' : fecha(y.fPase)) + c('PJN', fecha(y.fPjn)) + '<td class="rec-est">' + estadoX(y) + '</td></tr>';
+        return '<tr' + (y === f && g.length > 1 ? ' class="este"' : '') + '>' + c('Ingreso', fecha(y.fIng)) + c('Juz.', esc(y.juz)) + c('Despacha', esc(y.desp)) + c('Vence', fecha(y.fVence)) + c('A firmar', fecha(y.fFirma)) + c('Destino', esc(y.destino)) + c('Pase a Mesa', y.pase === -1 ? 'Observado' : y.pase === -2 ? 'Sí, sin fecha' : fecha(y.fPase)) + c('PJN', fecha(y.fPjn)) + '<td class="rec-est">' + estadoX(y) + '</td>' + (datosX.editar ? '<td class="rec-ed"><button type="button" class="btn mini" data-ed="' + y.i + '" aria-label="Editar el ingreso del ' + fecha(y.fIng) + '">' + icono('lapiz') + 'Editar</button></td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div></td></tr>' : '');
   }).join('') + '</tbody></table></div>' + (l.length > x.limite ? '<button type="button" class="btn" id="masX">Mostrar más (' + (l.length - x.limite).toLocaleString('es-AR') + ' restantes)</button>' : '');
+}
+/** Editar un registro. Primero se trae como está ahora en la planilla; antes de guardar se muestra qué cambia. */
+var CAMPOS_X = ['Ingreso', 'Juzgado', 'Número', 'Carátula', 'Despacha', 'Vence', 'A firmar', 'Destino', 'Pase a Mesa', 'PJN'];
+function editarX(f, boton) {
+  if (boton.disabled) return; boton.disabled = true; boton.lastChild.data = 'Abriendo…';
+  pedir('expediente', { fila: f.fila, ingreso: f.fIng, juz: f.juz, nro: f.nro }).then(function (d) { if (enExpedientes()) formularioX(d); }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { boton.disabled = false; boton.lastChild.data = 'Editar'; });
+}
+function formularioX(d) {
+  var v = d.valores, otroPase = v[8] && !d.fechas[8] && v[8] !== 'Observado';
+  function txt(i, ay) { return '<label class="c">' + CAMPOS_X[i] + (ay ? ' <span class="ayuda">' + ay + '</span>' : '') + '<input type="text" name="x' + i + '" autocomplete="off" value="' + esc(v[i]) + '"></label>'; }
+  function fecha(i) { return '<label class="c">' + CAMPOS_X[i] + (v[i] && !d.fechas[i] ? ' <span class="ayuda">en la planilla dice "' + esc(v[i]) + '"</span>' : '') + '<input type="date" name="x' + i + '" min="2020-01-01" max="' + (i === 5 ? '2035-12-31' : hoyIso()) + '" value="' + d.fechas[i] + '"></label>'; }
+  function lista(i, l, vacio) {
+    if (v[i] && l.indexOf(v[i]) < 0) l = [v[i]].concat(l);
+    return '<label class="c">' + CAMPOS_X[i] + '<select name="x' + i + '">' + (vacio || !v[i] ? '<option value="">' + (vacio || 'Elegí…') + '</option>' : '') + l.map(function (o) { return '<option' + (o === v[i] ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
+  }
+  var pase = [['', 'Sin pase'], ['fecha', 'Con fecha'], ['Observado', 'Observado']].concat(otroPase ? [['otro', 'Dice "' + v[8] + '"']] : []), hay = otroPase ? 'otro' : d.fechas[8] ? 'fecha' : v[8];
+  var f = ventanaM('Editar ' + (v[2] || 'el registro'), '<div class="x-datos">' + fecha(0) + fecha(5) + txt(1) + txt(2, '/año') + '<label class="c ancho">Carátula<textarea name="x3" rows="3" maxlength="1000">' + esc(v[3]) + '</textarea></label>' + lista(4, d.despachantes) + lista(7, d.destinos, 'Sin destino') + fecha(6) + fecha(9) +
+    '<label class="c">Pase a Mesa<select name="pase">' + pase.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === hay ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label><label class="c" id="fechaPase">Fecha del pase<input type="date" name="x8" min="2020-01-01" max="' + hoyIso() + '" value="' + d.fechas[8] + '"></label>' +
+    (d.deshacer ? '<p class="ancho" style="margin:0"><button type="button" class="lnk" id="deshacerX">Deshacer lo último que cambiaste hoy acá</button></p>' : '') + '</div><div class="x-resumen ancho" tabindex="-1" hidden></div>', 'Ver cambios', function () {
+    err.hidden = true; if (!cambios) return revisar();
+    guardar(); return '';
+  });
+  var cambios = null, datos = f.querySelector('.x-datos'), res = f.querySelector('.x-resumen'), ok = f.querySelector('[type=submit]'), no = f.querySelector('[data-x]'), err = f.querySelector('.err');
+  function verPase() { $('fechaPase').hidden = f.pase.value !== 'fecha'; } f.pase.onchange = function () { verPase(); if (f.pase.value === 'fecha' && !f.x8.value) f.x8.value = hoyIso(); }; verPase();
+  no.onclick = function () { if (!cambios) { cerrarCapa(); return; } cambios = null; datos.hidden = false; res.hidden = true; ok.textContent = 'Ver cambios'; no.textContent = 'Cancelar'; err.hidden = true; ok.focus(); };
+  function dia(t) { return /^\d{4}-/.test(t) ? dm(t) + '/' + t.slice(0, 4) : t; }
+  function revisar() {
+    var c = {}, y = v.map(function (o, i) { return i === 8 ? d.fechas[8] || o : [0, 5, 6, 9].indexOf(i) >= 0 ? d.fechas[i] : o; }), n = y.map(function (o, i) { return i === 8 ? { fecha: f.x8.value || '?', otro: o }[f.pase.value] || f.pase.value : f.elements['x' + i].value.trim(); }), mal = '';
+    n.forEach(function (o, i) { if (o !== y[i]) c[i] = o; if (f.elements['x' + i].validity.badInput) mal = CAMPOS_X[i] + ': completá la fecha.'; });
+    if (mal) return mal;
+    if (n[8] === '?') return 'Indicá la fecha del pase a Mesa.';
+    if (!Object.keys(c).length) return 'No cambiaste nada.';
+    if (!n[0]) return 'Indicá la fecha de ingreso.';
+    if (c[1] !== undefined && !JUZGADO_OK.test(n[1])) return 'Usá el número del juzgado, o T73 si es laboral.';
+    if (c[2] !== undefined && !/^[1-9]\d{0,5}\/(19|20)\d{2}(\/(\d+|CA\d{3}))*$/i.test(n[2])) return 'El número va como 1234/2026, sin ceros adelante. Si es un incidente, agregá /1 o /CA001.';
+    if (c[3] === '') return 'Completá la carátula.';
+    for (var i of [0, 6, 8, 9]) if (c[i] && /^\d/.test(c[i]) && c[i] > hoyIso()) return CAMPOS_X[i] + ': la fecha no puede ser futura.';
+    var ojo = [];
+    if (n[6] && n[6] < n[0]) ojo.push('"A firmar" queda antes del ingreso.');
+    if (n[5] && n[5] < n[0]) ojo.push('"Vence" queda antes del ingreso.');
+    if (c[0] !== undefined && c[5] === undefined) ojo.push('Cambia el ingreso y el vencimiento queda igual.');
+    if (n[6] && !n[7]) ojo.push('Tiene fecha "A firmar" pero no destino: no le llega a nadie.');
+    if (n[7] && !n[6]) ojo.push('Tiene destino pero no fecha "A firmar".');
+    if (c[8] !== undefined && v[8]) ojo.push('Estás cambiando lo que marcó quien firma.');
+    res.innerHTML = '<p class="gris">Se guarda en la planilla operativa:</p><dl>' + Object.keys(c).map(function (k) { return '<dt>' + CAMPOS_X[k] + '</dt><dd><s>' + esc(v[k] || 'vacío') + '</s> → <b>' + esc(dia(c[k]) || 'vacío') + '</b></dd>'; }).join('') + '</dl>' + ojo.map(function (t) { return '<p class="aviso-v">' + esc(t) + '</p>'; }).join('');
+    cambios = c; datos.hidden = true; res.hidden = false; ok.textContent = 'Guardar'; no.textContent = 'Volver'; res.focus(); return '';
+  }
+  function mandar(b, texto, listo) {
+    ok.disabled = no.disabled = true; ok.textContent = texto; if ($('deshacerX')) $('deshacerX').disabled = true;
+    pedir('guardarExpediente', b).then(function (r) { if (f.isConnected) cerrarCapa(); if (perfil) { pedirX(true); listo(r); } }).catch(function (e) {
+      if (e.reingresar || !f.isConnected) return;
+      ok.disabled = no.disabled = false; ok.textContent = cambios ? 'Guardar' : 'Ver cambios'; if ($('deshacerX')) $('deshacerX').disabled = false; err.textContent = e.message; err.hidden = false;
+    });
+  }
+  function guardar() {
+    mandar({ fila: d.fila, id: d.id, antes: v, cambios: cambios }, 'Guardando…', function (r) {
+      avisarCon('Guardado en la planilla.', 'Deshacer', function () {
+        avisar('Deshaciendo…'); pedir('guardarExpediente', { fila: r.fila, id: r.id, valores: r.valores, deshacer: true }).then(function () { avisar('Listo, quedó como estaba.'); if (perfil) pedirX(true); }).catch(function (e) { if (!e.reingresar) avisar(e.message); });
+      });
+    });
+  }
+  if (d.deshacer) $('deshacerX').onclick = function () { err.hidden = true; mandar({ fila: d.fila, id: d.id, valores: v, deshacer: true }, 'Deshaciendo…', function () { avisar('Listo, quedó como estaba.'); }); };
 }
 /** Divisor entre la lista y el detalle. El ancho queda guardado en esta PC. */
 function divisorM() {

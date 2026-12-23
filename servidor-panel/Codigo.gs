@@ -71,6 +71,8 @@ var ACCIONES = {
   mesa: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Lo propio'); return verMesa_(ctx, b); },
   mesaOrden: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Ver y editar'); return ordenMesa_(ctx, b); },
   expedientes: function (ctx) { return verExpedientes_(ctx); },
+  expediente: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Ver y editar'); return abrirExpediente_(ctx, ingresosId_(), b); },
+  guardarExpediente: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Ver y editar'); return conCandado_(function () { return (b.deshacer ? deshacerExpediente_ : guardarExpediente_)(ctx, ingresosId_(), b); }); },
   licencias: function (ctx) { exigir_(ctx, SECCION_LIC, 'Lo propio'); return verLicencias_(ctx); },
   guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
   borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); },
@@ -665,9 +667,11 @@ function destinosPosibles_(id) {
   return l;
 }
 /** El correo del destino (columna P) lo completa el script de la planilla solo cuando se escribe a mano: acá se toma del último expediente con el mismo destino. */
-function correoDestino_(id, destino) {
-  var l = leerIngresos_(id, 'I2:P');
-  for (var i = l.length - 1; i >= 0; i--) if (texto_(l[i][0]) === destino && texto_(l[i][7])) return l[i][7];
+function correoDestino_(id, destino) { return ultimoCorreo_(id, 'I2:P', destino); }
+/** El rango empieza en la columna del nombre y termina en la de su correo. */
+function ultimoCorreo_(id, rango, nombre) {
+  var l = leerIngresos_(id, rango), n = rango.charCodeAt(rango.length - 1) - rango.charCodeAt(0);
+  for (var i = l.length - 1; i >= 0; i--) if (texto_(l[i][0]) === nombre && texto_(l[i][n])) return l[i][n];
   return '';
 }
 /** b: { fila, clave, destino }, { fila, clave, deshacer } o { varias: [...] }. */
@@ -794,12 +798,145 @@ function verExpedientes_(ctx) {
   var ahora = new Date(), hoy = Utilities.formatDate(ahora, TZ, 'yyyy-MM-dd'), base = (hoy.slice(0, 4) - 1) + '-01-01', dia = lectorDias_(Date.UTC(+base.slice(0, 4), 0, 1));
   var despachantes = [], destinos = [], filas = [];
   function idx(l, v) { var i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }
-  leerIngresos_(id, 'B2:K').forEach(function (f) {
+  leerIngresos_(id, 'B2:K').forEach(function (f, i) {
     var ingreso = dia(f[0]); if (ingreso === null || !todos && !(nick && texto_(f[4]) === nick)) return;
     var pase = texto_(f[8]), p = !pase ? null : observado_(f) ? -1 : dia(pase, ingreso); // como en Despacho: -1 observado, -2 pasado sin fecha
-    filas.push([ingreso, texto_(f[1]), texto_(f[2]), texto_(f[3]).slice(0, 160), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), pase && p === null ? -2 : p, dia(f[9], ingreso)]);
+    filas.push([ingreso, texto_(f[1]), texto_(f[2]), texto_(f[3]).slice(0, 160), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), pase && p === null ? -2 : p, dia(f[9], ingreso), i + 2]);
   });
-  return { base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), todos: todos, despachantes: despachantes, destinos: destinos, filas: filas };
+  var editar = ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_MESA && s.nivel === 'Ver y editar'; });
+  return { base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), todos: todos, editar: editar, despachantes: despachantes, destinos: destinos, filas: filas };
+}
+
+/* ===== Editar un registro de Ingresos y Egresos (columnas B a K) desde Mesa de Entradas =====
+   Cada fila se reconoce por su ID (columna Q). Antes de escribir se controla que siga igual a lo que la persona vio, y después se vuelve a leer. */
+var CAMPOS_EXP = ['Ingreso', 'Juzgado', 'Número', 'Carátula', 'Despacha', 'Vence', 'A firmar', 'Destino', 'Pase a Mesa', 'PJN'];
+var FECHAS_EXP = [0, 5, 6, 8, 9], COL_MAIL_DESPACHA = 13, COL_MAIL_DESTINO = 14, COL_ID_EXP = 15; // contando desde la columna B
+function ingresosId_() {
+  var id = PropertiesService.getScriptProperties().getProperty('ingresosId');
+  if (!id) throw aviso_('Todavía no está conectada la planilla de Ingresos y Egresos.');
+  return id;
+}
+/** Una fila completa, de B a Q. Con "crudo", los valores guardados y no lo que se ve (las fechas, como número). */
+function filaExp_(id, fila, crudo) {
+  var f = (Sheets.Spreadsheets.Values.get(id, "'" + HOJA_INGRESOS + "'!B" + fila + ':Q' + fila, { valueRenderOption: crudo ? 'UNFORMATTED_VALUE' : 'FORMATTED_VALUE' }).values || [])[0] || [];
+  while (f.length <= COL_ID_EXP) f.push('');
+  return crudo ? f : f.map(texto_);
+}
+function isoExp_(v) { var n = lectorDias_(0)(v); return n === null ? '' : new Date(n * 86400000).toISOString().slice(0, 10); }
+function despachantesExp_(ctx) {
+  return ctx.padron.personas.filter(function (p) { return p.Estado === 'Activo' && p['Nick Despacho']; }).map(function (p) { return p['Nick Despacho']; }).sort();
+}
+/** Fila actual del registro, aunque se hayan insertado u ordenado filas. Ante la duda, no elige. */
+function ubicarExp_(id, fila, uid, clave) {
+  fila = Math.floor(+fila) || 0;
+  if (!uid) return buscarFila_(id, fila, clave).fila;
+  if (fila >= 2 && filaExp_(id, fila)[COL_ID_EXP] === uid) return fila;
+  var l = [];
+  leerIngresos_(id, 'Q2:Q').forEach(function (x, i) { if (texto_(x[0]) === uid) l.push(i + 2); });
+  if (l.length !== 1) throw aviso_(l.length ? 'Ese registro está dos veces en la planilla y no sé cuál es. Corregilo ahí.' : 'Ese registro ya no está en la planilla. Actualizá la lista.', { conflicto: true });
+  return l[0];
+}
+/** b: { fila, ingreso (AAAA-MM-DD), juz, nro }: lo que muestra la lista. Devuelve el registro como está ahora. */
+function abrirExpediente_(ctx, id, b) {
+  function es(f) { return texto_(f[1]) === texto_(b.juz) && texto_(f[2]) === texto_(b.nro) && isoExp_(f[0]) === b.ingreso; }
+  var fila = Math.floor(+b.fila) || 0, f = fila >= 2 ? filaExp_(id, fila) : [];
+  if (!es(f)) {
+    var l = []; leerIngresos_(id, 'B2:K').forEach(function (x, i) { if (es(x)) l.push(i + 2); });
+    if (l.length !== 1) throw aviso_('Ese registro cambió en la planilla. Actualizá la lista y probá de nuevo.', { conflicto: true });
+    fila = l[0]; f = filaExp_(id, fila);
+  }
+  var uid = f[COL_ID_EXP], v = f.slice(0, 10);
+  return { fila: fila, id: uid, valores: v, fechas: v.map(function (x, i) { return FECHAS_EXP.indexOf(i) < 0 ? '' : isoExp_(x); }), despachantes: despachantesExp_(ctx), destinos: destinosPosibles_(id),
+    deshacer: edicionesExp_(ctx).some(function (e) { return e.k === (uid || claveFila_(v)); }) };
+}
+/** Lo que cada uno editó hoy, con lo que había antes, para poder deshacerlo. Con "l", lo guarda. */
+function edicionesExp_(ctx, l) {
+  var pr = PropertiesService.getScriptProperties(), k = 'ediciones_' + ctx.persona.ID, hoy = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
+  if (!l) { var m = JSON.parse(pr.getProperty(k) || '{}'); return m.dia === hoy ? m.l : []; }
+  function txt() { return JSON.stringify({ dia: hoy, l: l }); }
+  while (l.length > 1 && Utilities.newBlob(txt()).getBytes().length > 8500) l.shift(); // cada propiedad admite 9 KB: quedan las últimas
+  pr.setProperty(k, txt());
+}
+/** Valida un campo y devuelve lo que se guarda: texto, número (las fechas, como las cuenta Sheets) o ''. */
+function valorExp_(ctx, id, c, v) {
+  v = texto_(v);
+  if (c === 8 && v === 'Observado') return v;
+  if (FECHAS_EXP.indexOf(c) >= 0) {
+    if (!v && c !== 0) return '';
+    var d = /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v + 'T00:00:00Z') : null;
+    if (!d || isNaN(d) || d.toISOString().slice(0, 10) !== v || v < '2020' || v > '2035-12-31') throw aviso_(CAMPOS_EXP[c] + ': la fecha no es válida.');
+    if (c !== 5 && v > Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd')) throw aviso_(CAMPOS_EXP[c] + ': la fecha no puede ser futura.');
+    return d.getTime() / 86400000 + 25569;
+  }
+  if (c === 1) { if (!/^(T|C|CC)?\d{1,3}$/i.test(v)) throw aviso_('Usá el número del juzgado, o T73 si es laboral.'); return /^\d+$/.test(v) ? +v : v.toUpperCase(); }
+  if (c === 2) { if (!/^[1-9]\d{0,5}\/(19|20)\d{2}(\/(\d+|CA\d{3}))*$/i.test(v)) throw aviso_('El número va como 1234/2026, sin ceros adelante. Si es un incidente, agregá /1 o /CA001.'); return v.toUpperCase(); }
+  if (c === 3) { v = v.replace(/\s+/g, ' '); if (!v || v.length > 1000) throw aviso_('Completá la carátula (hasta 1000 letras).'); return v; }
+  if (c === 4 && despachantesExp_(ctx).indexOf(v) < 0) throw aviso_('Elegí un despachante de la lista.');
+  if (c === 7 && v && destinosPosibles_(id).indexOf(v) < 0) throw aviso_('Elegí un destino de la lista.');
+  return v;
+}
+/** Escribe juntas las celdas de una fila. celdas: { columna desde B: valor }. Textos y números van tal cual, sin que Sheets los interprete ("12/2026" no se vuelve fecha). */
+function escribirExp_(id, fila, celdas) {
+  var hoja = Sheets.Spreadsheets.get(id, { fields: 'sheets.properties(sheetId,title)' }).sheets.filter(function (h) { return h.properties.title === HOJA_INGRESOS; })[0].properties.sheetId;
+  Sheets.Spreadsheets.batchUpdate({ requests: Object.keys(celdas).map(function (k) {
+    var c = +k, v = celdas[k], fecha = typeof v === 'number' && FECHAS_EXP.indexOf(c) >= 0, x = { userEnteredValue: v === '' ? {} : typeof v === 'number' ? { numberValue: v } : { stringValue: String(v) } };
+    if (fecha) x.userEnteredFormat = { numberFormat: { type: 'DATE', pattern: 'dd/mm/yyyy' } };
+    return { updateCells: { range: { sheetId: hoja, startRowIndex: fila - 1, endRowIndex: fila, startColumnIndex: c + 1, endColumnIndex: c + 2 }, rows: [{ values: [x] }], fields: 'userEnteredValue' + (fecha ? ',userEnteredFormat.numberFormat' : '') } };
+  }) }, id);
+}
+/** Escribe y confirma. Si justo se movieron las filas, le devuelve a la otra lo que tenía. */
+function escribirSeguroExp_(id, fila, uid, celdas, antes) {
+  var desde = Math.max(2, fila - 40), vecinas = Sheets.Spreadsheets.Values.get(id, "'" + HOJA_INGRESOS + "'!B" + desde + ':Q' + (fila + 40), { valueRenderOption: 'UNFORMATTED_VALUE' }).values || [];
+  escribirExp_(id, fila, celdas);
+  var x = filaExp_(id, fila), crudo = filaExp_(id, fila, true);
+  function toca(i) { return celdas[i] !== undefined; }
+  var misma = uid ? x[COL_ID_EXP] === uid : antes.every(function (v, i) { return toca(i) || x[i] === v; });
+  if (misma && Object.keys(celdas).every(function (k) { return texto_(crudo[k]) === texto_(celdas[k]); })) return x;
+  var otra = !misma && x[COL_ID_EXP] ? vecinas.filter(function (v) { return texto_(v[COL_ID_EXP]) === x[COL_ID_EXP]; }) : [];
+  if (otra.length === 1) { var vuelve = {}; Object.keys(celdas).forEach(function (k) { vuelve[k] = otra[0][k] === undefined ? '' : otra[0][k]; }); escribirExp_(id, fila, vuelve); }
+  throw aviso_('La planilla se estaba modificando y no pude confirmar el cambio. Actualizá la lista y revisá ese expediente.', { conflicto: true });
+}
+/** b: { fila, id, antes: [los diez valores que vio], cambios: { columna desde B: valor } }. Las fechas van AAAA-MM-DD. */
+function guardarExpediente_(ctx, id, b) {
+  var antes = (Array.isArray(b.antes) ? b.antes : []).slice(0, 10).map(texto_), uid = texto_(b.id), celdas = {}, cambia = Object.keys(b.cambios || {}).filter(function (k) { return /^\d$/.test(k); });
+  if (antes.length !== 10 || !cambia.length) throw aviso_('No hay cambios para guardar.');
+  cambia.forEach(function (k) { celdas[k] = valorExp_(ctx, id, +k, b.cambios[k]); });
+  if (celdas[4] === '') throw aviso_('Elegí un despachante de la lista.');
+  var fila = ubicarExp_(id, b.fila, uid, claveFila_(antes)), f = filaExp_(id, fila), crudo = filaExp_(id, fila, true);
+  if (antes.some(function (v, i) { return f[i] !== v; })) throw aviso_('Alguien cambió ese registro en la planilla mientras lo editabas. No guardé nada: volvé a abrirlo.', { conflicto: true });
+  // El script de la planilla completa los correos solo cuando se escribe a mano: acá se copian del último registro con el mismo nombre.
+  if (celdas[4] !== undefined) celdas[COL_MAIL_DESPACHA] = ultimoCorreo_(id, 'F2:O', celdas[4]);
+  if (celdas[7] !== undefined) celdas[COL_MAIL_DESTINO] = celdas[7] ? ultimoCorreo_(id, 'I2:P', celdas[7]) : '';
+  var x = escribirSeguroExp_(id, fila, uid, celdas, f), previo = {}, quedo = {};
+  Object.keys(celdas).forEach(function (k) { previo[k] = crudo[k]; quedo[k] = x[k]; });
+  registrar_(ctx, cambia.map(function (k) { return ['Expediente: ' + CAMPOS_EXP[k], 'Jdo. ' + x[1] + ' · ' + x[2], f[k], x[k]]; }));
+  edicionesExp_(ctx, edicionesExp_(ctx).concat([{ k: uid || claveFila_(x), a: previo, q: quedo }]));
+  return { fila: fila, id: uid, valores: x.slice(0, 10) };
+}
+/** b: { fila, id, valores, deshacer: true }. Deshace lo último que la misma persona cambió hoy en ese registro. */
+function deshacerExpediente_(ctx, id, b) {
+  var uid = texto_(b.id), clave = claveFila_(Array.isArray(b.valores) ? b.valores : []), l = edicionesExp_(ctx), n = -1;
+  l.forEach(function (e, i) { if (e.k === (uid || clave)) n = i; });
+  if (n < 0) throw aviso_('Solo se puede deshacer el mismo día. Corregilo con el lápiz.');
+  var e = l[n], fila = ubicarExp_(id, b.fila, uid, clave), f = filaExp_(id, fila);
+  if (Object.keys(e.q).some(function (k) { return f[k] !== e.q[k]; })) throw aviso_('Alguien ya lo volvió a cambiar en la planilla. No cambié nada.', { conflicto: true });
+  var x = escribirSeguroExp_(id, fila, uid, e.a, f);
+  registrar_(ctx, Object.keys(e.a).filter(function (k) { return +k < 10; }).map(function (k) { return ['Expediente: deshacer ' + CAMPOS_EXP[k], 'Jdo. ' + x[1] + ' · ' + x[2], f[k], x[k]]; }));
+  l.splice(n, 1); if (!uid) l.forEach(function (y) { if (y.k === clave) y.k = claveFila_(x); });
+  edicionesExp_(ctx, l);
+  return { fila: fila, id: uid, valores: x.slice(0, 10) };
+}
+/** Prueba desde el editor, solo en la planilla de prueba: cambia las diez columnas de un registro, las deshace y compara. */
+function probarEdicion() {
+  var id = mesaId_(), padron = leerPadron_(), p = padron.personas.filter(function (x) { return x['Nick Firma'] === 'Maxi'; })[0];
+  if (id === PropertiesService.getScriptProperties().getProperty('ingresosId')) throw new Error('No es la planilla de prueba.');
+  var ctx = { correo: 'prueba', persona: p, padron: padron }, fila = leerIngresos_(id, 'B2:B').length + 1, f = filaExp_(id, fila), antes = JSON.stringify(filaExp_(id, fila, true));
+  var a = abrirExpediente_(ctx, id, { fila: fila, juz: f[1], nro: f[2], ingreso: isoExp_(f[0]) });
+  var otro = a.despachantes.filter(function (d) { return d !== f[4]; })[0];
+  var r = guardarExpediente_(ctx, id, { fila: a.fila, id: a.id, antes: a.valores, cambios: { 0: '2026-12-01', 1: '83', 2: '12/2026', 3: '=PRUEBA s/EDICIÓN', 4: otro, 5: '2026-12-10', 6: '2026-12-02', 7: 'Maxi', 8: 'Observado', 9: '2026-12-03' } });
+  console.log('fila ' + fila + ' editada ' + JSON.stringify(filaExp_(id, fila)) + ' crudo ' + JSON.stringify(filaExp_(id, fila, true)));
+  deshacerExpediente_(ctx, id, { fila: r.fila, id: r.id, valores: r.valores });
+  console.log(JSON.stringify(filaExp_(id, fila, true)) === antes ? 'deshecha: quedó igual' : 'DISTINTA ' + antes + ' ahora ' + JSON.stringify(filaExp_(id, fila, true)));
 }
 
 /** b: { dias (0 = todo) }. Los pendientes se muestran siempre. Con "Lo propio", solo los que despacha quien consulta. */
