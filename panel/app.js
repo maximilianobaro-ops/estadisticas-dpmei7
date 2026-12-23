@@ -44,6 +44,41 @@ function icono(n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true
 function guardado(k, v) {
   try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; }
 }
+
+/* ===== Cada sección recuerda cómo la dejó la persona, en este navegador =====
+ * Filtros, solapas y períodos quedan siempre. Búsquedas, fechas a la vista y correos sin tildar, solo por el día: al siguiente se arranca en hoy y con la lista entera. */
+var CLAVE_ESTADO = 'panelEstado:', recuerdo = null, estadoGuardado = '', relojE;
+function algunos(o, claves) { var r = {}; claves.forEach(function (k) { r[k] = o[k]; }); return r; }
+function primerDiaA() { var h = hoyIso(), s = new Date(h + 'T00:00:00Z').getUTCDay(); return s === 0 || s === 6 || new Date().getHours() >= 16 ? habilA(h, 1) : h; }
+function estadoSiempre() {
+  return { vistaU: vistaU, verBajas: verBajas, vistaH: vistaH, modoH: modoH, personaH: personaH, vistaL: vistaL, vistaA: vistaA, filtroA: filtroA, m: algunos(m, ['filtro', 'juz', 'dias', 'solapa']), x: algunos(x, ['estado', 'juz']) };
+}
+function estadoDelDia() {
+  return { dia: hoyIso(), filtroU: filtroU, lunesH: lunesH === lunesDe(hoyIso()) ? null : lunesH, mesL: mesL, diaA: diaA === primerDiaA() ? null : diaA, m: algunos(m, ['buscar', 'correo', 'sinTildar']), x: algunos(x, ['buscar', 'abierto']) };
+}
+function guardarEstado() {
+  if (!perfil || !recuerdo) return;
+  recuerdo.siempre = estadoSiempre(); recuerdo.delDia = estadoDelDia();
+  var t = JSON.stringify(recuerdo); if (t !== estadoGuardado) { estadoGuardado = t; guardado(CLAVE_ESTADO + perfil.usuario.id, t); }
+}
+var deFabrica = null;
+function recordarEstado() {
+  if (!deFabrica) deFabrica = JSON.stringify([estadoSiempre(), estadoDelDia()]);
+  try { recuerdo = JSON.parse(guardado(CLAVE_ESTADO + perfil.usuario.id)); } catch (e) { recuerdo = null; }
+  recuerdo = recuerdo || {}; recuerdo.marco = recuerdo.marco || {};
+  var f = JSON.parse(deFabrica), s = Object.assign(f[0], recuerdo.siempre), d = recuerdo.delDia && recuerdo.delDia.dia === hoyIso() ? recuerdo.delDia : f[1];
+  x = nuevaX();
+  vistaU = s.vistaU; verBajas = s.verBajas; vistaH = s.vistaH; modoH = s.modoH; personaH = s.personaH; vistaL = s.vistaL; vistaA = s.vistaA; filtroA = s.filtroA; Object.assign(m, s.m); Object.assign(x, s.x);
+  filtroU = d.filtroU; lunesH = d.lunesH; mesL = d.mesL; diaA = d.diaA; Object.assign(m, d.m); Object.assign(x, d.x);
+}
+['click', 'change', 'input'].forEach(function (t) { document.addEventListener(t, function () { clearTimeout(relojE); relojE = setTimeout(guardarEstado, 400); }); });
+window.addEventListener('pagehide', guardarEstado);
+/** Lo mismo para las secciones que van en un marco: sin valor, lo lee. */
+window.panelEstado = function (id, v) {
+  if (!recuerdo) return null;
+  if (v === undefined) return recuerdo.marco[id] || null;
+  recuerdo.marco[id] = v; guardarEstado();
+};
 function norm(s) { return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 var relojNota;
 function avisar(t) { $('nota').textContent = t; $('nota').hidden = false; clearTimeout(relojNota); relojNota = setTimeout(function () { $('nota').hidden = true; }, 3500); }
@@ -91,14 +126,14 @@ function entrar(token) {
   $('ingreso').hidden = false; $('botonGoogle').hidden = true; $('ingresoAviso').hidden = true;
   $('ingresoTxt').textContent = 'Ingresando…';
   pedir('entrar', token ? { token: token } : {}).then(function (d) {
-    perfil = d; $('ingreso').hidden = true; $('app').hidden = false;
+    guardarEstado(); perfil = d; recordarEstado(); $('ingreso').hidden = true; $('app').hidden = false;
     var u = d.usuario;
     $('usuario').innerHTML = '<b>' + esc(u.nombre + ' ' + u.apellido) + '</b><span class="cargo"> · ' + esc(u.cargo) + '</span>';
     dibujarMenu(); ir();
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosX = null; x = nuevaX(); m.solapa = 'ingresos'; datosA = null; datosD = {}; mesaLeida = 0; leidoD = {}; pedidoD = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
+  guardarEstado(); guardado(CLAVE, null); perfil = null; recuerdo = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosX = null; x = nuevaX(); m.solapa = 'ingresos'; datosA = null; datosD = {}; mesaLeida = 0; leidoD = {}; pedidoD = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -214,7 +249,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=62"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=63"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -589,6 +624,7 @@ function dibujarX() {
   if (matchMedia('(hover:hover)').matches) $('buscarX').focus();
 }
 function cabeceraX() {
+  if (datosX.juz.indexOf(x.juz) < 0) x.juz = '';
   $('juzX').innerHTML = '<option value="">Juzgado: todos</option>' + datosX.juz.map(function (j) { return '<option value="' + esc(j) + '"' + (j === x.juz ? ' selected' : '') + '>Jdo. ' + esc(j) + '</option>'; }).join('');
   $('datosX').textContent = (datosX.todos ? '' : 'Los que despachás vos. ') + 'Datos al ' + dm(datosX.hoy) + ' ' + datosX.hora;
   $('actX').disabled = false; $('actX').textContent = '↻ Actualizar';
@@ -1198,7 +1234,7 @@ function recibirA(d) {
 }
 function pedirA(accion, datos) { return pedir(accion, Object.assign(semanaA(), datos)); }
 function audiencias() {
-  if (!diaA) { diaA = hoyIso(); var s = new Date(diaA + 'T00:00:00Z').getUTCDay(); if (s === 0 || s === 6 || new Date().getHours() >= 16) diaA = habilA(diaA, 1); }
+  if (!diaA) diaA = primerDiaA();
   if (datosA) dibujarAudiencias(); else $('cuerpo').innerHTML = '<p class="gris">Cargando audiencias…</p>';
   traerA();
 }
@@ -1269,6 +1305,7 @@ function dibujarAudiencias() {
   if ($('compactaA')) $('compactaA').onclick = function () { guardado('audCompacta', compacta ? null : '1'); dibujarAudiencias(); $('compactaA').focus(); };
   $('fechaA').onclick = function () { try { this.showPicker(); } catch (e) { /* se abre solo o se escribe */ } };
   $('fechaA').onchange = function () { if (!/^20\d\d-/.test(this.value)) return; var d = new Date(this.value + 'T00:00:00Z').getUTCDay(); irDiaA(d === 0 || d === 6 ? habilA(this.value, 1) : this.value); };
+  if ($('todasA')) $('todasA').onclick = function () { filtroA = { persona: '', juz: '' }; dibujarAudiencias(); };
   if ($('hoyA')) $('hoyA').onclick = function () { irDiaA(hoy); };
   $('perA').onchange = function () { filtroA.persona = this.value; dibujarAudiencias(); $('perA').focus(); };
   $('juzA').onchange = function () { filtroA.juz = this.value; dibujarAudiencias(); $('juzA').focus(); };
@@ -1334,7 +1371,7 @@ function conexionA(a) {
 }
 function listaA(todas) {
   var l = filtradasA(todas), ed = editaA(), hoy = hoyIso(), h = ahoraA(), previa = '';
-  if (!l.length) return '<div class="vacio"><b>' + (todas.length ? 'Ninguna audiencia coincide con el filtro' : 'No hay audiencias cargadas para este día') + '</b>' + (todas.length || !ed ? '' : '<p>Tocá "Buscar el mail" con el webmail abierto en esta PC. También podés pegar el mail o agregarlas a mano.</p>') + '</div>';
+  if (!l.length) return '<div class="vacio"><b>' + (todas.length ? 'Ninguna audiencia coincide con el filtro' : 'No hay audiencias cargadas para este día') + '</b>' + (todas.length ? '<p><button type="button" class="btn" id="todasA">Ver todas</button></p>' : '') + (todas.length || !ed ? '' : '<p>Tocá "Buscar el mail" con el webmail abierto en esta PC. También podés pegar el mail o agregarlas a mano.</p>') + '</div>';
   return '<div class="lista-a">' + l.map(function (a) {
     var p = !a.asignado && datosA.propuesta[a.id], q = p && personaA(p.persona), mal = impideA(a, a.asignado), pasada = a.Fecha < hoy || (a.Fecha === hoy && a.Hora < h), hora = a.Hora !== previa; previa = a.Hora;
     var quien = ed ? (q ? '<div class="va propuesta ' + colorA(q.id) + '" title="' + esc(p.motivo || '') + '">' + avatarA(q.id, q.alias) + '<span class="n-va"><small>Propuesta</small><b>' + esc(q.alias) + '</b></span><button type="button" class="btn mini ok" data-ok="' + esc(a.id) + '">Confirmar</button></div>' + selectorA(a) :
