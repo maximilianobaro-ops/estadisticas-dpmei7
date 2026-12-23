@@ -302,6 +302,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 
 /* Hoja impresa: solo el contenido, en fondo claro */
 /* Audiencias, vista compacta. */
+.corte{display:none}
 #compactaA[aria-pressed=true]{background:var(--info-bg);color:var(--info-ink)}
 @media all{
   .compacta .banda{padding:5px 12px;margin-bottom:8px}.compacta .fila-h,.compacta .resumen-a{margin-bottom:7px}
@@ -317,7 +318,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .compacta .motivo.mal{margin:2px 0 0;font-size:12px;flex-basis:100%}
 }
 @media screen and (max-width:760px){
-  #compactaA{flex:0 0 calc(100% - 138px)}.compacta .hora .lugar+.lugar{display:inline-block}#compactaA~.semana{flex:1;text-align:center}
+  #compactaA{flex:1}.corte{display:block;flex:0 0 100%;height:0}.corte~:not(.filtros){margin-top:-12px}.compacta .corte~:not(.filtros){margin-top:-7px}.compacta .hora .lugar+.lugar{display:inline-block;margin-left:0}.compacta .hora .lugar:has(+.lugar){margin-right:6px}#compactaA~.semana{flex:1;text-align:center}
   .compacta .banda{padding:7px 10px;gap:6px}.compacta .banda .est-b{flex-basis:100%;font-size:12.5px}.compacta .banda .btn{padding:0 6px;font-size:12.5px}
   .compacta .fila-h{gap:7px}.compacta .fila-h .filtros{display:grid;grid-template-columns:1fr 1fr;gap:7px}.compacta .fila-h .filtros select{min-width:0;font-size:13.5px}
   .compacta .aud{grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:8px 10px;align-items:start}.compacta .cuerpo-a{grid-column:1/-1;grid-row:2}.compacta .quien-a{grid-column:2;grid-row:1;margin:0;width:124px}
