@@ -827,17 +827,18 @@ function botonFirma(r,m0){
 /* A firmar: completa la fecha del día en "A firmar" y a quién va en "Destino". El servidor dice cuáles puede pasar cada uno (D.enviar) y cuáles pasó hoy y puede deshacer (D.retirar). */
 function botonEnviar(r){
   if(SECC!=='despacho'||!EN) return '';
-  if((D.enviar||{})[r.i]&&(D.enviarA||[]).length) return '<button type="button" class="enviar" data-enviar="'+r.i+'" title="'+(r.destino?'Pasarlo a '+esc(r.destino):'Elegir a quién pasarlo')+'" aria-label="A firmar '+esc(r.nro)+'">A firmar</button>';
-  return (D.retirar||{})[r.i] ? '<button type="button" class="firmar des" data-retirar="'+r.i+'" title="Deshacer: vuelve a quedar sin despachar" aria-label="Deshacer '+esc(r.nro)+'">'+IC_DESHACER+'</button>' : '';
+  if((D.enviar||{})[r.i]&&(D.enviarA||[]).length) return '<button type="button" class="enviar" data-enviar="'+r.i+'" title="'+(r.obs?'Ya corregido: volver a pasarlo'+(r.destino?' a '+esc(r.destino):''):r.destino?'Pasarlo a '+esc(r.destino):'Elegir a quién pasarlo')+'" aria-label="A firmar '+esc(r.nro)+'">A firmar</button>';
+  return (D.retirar||{})[r.i] ? '<button type="button" class="firmar des" data-retirar="'+r.i+'" title="Deshacer: vuelve a quedar como estaba" aria-label="Deshacer '+esc(r.nro)+'">'+IC_DESHACER+'</button>' : '';
 }
 /** Pregunta a quién. Si el mismo despachante tiene otras vistas del expediente sin enviar, ofrece pasarlas juntas. */
 function pedirEnvio(i){
   var r=F[i]; if(!r||FIRMANDO||!D.enviar[i]) return;
-  if(r.destino){ enviarA([i],r.destino); return; }
-  var otras=(r.vistas||[]).filter(function(x){ return x!==r&&x.desp===r.desp&&!x.destino&&D.enviar[x.i]; }), claves=[r].concat(otras).map(function(x){ return D.enviar[x.i]; }), d=$('varias'), hab=revisorDe(r.desp,r.nro,'');
-  d.innerHTML='<h3 id="variasT">'+esc(r.nro)+': ¿a quién lo pasás?</h3><p>'+esc(r.car)+'</p><div class="a-quien">'+D.enviarA.map(function(x){
+  var otras=(r.vistas||[]).filter(function(x){ return x!==r&&x.desp===r.desp&&x.destino===r.destino&&x.obs===r.obs&&D.enviar[x.i]; }), ops=r.destino?[D.destinos[D.filas[i][6]]]:D.enviarA;
+  if(r.destino&&!otras.length){ enviarA([i],ops[0]); return; }
+  var claves=[r].concat(otras).map(function(x){ return D.enviar[x.i]; }), d=$('varias'), hab=revisorDe(r.desp,r.nro,'');
+  d.innerHTML='<h3 id="variasT">'+esc(r.nro)+': '+(r.destino?'¿lo '+(r.obs?'volvés a pasar':'pasás')+'?':'¿a quién lo pasás?')+'</h3><p>'+esc(r.car)+'</p><div class="a-quien">'+ops.map(function(x){
       var n=normRev(x), l=parent.panelDeLicencia?parent.panelDeLicencia(n.split(' → ')[0]):null;
-      return '<button type="button" data-a="'+esc(x)+'"'+(n===hab?' class="hab"':'')+'>'+esc(n)+(l!=null?'<small class="lic">de licencia'+(l?' hasta el '+fmtc(deIso(l)):'')+'</small>':n===hab?'<small>habitual</small>':'')+'</button>'; }).join('')+'</div>'+
+      return '<button type="button" data-a="'+esc(x)+'"'+(n===hab||r.destino?' class="hab"':'')+'>'+esc(n)+(l!=null?'<small class="lic">de licencia'+(l?' hasta el '+fmtc(deIso(l)):'')+'</small>':n===hab?'<small>habitual</small>':'')+'</button>'; }).join('')+'</div>'+
     (otras.length?'<label class="juntas"><input type="checkbox" checked> Pasar también '+(otras.length===1?'la otra vista':'las otras '+otras.length+' vistas')+' (ingreso '+otras.map(function(x){ return fmtc(x.ing); }).join(', ')+')</label>':'')+
     '<div class="pie-v"><button type="button" data-n="">Cancelar</button></div>';
   d.onclick=function(e){
@@ -862,12 +863,12 @@ function enviarA(is,a){
     l.forEach(function(q,n){
       var y=rs[n], i=q.i, f=D.filas[i]; if(!y||y.error){ mal.push(y&&y.error||'No se pudo guardar.'); return; }
       bien.push(i);
-      if(a){ if(f[5]==null) f[5]=deIso(y.hoy); f[6]=destino(y.destino); delete D.enviar[i]; D.retirar[i]=[y.fila,y.clave,y.deshacer]; if(y.firmar) D.firmar[i]=[y.fila,y.clave]; }
-      else { if(!y.fecha) f[5]=null; f[6]=destino(y.destino); delete D.retirar[i]; delete D.firmar[i]; D.enviar[i]=[y.fila,y.clave]; }
+      if(a){ if(f[5]==null||q.r.obs) f[5]=deIso(y.hoy); if(q.r.obs) f[7]=null; f[6]=destino(y.destino); delete D.enviar[i]; D.retirar[i]=[y.fila,y.clave,y.deshacer]; if(y.firmar) D.firmar[i]=[y.fila,y.clave]; }
+      else { if(y.obs){ var m=/^(\d+)\D(\d+)\D(\d+)/.exec(y.fecha||''); f[5]=m?deIso((m[3].length<3?+m[3]+2000:m[3])+'-'+m[2]+'-'+m[1]):null; f[7]=-1; } else if(!y.fecha) f[5]=null; f[6]=destino(y.destino); delete D.retirar[i]; delete D.firmar[i]; D.enviar[i]=[y.fila,y.clave]; }
     });
     var leido=D._leido; iniciar(D,true); D._leido=leido;
     var k=bien.length, v=k>1;
-    notaFirma((k?nro+(a?(v?': '+k+' vistas pasadas a ':' pasado a ')+esc(normRev(a))+'.':(v?': '+k+' vistas volvieron':' volvió')+' a quedar sin despachar.'):'')+(mal.length?' '+(k?(mal.length===1?'Una no se pudo: ':mal.length+' no se pudieron: '):'')+esc(mal[0]):''),a&&k?bien:null,'retirar');
+    notaFirma((k?nro+(a?(v?': '+k+' vistas pasadas a ':' pasado a ')+esc(normRev(a)).replace(/\.$/,'')+'.':(v?': '+k+' vistas volvieron':' volvió')+' a quedar '+(rs.some(function(y){ return y&&y.obs; })?(v?'observadas':'observado'):'sin despachar')+'.'):'')+(mal.length?' '+(k?(mal.length===1?'Una no se pudo: ':mal.length+' no se pudieron: '):'')+esc(mal[0]):''),a&&k?bien:null,'retirar');
     if(mal.length) pedirDatos(true);
   }).catch(function(e){ FIRMANDO=false; if(e.reingresar) return; notaFirma(esc(e.message)); if(e.conflicto) pedirDatos(true); else render(); });
 }
