@@ -89,7 +89,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosA = null; datosD = {}; mesaLeida = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
+  guardado(CLAVE, null); perfil = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosA = null; datosD = {}; mesaLeida = 0; firmaA = null; firmaLeida = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -123,7 +123,21 @@ function avisoMesa() {
   var p = datosM.filas.filter(function (f) { return f.pendiente; }), u = p.filter(urgenteM).length;
   return p.length ? { clase: u ? 'ya' : 'prox', texto: cuantos(p.length, 'pendiente') + (u ? ', ' + cuantos(u, 'urgente') : '') } : null;
 }
-function avisoDe(id) { return id === 'audiencias' ? avisoAudiencias() : id === 'homeoffice' ? avisoTurno() : id === 'licencias' ? avisoLicencias() : id === 'mesa' ? avisoMesa() : null; }
+/** Aviso de Firma y visado: lo que tiene a la firma quien ingresó. Lleno si algo venció o vence hoy. */
+var firmaA = null, firmaLeida = 0;
+function avisoFirma() {
+  var a = firmaA; if (!permiso('firma') || !a || !a.total) return null;
+  return { clase: a.vencidos || a.hoy ? 'ya' : 'prox', texto: a.total + ' a tu firma' + (a.vencidos ? ', ' + cuantos(a.vencidos, 'vencido') : a.hoy ? ', ' + cuantos(a.hoy, 'vence hoy', 'vencen hoy') : '') };
+}
+/** La llama la página del marco cada vez que lee la lista o se marca algo: así la alerta no espera. */
+window.panelAvisoFirma = function (a) { if (perfil) { firmaA = a; firmaLeida = Date.now(); avisos(); } };
+/** Desde las otras secciones se consulta cada 5 minutos. */
+function vigilarFirma() {
+  if (!perfil || !permiso('firma') || actual() === 'firma' || document.hidden || Date.now() - firmaLeida < 290000) return;
+  var u = perfil.usuario.id; firmaLeida = Date.now();
+  pedir('avisoFirma').then(function (r) { if (perfil && perfil.usuario.id === u && actual() !== 'firma') window.panelAvisoFirma(r); }).catch(function () {});
+}
+function avisoDe(id) { return id === 'firma' ? avisoFirma() : id === 'audiencias' ? avisoAudiencias() : id === 'homeoffice' ? avisoTurno() : id === 'licencias' ? avisoLicencias() : id === 'mesa' ? avisoMesa() : null; }
 /** Vuelve a dibujar los avisos del menú y de Inicio si cambiaron. */
 var avisosVistos = '';
 function avisos() {
@@ -135,7 +149,7 @@ function avisos() {
 function vigilarMesa(siPasaron) {
   if (perfil && permiso('mesa') && actual() !== 'mesa' && !m.ocupado && !document.hidden && Date.now() - mesaLeida > siPasaron) { mesaLeida = Date.now(); pedirMesa(true); }
 }
-setInterval(function () { vigilarMesa(290000); }, 60000);
+setInterval(function () { vigilarMesa(290000); vigilarFirma(); }, 60000);
 /** Lectura del correo en esta PC: 'bien' si está encendida y funcionando, 'mal' si está encendida pero no puede leer, '' si está apagada o no hay extensión. */
 function lecturaActiva() {
   var l, d = document.documentElement.dataset; if (!d.mesaEntradas || !permiso('mesa')) return '';
@@ -168,7 +182,7 @@ function actual() {
 function ir() {
   if (!perfil) return;
   cerrarCapa(); dibujarMenu(); $('cuerpo').classList.remove('con-marco');
-  vigilarMesa(290000);
+  vigilarMesa(290000); vigilarFirma();
   var id = actual(), s = SECCIONES.filter(function (x) { return x.id === id; })[0];
   $('titulo').textContent = s.nombre; document.title = s.nombre + ' · DPMEI N° 7'; $('cuerpo').scrollTop = 0;
   if (id === 'inicio') inicio();
@@ -186,7 +200,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=44"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=45"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
