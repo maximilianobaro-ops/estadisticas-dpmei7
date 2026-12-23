@@ -492,23 +492,27 @@ function verDespacho_(ctx, b) {
     return -1;
   }
   function idx(l, v) { var i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }
-  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, firma = puedeFirmar_(ctx);
+  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, firma = puedeFirmar_(ctx), marcas = firma ? marcasDe_(ctx, hoy) : [];
   (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f, n) {
     var ingreso = dia(f[0]); if (ingreso === null || !mia(f)) return;
     // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
     var pase = texto_(f[8]), p = !pase ? null : /^obs/i.test(pase) ? -1 : dia(pase, ingreso), pjn = dia(f[9], ingreso);
     if (pase && p === null) p = -2;
     if (firma && firmable_(ctx, f)) firmar[filas.length] = [n + 2, claveFila_(f)]; // fila de la planilla y contenido, para reencontrarla
+    if (marcas.length && pase && pjn === null) {
+      var c = claveFila_(f), t = comprobante_(ctx, p === -1 ? 'observado' : 'firmado', hoy, c);
+      if (marcas.indexOf(t.slice(0, 12)) >= 0) deshacer[filas.length] = [n + 2, c, t];
+    }
     if (pjn === null) caratulas[filas.length] = texto_(f[3]).slice(0, 140);
     filas.push([ingreso, texto_(f[1]), texto_(f[2]), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), p, pjn, texto_(f[10]) ? 1 : 0, objeto(f[3])]);
   });
   return {
     base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
-    despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar
+    despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer
   };
 }
 
-/* ===== Firmado: lo único que el panel escribe en Ingresos y Egresos ===== */
+/* ===== Firmado y Observado: lo único que el panel escribe en Ingresos y Egresos ===== */
 
 var HOJA_INGRESOS = 'Ingresos y Egresos';
 /** La propiedad "firmaHabilitados" dice quiénes pueden usarlo: IDs de Personas separados por coma, o "todos". Sin ella, nadie. */
@@ -534,54 +538,72 @@ function buscarFila_(id, fila, clave) {
   if (l.length === 1) return l[0];
   throw aviso_(l.length ? 'Hay dos filas iguales de ese expediente y no sé cuál es. Marcalo en la planilla.' : 'Ese expediente cambió en la planilla. Actualizá la lista y probá de nuevo.', { conflicto: true });
 }
+/** Comprobante de una marca: solo sirve para la misma persona, el mismo día y el mismo expediente. */
+function comprobante_(ctx, marca, hoy, clave) { return firmar_([marca, ctx.correo, hoy, clave].join('|')); }
+/** Lo que cada uno marcó hoy desde el panel (comienzo de cada comprobante), para poder deshacerlo aunque recargue la página. */
+function marcasDe_(ctx, hoy) {
+  var m = JSON.parse(PropertiesService.getScriptProperties().getProperty('marcas_' + ctx.persona.ID) || '{}');
+  return m.dia === hoy ? m.l : [];
+}
+function guardarMarca_(ctx, hoy, prueba, sacar) {
+  var t = prueba.slice(0, 12), l = marcasDe_(ctx, hoy).filter(function (x) { return x !== t; });
+  if (!sacar) l.push(t);
+  PropertiesService.getScriptProperties().setProperty('marcas_' + ctx.persona.ID, JSON.stringify({ dia: hoy, l: l.slice(-500) }));
+}
 /**
- * b: { fila, clave, deshacer }. Escribe la fecha del día en "Pase Mesa" (columna J), solo si está vacía, y vuelve a leer para confirmar.
- * "deshacer" es el comprobante que devolvió la marca: vacía la celda si todavía tiene esa fecha, el mismo día y la misma persona.
+ * b: { fila, clave, marca, deshacer }. Escribe en "Pase Mesa" (columna J) la fecha del día o, con marca "observado", la palabra "Observado";
+ * solo si está vacía, y vuelve a leer para confirmar.
+ * "deshacer" es el comprobante que devolvió la marca: vacía la celda si todavía tiene lo mismo, el mismo día y la misma persona.
  */
 function marcarFirmado_(ctx, b) {
   var id = PropertiesService.getScriptProperties().getProperty('ingresosId');
-  if (!id || !puedeFirmar_(ctx)) throw aviso_('No tenés habilitado marcar expedientes como firmados.');
+  if (!id || !puedeFirmar_(ctx)) throw aviso_('No tenés habilitado marcar expedientes como firmados u observados.');
   return firmarEn_(ctx, id, b);
 }
 function firmarEn_(ctx, id, b) {
   var clave = String(b.clave || ''), hoy = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
-  var fecha = hoy.split('-').reverse().join('/'), prueba = firmar_(['firmado', ctx.correo, hoy, clave].join('|'));
-  function esHoy(v) { var m = texto_(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return !!m && +m[1] === +hoy.slice(8) && +m[2] === +hoy.slice(5, 7) && m[3] === hoy.slice(0, 4); }
+  var obs = b.marca === 'observado', titulo = obs ? 'Observado' : 'Firmado', valor = obs ? 'Observado' : hoy.split('-').reverse().join('/');
+  var prueba = comprobante_(ctx, obs ? 'observado' : 'firmado', hoy, clave);
+  function esLoMarcado(v) { if (obs) return texto_(v) === valor; var m = texto_(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return !!m && +m[1] === +hoy.slice(8) && +m[2] === +hoy.slice(5, 7) && m[3] === hoy.slice(0, 4); }
   var r = buscarFila_(id, Math.floor(+b.fila) || 0, clave), celda = "'" + HOJA_INGRESOS + "'!J" + r.fila, exp = 'Jdo. ' + texto_(r.f[1]) + ' · ' + texto_(r.f[2]);
   if (b.deshacer) {
     if (b.deshacer !== prueba) throw aviso_('Solo se puede deshacer el mismo día. Corregilo en la planilla.');
-    if (!esHoy(r.f[8]) || texto_(r.f[9])) throw aviso_('Alguien ya lo modificó en la planilla (' + (texto_(r.f[9]) ? 'tiene egreso' : texto_(r.f[8]) || 'está vacío') + '). No cambié nada.', { conflicto: true });
+    if (!esLoMarcado(r.f[8]) || texto_(r.f[9])) throw aviso_('Alguien ya lo modificó en la planilla (' + (texto_(r.f[9]) ? 'tiene egreso' : texto_(r.f[8]) || 'está vacío') + '). No cambié nada.', { conflicto: true });
     Sheets.Spreadsheets.Values.clear({}, id, celda);
-    registrar_(ctx, [['Firmado: deshacer', exp, fecha, '']]);
+    registrar_(ctx, [[titulo + ': deshacer', exp, valor, '']]);
+    guardarMarca_(ctx, hoy, prueba, true);
     return { fila: r.fila, clave: clave, hoy: hoy };
   }
   if (!firmable_(ctx, r.f)) throw aviso_(texto_(r.f[8]) ? 'Ya tenía "' + texto_(r.f[8]) + '" en Pase a Mesa. No cambié nada.' : 'Ese expediente ya no está a tu firma. No cambié nada.', { conflicto: true });
   var vecinas = leerIngresos_(id, 'B' + Math.max(2, r.fila - 40) + ':K' + (r.fila + 40));
-  Sheets.Spreadsheets.Values.update({ values: [[fecha]] }, id, celda, { valueInputOption: 'USER_ENTERED' });
+  Sheets.Spreadsheets.Values.update({ values: [[valor]] }, id, celda, { valueInputOption: 'USER_ENTERED' });
   var x = leerIngresos_(id, 'B' + r.fila + ':K' + r.fila)[0] || [];
-  if (claveFila_(x) !== clave || !esHoy(x[8])) {
+  if (claveFila_(x) !== clave || !esLoMarcado(x[8])) {
     // Justo se insertaron o borraron filas y se escribió en la de al lado: se le devuelve lo que tenía.
     var otra = claveFila_(x), antes = vecinas.filter(function (f) { return claveFila_(f) === otra; })[0];
-    if (esHoy(x[8]) && otra !== clave && (antes || !texto_(x[0]))) {
+    if (esLoMarcado(x[8]) && otra !== clave && (antes || !texto_(x[0]))) {
       if (antes && texto_(antes[8])) Sheets.Spreadsheets.Values.update({ values: [[antes[8]]] }, id, celda, { valueInputOption: 'USER_ENTERED' });
       else Sheets.Spreadsheets.Values.clear({}, id, celda);
     }
     throw aviso_('La planilla se estaba modificando y no pude confirmar la marca. Actualizá la lista y revisá ese expediente.', { conflicto: true });
   }
-  registrar_(ctx, [['Firmado', exp, '', fecha]]);
-  return { fila: r.fila, clave: clave, hoy: hoy, deshacer: prueba };
+  registrar_(ctx, [[titulo, exp, '', valor]]);
+  guardarMarca_(ctx, hoy, prueba);
+  return { fila: r.fila, clave: clave, hoy: hoy, marca: obs ? 'observado' : 'firmado', deshacer: prueba };
 }
 
-/** Prueba desde el editor, sobre la planilla de PRUEBA (mesaId): marca y deshace el primer expediente a la firma de Maxi. Deja todo como estaba, salvo dos renglones en Registro. */
+/** Prueba desde el editor, sobre la planilla de PRUEBA (mesaId): marca y deshace, de las dos maneras, el primer expediente a la firma de Maxi. Deja todo como estaba, salvo cuatro renglones en Registro. */
 function probarFirmado() {
   var id = mesaId_(), padron = leerPadron_(), p = padron.personas.filter(function (x) { return x['Nick Firma'] === 'Maxi'; })[0];
   if (id === PropertiesService.getScriptProperties().getProperty('ingresosId')) throw new Error('No es la planilla de prueba.');
   var ctx = { correo: 'prueba', persona: p, padron: padron }, fila = 0, f;
   leerIngresos_(id, 'B2:K').some(function (x, i) { if (firmable_(ctx, x)) { fila = i + 2; f = x; return true; } });
   if (!fila) throw new Error('No hay expedientes a la firma de Maxi en la planilla de prueba.');
-  var clave = claveFila_(f), r = firmarEn_(ctx, id, { fila: fila, clave: clave });
-  var medio = leerIngresos_(id, 'B' + fila + ':N' + fila)[0], u = firmarEn_(ctx, id, { fila: fila, clave: clave, deshacer: r.deshacer });
-  console.log(JSON.stringify({ fila: fila, marcada: medio[8], columnaN: medio[12], deshecha: texto_((leerIngresos_(id, 'B' + fila + ':K' + fila)[0] || [])[8]) === '', u: u.fila }));
+  ['firmado', 'observado'].forEach(function (marca) {
+    var clave = claveFila_(f), r = firmarEn_(ctx, id, { fila: fila, clave: clave, marca: marca }), medio = leerIngresos_(id, 'B' + fila + ':N' + fila)[0];
+    firmarEn_(ctx, id, { fila: fila, clave: clave, marca: marca, deshacer: r.deshacer });
+    console.log(JSON.stringify({ marca: marca, fila: fila, columnaJ: medio[8], columnaN: medio[12], deshecha: texto_((leerIngresos_(id, 'B' + fila + ':K' + fila)[0] || [])[8]) === '' }));
+  });
 }
 
 /* ===== Mesa de Entradas ===== */

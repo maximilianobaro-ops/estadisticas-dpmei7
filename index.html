@@ -142,7 +142,7 @@ th .ord{color:var(--ink3);font-size:10px}
 td{padding:7px 10px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
 tr:hover td{background:rgba(37,125,224,.05)}
 .copiar{border:0;background:none;color:var(--ink3);cursor:pointer;padding:3px 5px;margin-left:3px;border-radius:6px;vertical-align:middle;line-height:0}.copiar:hover{color:var(--ink);background:var(--h1)}.copiar.ok{color:#1e8e3e}
-td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align:left}.pjn{display:inline-block;color:var(--s1);padding:4px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.pjn:hover{background:var(--h1)}td.c-pjn{white-space:nowrap}.firmar{border:0;background:none;color:var(--good-ink);cursor:pointer;padding:3px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.firmar:hover{background:var(--good-bg)}.firmar.des{color:var(--ink2)}.firmar.des:hover{background:var(--line2)}
+td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align:left}.pjn{display:inline-block;color:var(--s1);padding:4px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.pjn:hover{background:var(--h1)}td.c-pjn{white-space:nowrap}.firmar{border:0;background:none;color:var(--good-ink);cursor:pointer;padding:3px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.firmar:hover{background:var(--good-bg)}.lc .pjn,.lc .firmar{padding:3px 2px}.firmar.observado{color:var(--warn-ink)}.firmar.observado:hover{background:var(--warn-bg)}.firmar.des{color:var(--ink2)}.firmar.des:hover{background:var(--line2)}
 .nota-firma{position:fixed;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:10px;background:var(--navy);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13.5px}.nota-firma[hidden]{display:none}.nota-firma button{border:0;background:none;color:var(--gold-soft);font:inherit;font-weight:700;cursor:pointer;padding:4px 6px;text-decoration:underline}.pjn:focus-visible{outline:2px solid var(--s1)}.copiar{margin-top:-4px;margin-bottom:-2px}
 @media(min-width:761px){table.lf th,table.lf td{padding-left:6px;padding-right:6px}table.lf td.car{min-width:158px}table.lc th,table.lc td{padding-left:4px;padding-right:4px}table.lc td.car{min-width:126px}table.lf .c-pjn{padding-left:2px;padding-right:0}}
 @media(max-width:879px){.tab-ic{display:none}}
@@ -227,7 +227,7 @@ html,body{overflow-x:hidden}
   table:not(.lp):not(.hm) td:first-child,table:not(.lp):not(.hm) th:first-child{position:sticky;left:0;background:var(--card);z-index:1}
   .hm td.nom{position:sticky;left:0;background:var(--card);z-index:1}
   table.lp thead{display:none}
-  table.lp td.c-pjn{grid-column:3;grid-row:5;justify-self:end;width:auto}.pjn{padding:8px;margin:-6px 0}
+  table.lp td.c-pjn{grid-column:3;grid-row:5;justify-self:end;width:auto}.pjn,.lp .firmar{padding:8px;margin:-6px 0}
   table.lp td.c-afi{grid-column:1/3;grid-row:5;color:var(--ink2);font-size:12px}
   table.lp td.c-afi::before{content:"A la firma "}
   .copiar{padding:7px 9px}
@@ -795,38 +795,34 @@ function enlacePJN(r){
   var u='https://scw-beta.pjn.gov.ar/consulta?t=0'+(c?'&c='+c:'')+'&n='+(+m[1])+'&a='+an;
   return '<a class="pjn" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" title="Abrir en el PJN" aria-label="Abrir '+esc(m[1]+'/'+m[2])+' en el PJN">'+IC_PJN+'</a>';
 }
-/* Firmado: pone la fecha del día en "Pase a Mesa". El servidor dice en D.firmar cuáles puede marcar cada uno; lo marcado en esta visita se puede deshacer. */
-function firmaDe(r){
-  if(!EN) return null; var x=(D.firmar||{})[r.i]; if(x) return {fila:x[0],clave:x[1]};
-  if(r.pase!==HOY||!r.pend) return null;
-  var h=parent.panelFirmas, k=Object.keys(h).filter(function(c){ var p=c.split('|'), f=p[0].match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})$/); // clave: ingreso|juzgado|número|…|destino
-    return f && +f[1]+'/'+(+f[2])===fmt(r.ing).split('/').slice(0,2).map(Number).join('/') && p[1]===r.juz && p[2]===r.nro && normRev(p[p.length-1])===r.destino; })[0];
-  return k ? {fila:h[k].fila,clave:k,deshacer:h[k].deshacer} : null;
-}
+/* Firmado pone la fecha del día en "Pase a Mesa"; Observado, la palabra "Observado". El servidor dice cuáles puede marcar cada uno (D.firmar) y cuáles marcó hoy y puede deshacer (D.deshacer). */
 function botonFirma(r){
-  var x=firmaDe(r); if(!x) return '';
-  return '<button type="button" class="firmar'+(x.deshacer?' des':'')+'" data-firmar="'+r.i+'" title="'+(x.deshacer?'Deshacer: vaciar Pase a Mesa':'Firmado: poner la fecha de hoy en Pase a Mesa')+'" aria-label="'+(x.deshacer?'Deshacer firmado ':'Marcar firmado ')+esc(r.nro)+'">'+(x.deshacer?IC_DESHACER:IC_FIRMAR)+'</button>';
+  if(!EN) return '';
+  function b(m,ic,t,l){ return '<button type="button" class="firmar '+m+'" data-firmar="'+r.i+'" data-marca="'+m+'" title="'+t+'" aria-label="'+l+' '+esc(r.nro)+'">'+ic+'</button>'; }
+  if((D.firmar||{})[r.i]) return b('firmado',IC_FIRMAR,'Firmado: poner la fecha de hoy en Pase a Mesa','Marcar firmado')+b('observado',IC_OBSERVAR,'Observado: devolver al despachante','Marcar observado');
+  return (D.deshacer||{})[r.i] ? b('des',IC_DESHACER,r.obs?'Deshacer: quitar Observado':'Deshacer: vaciar Pase a Mesa','Deshacer') : '';
 }
 var FIRMANDO=false;
-function marcarFirma(i){
-  var r=F[i], x=r&&firmaDe(r); if(!x||FIRMANDO) return; FIRMANDO=true;
-  document.querySelectorAll('[data-firmar="'+i+'"]').forEach(function(b){ b.classList.add('girando'); });
-  parent.panelFirmar(x).then(function(d){
+function marcarFirma(i,m){
+  var r=F[i], des=m==='des', x=r&&((des?D.deshacer:D.firmar)||{})[i]; if(!x||FIRMANDO) return; FIRMANDO=true;
+  document.querySelectorAll('[data-firmar="'+i+'"][data-marca="'+m+'"]').forEach(function(b){ b.classList.add('girando'); });
+  parent.panelFirmar(des?{fila:x[0],clave:x[1],deshacer:x[2],marca:r.obs?'observado':'firmado'}:{fila:x[0],clave:x[1],marca:m}).then(function(d){
     FIRMANDO=false; var a=F[i];
     if(!a||a.nro!==r.nro||a.juz!==r.juz||a.ing!==r.ing){ pedirDatos(true); return; } // la lista se actualizó mientras tanto
-    D.firmar=D.firmar||{};
-    if(d.deshacer){ D.filas[i][7]=deIso(d.hoy); delete D.firmar[i]; }
-    else { D.filas[i][7]=null; D.firmar[i]=[d.fila,d.clave]; }
+    D.firmar=D.firmar||{}; D.deshacer=D.deshacer||{};
+    if(des){ D.filas[i][7]=null; delete D.deshacer[i]; D.firmar[i]=[d.fila,d.clave]; }
+    else { D.filas[i][7]=m==='observado'?-1:deIso(d.hoy); delete D.firmar[i]; D.deshacer[i]=[d.fila,d.clave,d.deshacer]; }
     var leido=D._leido; iniciar(D,true); D._leido=leido;
-    if(d.deshacer) notaFirma(esc(r.nro)+' firmado. Pase a Mesa: '+fmt(deIso(d.hoy))+'.',i); else notaFirma(esc(r.nro)+' volvió a la firma.');
+    if(des) notaFirma(esc(r.nro)+' volvió a la firma.'); else notaFirma(esc(r.nro)+(m==='observado'?' observado. Vuelve al despachante.':' firmado. Pase a Mesa: '+fmt(deIso(d.hoy))+'.'),i);
   }).catch(function(e){ FIRMANDO=false; if(e.reingresar) return; notaFirma(esc(e.message)); if(e.conflicto) pedirDatos(true); else render(); });
 }
 function notaFirma(h,i){
-  var n=$('notaFirma'); n.innerHTML='<span>'+h+'</span>'+(i!=null?'<button type="button" data-firmar="'+i+'">Deshacer</button>':''); n.hidden=false;
+  var n=$('notaFirma'); n.innerHTML='<span>'+h+'</span>'+(i!=null?'<button type="button" data-firmar="'+i+'" data-marca="des">Deshacer</button>':''); n.hidden=false;
   clearTimeout(notaFirma.t); notaFirma.t=setTimeout(function(){ n.hidden=true; },i!=null?12000:7000);
 }
-$('notaFirma').addEventListener('click',function(e){ var b=e.target.closest('[data-firmar]'); if(b){ $('notaFirma').hidden=true; marcarFirma(+b.dataset.firmar); } });
+$('notaFirma').addEventListener('click',function(e){ var b=e.target.closest('[data-firmar]'); if(b){ $('notaFirma').hidden=true; marcarFirma(+b.dataset.firmar,b.dataset.marca); } });
 var IC_FIRMAR='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"></path><path d="M5 16l1-4L16.5 1.8l3 3L9 15z" transform="translate(0 .7)"></path></svg>',
+  IC_OBSERVAR='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12h-9l-5 4v-4H4zM12 7.2v3.4M12 13v.1"></path></svg>',
   IC_DESHACER='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"></path></svg>';
 var IC_PJN='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg>';
 var IC_COPIAR='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg>',
@@ -963,7 +959,7 @@ $('btnFiltros').addEventListener('click',function(){ document.querySelector('.fi
 document.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(!b) return; st.vista=b.dataset.v; st.limite=200; if(SECC==='firma'&&EN) local(CLAVE_PART,st.vista==='partido'?'1':null); render(); });
 $('cuerpo').addEventListener('click',function(e){
   var bv=e.target.closest('[data-vistas]'); if(bv){ st.buscar=st.buscar===bv.dataset.vistas?'':bv.dataset.vistas; st.estado=st.buscar?'todos':EN.estado; st.limite=200; render(); return; }
-  var bf=e.target.closest('[data-firmar]'); if(bf){ marcarFirma(+bf.dataset.firmar); return; }
+  var bf=e.target.closest('[data-firmar]'); if(bf){ marcarFirma(+bf.dataset.firmar,bf.dataset.marca); return; }
   var bc=e.target.closest('[data-copiar]'); if(bc){ copiar(bc); return; }
   var fr=e.target.closest('[data-rev]');
   if(fr){ var rv=fr.dataset.rev, boton=!!e.target.closest('.nomrev'), hm=!!e.target.closest('.hm'); st.rev=vistaActual()==='partido'&&st.rev===valorRev(rv)?'':valorRev(rv); $('fRevisor').value=st.rev; st.limite=200; if(vistaActual()!=='partido') st.vista='pendientes'; tip(e,null); render(); scrollTo(0,0);
