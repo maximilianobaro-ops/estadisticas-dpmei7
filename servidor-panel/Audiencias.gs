@@ -708,8 +708,7 @@ function migrarWebAud_(escribir) {
   });
   if (escribir && (nuevas.length || completadas.length)) {
     escribirAud_(completadas); agregarAud_(d, nuevas);
-    var u = padron.personas.filter(function (p) { return p['Cuenta de Google'].toLowerCase() === Session.getEffectiveUser().getEmail().toLowerCase(); })[0];
-    registrar_({ persona: u, correo: u['Cuenta de Google'] }, [['Audiencias migradas', 'Web de audiencias', '', nuevas.length + ' nuevas, ' + completadas.length + ' completadas']]);
+    registrar_({ persona: { Alias: 'Migración' }, correo: 'desde el editor' }, [['Audiencias migradas', 'Web de audiencias', '', nuevas.length + ' nuevas, ' + completadas.length + ' completadas']]);
   }
   var c = {}; avisos.forEach(function (t) { c[t] = (c[t] || 0) + 1; });
   console.log((escribir ? 'MIGRADO' : 'ENSAYO') + ': ' + web.length + ' leídas, ' + nuevas.length + ' nuevas, ' + completadas.length + ' completadas, ' + iguales + ' iguales. Días nuevos con filas en el panel: ' +
