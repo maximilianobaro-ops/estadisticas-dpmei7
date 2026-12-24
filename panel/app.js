@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=77"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=78"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1728,6 +1728,22 @@ function parrafosModeloB(o) {
 function vistaTextoB(l) {
   return l.map(function (q) { return '<p' + (q.sangria ? ' class="sangria"' : '') + '>' + q.p.map(function (y) { return y.tipo === 'nota' ? '<sup>1</sup>' : y.tipo ? '<span class="t-' + y.tipo + '">' + esc(y.t) + '</span>' : esc(y.t); }).join('') + '</p>'; }).join('');
 }
+/** El modelo en pantalla: cada cita va en su lugar, en un recuadro con su tilde, su estado y su ficha. Al copiar, el texto sale corrido. */
+function vistaModeloB(o) {
+  var datos = llenadoB[o.ID] || {}, fuera = sinCitaB[o.ID] || {};
+  return o.Texto.split('\n').map(function (linea) {
+    var antes = false;
+    return linea.split(/(\[\[F\d+\]\])/).map(function (t) {
+      if (!t.trim()) return '';
+      var mismo = antes; antes = true;
+      if (!/^\[\[F/.test(t)) return vistaTextoB(armarB(t, datos, {}, {}));
+      var id = t.slice(2, -2), f = falloB(id);
+      if (!f || f.Estado === 'Archivado') return '<div class="cita-b no"><div class="cita-c gris">Cita ' + id + ': archivada, no se incluye.</div></div>';
+      return '<div class="cita-b' + (fuera[id] ? ' no' : '') + '"><div class="cita-c"><label class="chk" title="Incluir esta cita al copiar"><input type="checkbox" data-cita="' + id + '"' + (fuera[id] ? '' : ' checked') + '><span>' + esc([f['Tribunal o autor'], f['Título']].filter(Boolean).join(', ')) + '</span></label>' + verificadoB(f) + '<button type="button" class="lnk chico" data-ver="' + id + '">Ver ficha</button></div>' +
+        (fuera[id] ? '' : vistaTextoB(armarB(f['Párrafo para citar'].replace(/[{}]/g, ''), {}, {}, {})) + (mismo ? '<small>Va en el mismo párrafo que lo anterior.</small>' : '')) + '</div>';
+    }).join('');
+  }).join('');
+}
 /** Para pegar: solo el texto, así toma el formato del dictamen en cualquier programa. Lo que falta completar va entre corchetes y la sangría, como tabulación. */
 function paraPegarB(l) {
   return l.map(function (q) { return (q.sangria ? '\t' : '') + q.p.map(function (y) { return y.tipo === 'nota' ? '[1]' : y.tipo === 'falta' ? '[' + y.t + ']' : y.t; }).join(''); }).join('\n');
@@ -1754,11 +1770,12 @@ function detalleB() {
     return;
   }
   function rehacer() {
-    $('textoB').innerHTML = vistaTextoB(parrafosModeloB(o)); var n = faltanB(o).length;
+    $('textoB').innerHTML = vistaModeloB(o); var n = faltanB(o).length;
     $('faltaB').textContent = !camposB(o.Texto).length ? '' : n ? (n > 1 ? 'Faltan ' : 'Falta ') + cuantos(n, 'dato') + ', en amarillo.' : 'Datos completos.';
+    $('textoB').querySelectorAll('[data-cita]').forEach(function (c) { c.onchange = function () { (sinCitaB[o.ID] = sinCitaB[o.ID] || {})[c.dataset.cita] = !c.checked; rehacer(); $('textoB').querySelector('[data-cita=' + c.dataset.cita + ']').focus(); }; });
+    $('textoB').querySelectorAll('[data-ver]').forEach(function (c) { c.onclick = function () { abrirB('fallos', c.dataset.ver); }; });
   }
   z.querySelectorAll('[data-campo]').forEach(function (c) { c.oninput = c.onchange = function () { (llenadoB[o.ID] = llenadoB[o.ID] || {})[c.dataset.campo] = c.value; rehacer(); }; });
-  z.querySelectorAll('[data-cita]').forEach(function (c) { c.onchange = function () { (sinCitaB[o.ID] = sinCitaB[o.ID] || {})[c.dataset.cita] = !c.checked; rehacer(); }; });
   if ($('vaciarB')) $('vaciarB').onclick = function () { delete llenadoB[o.ID]; detalleB(); };
   $('copiarB').onclick = function () {
     var n = faltanB(o).length, sin = citasB(o).filter(function (id) { var f = falloB(id); return f && f.Estado !== 'Archivado' && !f['Verificó'] && !(sinCitaB[o.ID] || {})[id]; }).length;
@@ -1769,16 +1786,12 @@ function detalleB() {
 }
 function faltanB(o) { var l = llenadoB[o.ID] || {}; return camposB(o.Texto).filter(function (c) { return !(l[c] || '').trim(); }); }
 function cuerpoModeloB(o) {
-  var l = llenadoB[o.ID] || {}, fuera = sinCitaB[o.ID] || {}, campos = camposB(o.Texto), citas = citasB(o);
+  var l = llenadoB[o.ID] || {}, campos = camposB(o.Texto);
   return (campos.length ? '<div class="caja-b"><div class="tit-b"><h3>Completá</h3><span class="gris chico" id="faltaB"></span><button type="button" class="lnk chico" id="vaciarB">Vaciar</button></div><div class="campos-b">' + campos.map(function (c) {
     var op = c.split('/'), et = op.length > 1 ? 'Elegí' : c.charAt(0).toUpperCase() + c.slice(1);
     return '<label>' + esc(et) + (op.length > 1 ? '<select data-campo="' + esc(c) + '"><option value="">' + esc(op[0]) + '…</option>' + op.map(function (y) { return '<option' + (l[c] === y ? ' selected' : '') + '>' + esc(y) + '</option>'; }).join('') + '</select>' :
       '<input type="text" autocomplete="off" data-campo="' + esc(c) + '" value="' + esc(l[c] || '') + '">') + '</label>';
   }).join('') + '</div></div>' : '<span id="faltaB" hidden></span>') +
-    (citas.length ? '<div class="caja-b"><div class="tit-b"><h3>Citas</h3><span class="gris chico">Destildá las que no quieras incluir.</span></div>' + citas.map(function (id) {
-      var f = falloB(id); if (!f || f.Estado === 'Archivado') return '<div class="cita-b gris">' + id + ': archivada, no se incluye.</div>';
-      return '<div class="cita-b"><label class="chk"><input type="checkbox" data-cita="' + id + '"' + (fuera[id] ? '' : ' checked') + '><span>' + esc([f['Tribunal o autor'], f['Título']].filter(Boolean).join(', ')) + '</span></label>' + verificadoB(f) + '<button type="button" class="lnk chico" data-ver="' + id + '">Ver ficha</button></div>';
-    }).join('') + '</div>' : '') +
     '<div class="texto-b" id="textoB"></div>' + (o['Nota al pie'] ? '<p class="nota-b"><sup>1</sup> ' + esc(o['Nota al pie']) + '</p>' : '');
 }
 function verificadoB(f) { return f['Verificó'] ? '<span class="pill good">Verificado</span>' : '<span class="pill warn">Sin verificar</span>'; }

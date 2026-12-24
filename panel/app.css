@@ -372,7 +372,8 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 .cartel-b{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;border-left-color:var(--gold)}.cartel-b span{flex:1 1 220px}
 .caja-b{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}.tit-b{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}.tit-b .lnk{margin-left:auto}
 .campos-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 12px}.campos-b label{font-size:12.5px;color:var(--ink2)}.campos-b input,.campos-b select{margin-top:3px;color:var(--ink);font-size:14px}
-.cita-b{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:center;padding:5px 0}.cita-b+.cita-b{border-top:1px solid var(--line2)}.cita-b .chk{flex:1 1 260px;align-items:flex-start}.cita-b input{flex:none;margin-top:2px}
+.cita-b{border:1px solid var(--line);border-left:3px solid var(--azul);border-radius:8px;padding:8px 12px 10px;margin:0 0 12px;background:var(--bg)}.cita-b.no{border-left-color:var(--line);padding-bottom:8px}.cita-b.no .chk span{color:var(--ink2);text-decoration:line-through}
+.cita-c{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:center;font-size:12.5px;line-height:1.4;color:var(--ink2)}.cita-c .chk{flex:1 1 240px;align-items:flex-start;font-weight:600}.cita-c input{flex:none}.cita-b p{margin:7px 0 0!important}.cita-b small{display:block;margin-top:5px;font-size:12px;color:var(--ink2)}
 .texto-b{border-left:3px solid var(--line);padding:2px 0 2px 16px;line-height:1.65;max-width:78ch;overflow-wrap:anywhere}.texto-b p{margin:0 0 10px}.texto-b p:last-child{margin:0}.texto-b .sangria{text-indent:2.5em}
 .t-falta{background:var(--warn-bg);color:var(--warn-ink);border-radius:4px;padding:1px 5px}.t-dato{font-weight:600}.t-cita{color:var(--info-ink)}
 .nota-b{margin-top:12px!important;padding-top:8px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink2)}.pie-b{margin-top:22px!important}.pie-b .lnk{color:var(--ink2);font-weight:400}
@@ -382,4 +383,4 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   main:has(.biblio.abierta) .barra-b{display:none}
   .barra-b select{flex:1 1 40%;min-width:0}#buscarB{flex-basis:100%;max-width:none}.acc-b .btn{min-height:40px}
 }
-@media print{.biblio{display:block}.lista-b,.barra-b,.caja-b,.acc-b,.pie-b,.cartel-b,.ver-b button{display:none!important}.detalle-b{border:0;max-height:none;overflow:visible;padding:0}.texto-b{border:0;padding:0;max-width:none}.t-cita{color:inherit}}
+@media print{.biblio{display:block}.cita-c,.cita-b.no,.cita-b small,.lista-b,.barra-b,.caja-b,.acc-b,.pie-b,.cartel-b,.ver-b button{display:none!important}.detalle-b{border:0;max-height:none;overflow:visible;padding:0}.texto-b{border:0;padding:0;max-width:none}.cita-b{border:0;padding:0;background:none}.t-cita{color:inherit}}
