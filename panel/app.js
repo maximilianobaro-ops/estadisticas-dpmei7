@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=75"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=76"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1650,16 +1650,16 @@ function listaB() {
     if (bib.estado === 'Propuesto' && o.Estado !== 'Propuesto') return false;
     if (bib.estado === 'sin' && !mod && o['Verificó']) return false;
     if (!pal.length) return true;
-    var t = norm((mod ? ['Título', 'Rama', 'Categoría', 'Atajo', 'Texto'] : ['Tipo', 'Título', 'Tribunal o autor', 'Fecha', 'Cita', 'Temas', 'Qué dice', 'Párrafo para citar']).map(function (c) { return o[c]; }).join(' '));
+    var t = norm((mod ? ['Título', 'Rama', 'Categoría', 'Texto'] : ['Tipo', 'Título', 'Tribunal o autor', 'Fecha', 'Cita', 'Temas', 'Qué dice', 'Párrafo para citar']).map(function (c) { return o[c]; }).join(' '));
     return pal.every(function (p) { return t.indexOf(p) >= 0; });
-  }).sort(function (a, c) { return ramasB(a).join('|').localeCompare(ramasB(c).join('|'), 'es') || a['Título'].localeCompare(c['Título'], 'es'); });
+  }).sort(function (a, c) { var x = ramasB(a), y = ramasB(c); return x[0].localeCompare(y[0], 'es') || (x[1] || '').localeCompare(y[1] || '', 'es') || a['Título'].localeCompare(c['Título'], 'es'); });
 }
 function dibujarB() {
   var mod = bib.solapa === 'modelos';
   var estados = ESTADOS_B.filter(function (e) { return e[0] === '' || e[0] === bib.estado || (e[0] === 'sin' ? !mod : datosB[bib.solapa].some(function (o) { return o.Estado === e[0]; })); });
   $('cuerpo').innerHTML = '<div class="tabs" role="tablist">' + [['modelos', 'Modelos'], ['fallos', 'Fallos y doctrina']].map(function (t) {
     return '<button type="button" class="tab" role="tab" data-t="' + t[0] + '" aria-selected="' + (t[0] === bib.solapa) + '">' + t[1] + '</button>';
-  }).join('') + '</div><div class="barra-b"><input type="search" id="buscarB" placeholder="' + (mod ? 'Buscar por tema, texto o atajo' : 'Buscar por tema, tribunal, autos o autor') + '" aria-label="Buscar" value="' + esc(bib.buscar) + '">' +
+  }).join('') + '</div><div class="barra-b"><input type="search" id="buscarB" placeholder="' + (mod ? 'Buscar por título, tema o texto' : 'Buscar por tema, tribunal, autos o autor') + '" aria-label="Buscar" value="' + esc(bib.buscar) + '">' +
     (estados.length > 1 ? '<select id="estadoB" aria-label="Estado">' + estados.map(function (e) { return '<option value="' + e[0] + '"' + (e[0] === bib.estado ? ' selected' : '') + '>' + e[1] + '</option>'; }).join('') + '</select>' : '') +
     '<button type="button" class="btn pri" id="nuevoB">' + (datosB.revisa ? 'Agregar' : 'Proponer') + '</button></div>' +
     '<div class="biblio' + (bib.detalle && elegidoB() ? ' abierta' : '') + '"><div class="lista-b" id="listaB"></div><section class="detalle-b" id="detalleB" aria-live="polite"></section></div>';
@@ -1750,7 +1750,7 @@ function detalleB() {
   if (!o) { z.innerHTML = '<div class="vacio"><b>' + (mod ? 'Elegí un modelo' : 'Elegí un fallo o una obra') + '</b><p>' + (mod ? 'Vas a poder completar los datos, elegir las citas y copiarlo para pegar en el dictamen.' : 'Vas a ver qué dice, el párrafo para citar y qué modelos lo usan.') + '</p></div>'; return; }
   var mia = o.Estado === 'Propuesto' && o.Propuso === datosB.yo, edita = datosB.revisa || mia;
   var cab = '<button type="button" class="btn volver" id="volverB">' + icono('plegar') + 'Volver</button><div class="cab-b"><div><h2>' + esc(o['Título']) + '</h2><p class="gris">' +
-    esc((mod ? [o.Rama, o['Categoría'], o.Atajo] : [o.Tipo, o['Tribunal o autor'], o.Fecha]).filter(Boolean).join(' · ')) + '</p></div><div class="acc-b"><button type="button" class="btn pri" id="copiarB">' + icono('copiar') + (mod ? 'Copiar' : 'Copiar párrafo') + '</button>' +
+    esc((mod ? [o.Rama, o['Categoría']] : [o.Tipo, o['Tribunal o autor'], o.Fecha]).filter(Boolean).join(' · ')) + '</p></div><div class="acc-b"><button type="button" class="btn pri" id="copiarB">' + icono('copiar') + (mod ? 'Copiar' : 'Copiar párrafo') + '</button>' +
     (mod && o['Nota al pie'] ? '<button type="button" class="btn" id="notaB">Copiar nota al pie</button>' : '') + (edita ? '<button type="button" class="btn" id="editarB">Editar</button>' : '') + '</div></div>';
   if (o.Estado === 'Propuesto') cab += '<div class="cartel cartel-b"><span>' + (mia ? 'Lo propusiste vos' : 'Lo propuso ' + esc(o.Propuso)) + (o['Propuesto el'] ? ' el ' + dm(o['Propuesto el']) : '') + '. ' + (datosB.revisa ? 'Al aprobarlo lo ven todos.' : 'Falta que lo apruebe un Secretario o la Defensora.') + '</span>' +
     (datosB.revisa ? '<button type="button" class="btn pri" data-estado="Aprobado">Aprobar</button><button type="button" class="btn" data-estado="Archivado">No aprobar</button>' : '<button type="button" class="btn" data-estado="Archivado">Retirar</button>') + '</div>';
@@ -1816,7 +1816,7 @@ function estadoB(o, estado) {
   }).catch(function () {});
 }
 var FICHA_B = {
-  modelos: [['Título', 'input'], ['Rama', 'lista', 'agrupa la lista'], ['Categoría', 'lista'], ['Atajo', 'input', 'opcional'], ['Texto', 14], ['Nota al pie', 2, 'opcional; marcá el lugar con [1] en el texto']],
+  modelos: [['Título', 'input'], ['Rama', 'lista', 'agrupa la lista'], ['Categoría', 'lista'], ['Texto', 14], ['Nota al pie', 2, 'opcional; marcá el lugar con [1] en el texto']],
   fallos: [['Tipo', ['Jurisprudencia', 'Doctrina']], ['Fecha', 'input', 'como figura en la cita'], ['Título', 'ancho', 'autos u obra'], ['Tribunal o autor', 'ancho'], ['Cita', 'ancho', 'publicación, tomo, página'], ['Temas', 'ancho', 'separados con comas'], ['Qué dice', 2, 'una línea, para encontrarlo rápido'], ['Párrafo para citar', 9, 'tal como va en el dictamen, con la cita'], ['Enlace', 'ancho', 'opcional']]
 };
 function fichaB(o) {
@@ -1832,6 +1832,7 @@ function fichaB(o) {
     var datos = {}, antes = {}, ok = f.querySelector('[type=submit]'), falta = '';
     campos.forEach(function (c, i) { datos[c[0]] = f.querySelector('[name=b' + i + ']').value.trim(); if (o) antes[c[0]] = o[c[0]] || ''; });
     (mod ? ['Título', 'Categoría', 'Texto'] : ['Tipo', 'Título', 'Párrafo para citar']).forEach(function (c) { if (!datos[c] && !falta) falta = c; });
+    if (mod && o) datos.Atajo = o.Atajo; // no se muestra: es el de Implante Legal y se conserva en la planilla
     if (falta) return 'Falta completar: ' + falta + '.';
     ok.disabled = true; var d = { hoja: hoja, datos: datos }; if (o) { d.id = o.ID; d.antes = antes; }
     cambiarB('bibliotecaGuardar', d, o ? 'Guardado.' : datosB.revisa ? 'Agregado.' : 'Propuesta enviada.').then(function () {
@@ -1840,7 +1841,7 @@ function fichaB(o) {
   });
   f.classList.add('ficha-b');
   if (mod) f.querySelector('#ponerCitaB').onchange = function () {
-    var t = f.querySelector('[name=b4]'), i = t.selectionStart, c = '[[' + this.value + ']]'; if (!this.value) return;
+    var t = f.querySelector('[name=b3]'), i = t.selectionStart, c = '[[' + this.value + ']]'; if (!this.value) return;
     t.value = t.value.slice(0, i) + c + t.value.slice(t.selectionEnd); this.value = ''; t.focus(); t.setSelectionRange(i + c.length, i + c.length);
   };
 }
