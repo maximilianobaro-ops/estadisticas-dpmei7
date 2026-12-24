@@ -6,9 +6,9 @@
 (function () {
   'use strict';
   var CLAVES = [ // el orden importa: de lo más específico a lo más general
-    [/C\.?\s?P\.?\s?C\.?\s?C\.?(?:\s?N\b\.?)?(?![\wáéíóú])|C[óo]digo\s+Procesal(?:\s+Civil(?:\s+y\s+Comercial)?)?(?:\s+de\s+la\s+Naci[óo]n)?/y, 'CPCCN'],
-    [/C\.?\s?C\.?\s?(?:[yY]\s?)?C\.?(?:\s?N\b\.?)?(?![\wáéíóú])|C[óo]digo\s+Civil\s+y\s+Comercial(?:\s+de\s+la\s+Naci[óo]n)?/y, 'L26994'],
-    [/C\.?\s?P\b\.?(?![.\wáéíóú])|C[óo]digo\s+Penal(?:\s+de\s+la\s+Naci[óo]n)?/y, 'CP'],
+    [/C\.?\s?P\.?\s?C\.?\s?C\.?(?:\s?N\b\.?)?(?![\wáéíóú])|C[óo]digo\s+[Pp]rocesal(?:\s+[Cc]ivil(?:\s+y\s+[Cc]omercial)?)?(?:\s+de\s+la\s+Naci[óo]n)?/y, 'CPCCN'],
+    [/C\.?\s?C\.?\s?(?:[yY]\s?)?C\.?(?:\s?N\b\.?)?(?![\wáéíóú])|C[óo]digo\s+[Cc]ivil\s+y\s+[Cc]omercial(?:\s+de\s+la\s+Naci[óo]n)?/y, 'L26994'],
+    [/C\.?\s?P\b\.?(?![.\wáéíóú])|C[óo]digo\s+[Pp]enal(?:\s+de\s+la\s+Naci[óo]n)?/y, 'CP'],
     [/C\.?\s?D\.?\s?P\.?\s?D\b\.?|Convenci[óo]n\s+(?:Internacional\s+)?(?:sobre|de)\s+los\s+Derechos\s+de\s+las\s+Personas\s+con\s+Discapacidad/iy, 'L26378'],
     [/C\.?\s?D\.?\s?N\b(?!\.?\s?N)\.?|Convenci[óo]n\s+(?:Internacional\s+)?(?:sobre|de)\s+los\s+Derechos\s+del?\s+(?:los\s+)?Ni[ñn]os?/iy, 'L23849'],
     [/C\.?\s?A\.?\s?D\.?\s?H\b\.?|Convenci[óo]n\s+Americana(?:\s+(?:sobre|de)\s+(?:los\s+)?Derechos\s+Humanos)?|Pacto\s+de\s+San\s+Jos[ée](?:\s+de\s+Costa\s+Rica)?/iy, 'L23054'],
@@ -18,10 +18,12 @@
   ];
   var LEY = /ley(?:\s+nacional)?\s+(?:n(?:ro)?[°º.]*\s*)?(\d{1,2}[.,]?\d{3})(?!\d|\s?\/\s?\d)/iy, DECRETO = /(?:decreto(?:\s+reglamentario)?|dec(?:r?\.|to\.?))\s+(?:n(?:ro)?[°º.]*\s*)?(\d{1,3}(?:\.\d{3})+|\d{1,6})\s?\/\s?(\d{4}|\d\d)(?!\d)/iy;
   var MISMO = /(?:citad[oa]|mencionad[oa]|dicho|referid[oa]|mism[oa])\s+(?:c[óo]digo|ley|cuerpo\s+(?:legal|normativo))/iy;
+  var CONVENCION = /Convenci[óo]n(?!\s+(?:sobre|de|internacional|americana|interamericana|europea|colectiva)(?![a-zñáéíóú]))/iy, TRATADOS = ['L23849', 'L23054', 'L26378']; // "la Convención", a secas, es la última que se nombró
+  var PARTE = /\s*,?\s*(?:primer|segundo|tercer|cuarto|[úu]ltimo|1er\.?|2do\.?|in)\s+(?:p[áa]rrafo|fine|p[áa]rr\.)\s*,?/iy;
   var NUM = /(\d{1,4})(?:\.\d{1,2})?(?![\d\/]|\.\d)\s?[°ºª]?(?:\s?(bis|ter|qu[aá]ter)\b)?/y, ORDINALES = ['primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sexto', 's[ée]ptimo', 'octavo', 'noveno', 'd[ée]cimo'], ORD = new RegExp('(' + ORDINALES.join('|') + ')(?![\\wáéíóú])', 'iy');
   var C = '["“”\'‘’]?', INC = new RegExp('\\.?\\s*,?\\s*(?:(?:inc(?:iso)?s?|ap(?:artado)?s?|p[áa]rr(?:afo)?s?)(?![a-zñáéíóú])\\.?\\s*' + C + '(\\d{1,3}(?!\\d)|[a-zñ](?![\\wáéíóúñ]))' + C + '[)°º]?(?:\\s*(?:,|y|e)\\s*' + C + '[a-zñ](?![\\wáéíóúñ.]|\\s+\\d)' + C + '\\)?)*|([a-zñ])\\))', 'iy');
   var SEP = /\s*(?:[,;]\s*(?:[ye]\s+)?|[yeoa]\s+|al\s+|-\s*)(?:(?:el|los|art(?:s|[íi]culos?)?\.?)\s*)?/iy, OTROS = /\s*(?:,\s*)?(?:y\s+)?(?:concs?\b\.?|concordantes|cc\.|ss\.|s?s?gtes?\.|siguientes)/iy;
-  var NEXO = /\s*[,.(–-]?\s*(?:(?:de\s+la|del|de(?:\s+(?:nuestr[oa]|dich[oa]|es[ea]|est[ea]))?|la|el)\s+)?/iy;
+  var NEXO = /\s*[,.(–-]?\s*(?:(?:de\s+la(?:\s+(?:citada|mencionada|referida)(?=\s+(?:ley|convenci|constituci))|)|del|de(?:\s+(?:nuestr[oa]|dich[oa]|es[ea]|est[ea]))?|la|el)\s+)?/iy;
   var ART = /(?:^|[^\wáéíóúñ])(art(?:s|[íi]culos?)?\.?\s*)(?=\d|primero|segundo|tercero|cuarto|quinto|sexto|s[ée]ptimo|octavo|noveno|d[ée]cimo)/gi;
 
   function en(re, t, p) { re.lastIndex = p; return re.exec(t); }
@@ -29,7 +31,7 @@
     var m = en(LEY, t, p); if (m) return { n: 'L' + m[1].replace(/\D/g, ''), f: p + m[0].length };
     m = en(DECRETO, t, p); if (m) return { n: 'D' + m[1].replace(/\D/g, '') + '/' + (m[2].length > 2 ? m[2] : (+m[2] > 30 ? '19' : '20') + m[2]), f: p + m[0].length };
     for (var i = 0; i < CLAVES.length; i++) { m = en(CLAVES[i][0], t, p); if (m) return { n: CLAVES[i][1], f: p + m[0].length - (/^[^.]+\.$/.test(m[0]) ? 1 : 0) }; } // el punto final es de la oración, salvo en "C.N."
-    m = ultima && en(MISMO, t, p); return m ? { n: ultima, f: p + m[0].length } : null;
+    m = ultima && (en(MISMO, t, p) || TRATADOS.indexOf(ultima) >= 0 && en(CONVENCION, t, p)); return m ? { n: ultima, f: p + m[0].length } : null;
   }
   /** Una lista de artículos desde p: "3 inc. b, 24 y 27". */
   function listaEn(t, p) {
@@ -40,6 +42,7 @@
       if (!m) break;
       f = p + m[0].replace(/\s+$/, '').length; var x = { i: p, f: f, a: String(a), inc: '' };
       while ((q = en(INC, t, f))) { x.inc = x.inc || (q[1] || q[2]).toLowerCase(); f += q[0].length; x.f = f; }
+      if ((q = en(PARTE, t, f))) { x.f = f + q[0].replace(/[\s,]+$/, '').length; f += q[0].length; }
       l.push(x);
       m = en(SEP, t, f); if (!m) break; p = f + m[0].length;
     }
