@@ -356,7 +356,7 @@ var PATRIMONIAL = ['13','17','39','44','54','58','59','60','96','97','101','107'
 /* ===== Estado ===== */
 var D = null;          // datos crudos
 var F = [];            // filas enriquecidas
-var HOY = 0, ULT = 0, MIN = 0;
+var HOY = 0, ULT = 0, FIN = 0, MIN = 0; // ULT: último día con ingresos. FIN: último día con cualquier movimiento (un asueto puede no tener ingresos y sí despachos o firmas)
 var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', eq:'', fuero:'', juz:'', vista:'resumen', estado:'vencidos', buscar:'', limite:200, ordP:{k:'vence',d:1}, ordD:{k:/[?&]panel=despacho/.test(location.search)?'pend':'asig',d:-1}, ordF:{k:'firma',d:-1} };
 
 /* ===== Dentro del panel =====
@@ -536,7 +536,7 @@ function iniciar(datos, refresco){
   D=datos; D._leido=Date.now();
   var b=D.base.split('-'); BASE_MS=Date.UTC(+b[0],+b[1]-1,+b[2]);
   HOY=deIso(D.hoy);
-  MIN=1e9; ULT=0;
+  MIN=1e9; ULT=0; FIN=0;
   armarCabezas();
   F = D.filas.map(function(r,i){
     var o = { i:i, ing:r[0], juz:r[1], nro:r[2], desp:D.despachantes[r[3]]||'', vence:r[4], afirmar:r[5],
@@ -558,6 +558,7 @@ function iniciar(datos, refresco){
       o.espera = o.estado==='A la firma' ? HOY-o.afirmar : null;
     }
     if (o.ing<MIN) MIN=o.ing; if (o.ing>ULT && o.ing<=HOY) ULT=o.ing;
+    [o.ing,o.afirmar,o.pase,o.pjn].forEach(function(d){ if(d!=null && d>FIN && d<=HOY) FIN=d; });
     return o;
   });
   // Alertas del menú del panel, solo con los datos completos de esta persona: quien ve lo propio recibe en cada sección nada más que lo de esa sección.
@@ -615,17 +616,17 @@ function armarFiltros(){
   $('fEquipo').innerHTML='<option value="">Todos</option>'+es.map(function(r){return '<option>'+esc(r)+'</option>';}).join(''); $('fEquipo').parentNode.hidden=!es.length;
   var js=Object.keys(cuenta(F,function(r){return r.juz;})).sort(function(a,b){return (+a)-(+b);});
   $('fJuz').innerHTML='<option value="">Todos</option>'+js.map(function(r){return '<option value="'+esc(r)+'">'+esc(r)+' · '+(/^t\s*\d+$/i.test(r)?'Trabajo':/com|^c\s*\d+$/i.test(r)?'Comercial':/^cc\s*\d+$/i.test(r)?'Penal':fueroDe(r))+'</option>';}).join('');
-  $('desde').value=iso(MIN); $('hasta').value=iso(ULT);
+  $('desde').value=iso(MIN); $('hasta').value=iso(FIN);
 }
 
 /* ===== Período ===== */
 function periodo(){
-  var a,b=ULT,t;
-  if (st.p==='dia'){ a=ULT; t=DIAS[dow(ULT)]+' '+fmt(ULT); }
-  else if (st.p==='semana'){ a=ULT-((dow(ULT)+6)%7); t='Semana del '+fmtc(a)+' al '+fmtc(b); }
-  else if (st.p==='mes'){ var d=dia2date(ULT); a=deIso(d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-01'); t=MESES[d.getUTCMonth()]+' '+d.getUTCFullYear(); t=t.charAt(0).toUpperCase()+t.slice(1); }
+  var a,b=FIN,t;
+  if (st.p==='dia'){ a=b=SECC==='despacho'||SECC==='firma'?FIN:ULT; t=DIAS[dow(a)]+' '+fmt(a); }
+  else if (st.p==='semana'){ a=FIN-((dow(FIN)+6)%7); t='Semana del '+fmtc(a)+' al '+fmtc(b); }
+  else if (st.p==='mes'){ var d=dia2date(FIN); a=deIso(d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-01'); t=MESES[d.getUTCMonth()]+' '+d.getUTCFullYear(); t=t.charAt(0).toUpperCase()+t.slice(1); }
   else if (st.p==='todo'){ a=MIN; t='Semestre completo'; }
-  else { a=deIso($('desde').value)||MIN; b=deIso($('hasta').value)||ULT; t='Del '+fmt(a)+' al '+fmt(b); }
+  else { a=deIso($('desde').value)||MIN; b=deIso($('hasta').value)||FIN; t='Del '+fmt(a)+' al '+fmt(b); }
   if (a<MIN) a=MIN;
   return {a:a,b:b,t:t};
 }
@@ -824,9 +825,9 @@ function traerAud(){
 /* El período se cuenta sobre los días con audiencias, no sobre los ingresos. */
 function periodoAud(){
   if(!AUD||!AUD.length) return periodo();
-  var u=ULT, m=MIN, ds=AUD.map(function(a){return a.dia;}), P;
-  ULT=Math.max.apply(null,ds); MIN=Math.min.apply(null,ds);
-  try { P=periodo(); if(st.p==='todo') P.t='Desde el '+fmt(MIN); } finally { ULT=u; MIN=m; }
+  var u=ULT, f=FIN, m=MIN, ds=AUD.map(function(a){return a.dia;}), P;
+  ULT=FIN=Math.max.apply(null,ds); MIN=Math.min.apply(null,ds);
+  try { P=periodo(); if(st.p==='todo') P.t='Desde el '+fmt(MIN); } finally { ULT=u; FIN=f; MIN=m; }
   return P;
 }
 function vAudiencias(P){
@@ -909,7 +910,7 @@ function vDespacho(R,P,an){
       return '<tr'+filaRev(o.k)+'><td><b>'+nomRev(o.k)+'</b></td>'+(corto ? pend+(c2?falta+'<td>'+nf(o.obs)+'</td><td>'+nf(o.asig)+'</td>':'')+'<td>'+nf(o.desp)+'</td>'+(c2?plazo:'')
         : '<td>'+nf(o.asig)+'</td><td>'+nf(o.desp)+'<span class="mb" style="width:'+Math.round(o.desp*44/maxA)+'px"></span></td>'+plazo+'<td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td>'+pend+'<td>'+nf(o.sin)+'</td><td>'+nf(o.obs)+'</td>'+falta+'<td>'+nf(o.firma)+'</td>')+'</tr>'; }).join('')+
     '</tbody></table></div></div>';
-  h+='<div class="card" style="margin-top:14px"><h3>Asignados y despachados por día</h3><div class="nota"><b>12 (15)</b> = ese día le ingresaron 12 y despachó 15. Solo días hábiles; el color indica cuánto le ingresó.'+(an?' Con más ancho se ven más días.':'')+'</div>'+mapaCalor(R,P,function(r){return r.ing;},function(r){return r.desp;},function(r){return r.afirmar;},an?Math.max(2,Math.floor((an-90)/48)):0,['Le ingresaron','despachó'])+'</div>';
+  h+='<div class="card" style="margin-top:14px"><h3>Asignados y despachados por día</h3><div class="nota"><b>12 (15)</b> = ese día le ingresaron 12 y despachó 15. De lunes a viernes, los días con movimiento; el color indica cuánto le ingresó.'+(an?' Con más ancho se ven más días.':'')+'</div>'+mapaCalor(R,P,function(r){return r.ing;},function(r){return r.desp;},function(r){return r.afirmar;},an?Math.max(2,Math.floor((an-90)/48)):0,['Le ingresaron','despachó'])+'</div>';
   return h;
 }
 
@@ -940,15 +941,19 @@ function vFirma(R,P,an){
     th('k','Destino',1)+th('firma',c3?'A la firma':'Firma')+th('esp',c3?'Espera máx.':'Espera')+th('venc',c3?'Vencidos':'Venc.')+(c2?th('obs',c3?'Observados':'Obs.')+th('fir','Firmados'):'')+(c3?th('dm','Demora media'):'')+'</tr></thead><tbody>'+
     L.map(function(o){ return '<tr'+filaRev(o.k)+'><td><b>'+nomRev(o.k)+'</b></td><td>'+nf(o.firma)+'</td><td>'+(o.esp==null?'—':o.esp+' d')+'</td><td class="'+(o.venc?'num-crit':'')+'">'+nf(o.venc)+'</td>'+(c2?'<td>'+nf(o.obs)+'</td><td>'+nf(o.fir)+'</td>':'')+(c3?'<td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td>':'')+'</tr>'; }).join('')+
     '</tbody></table></div></div>';
-  h+='<div class="card" style="margin-top:14px"><h3>Recibidos y firmados por día</h3><div class="nota"><b>25 (55)</b> = recibió 25 para visar o firmar y firmó 55 ese día. Solo días hábiles; el color indica cuánto recibió.'+(an?' Con más ancho se ven más días.':'')+'</div>'+mapaCalor(R,P,function(r){return r.afirmar;},function(r){return r.destino;},function(r){return r.pase!=null&&r.pase>=0?r.pase:null;},an?Math.max(2,Math.floor((an-90)/48)):0)+'</div>';
+  h+='<div class="card" style="margin-top:14px"><h3>Recibidos y firmados por día</h3><div class="nota"><b>25 (55)</b> = recibió 25 para visar o firmar y firmó 55 ese día. De lunes a viernes, los días con movimiento; el color indica cuánto recibió.'+(an?' Con más ancho se ven más días.':'')+'</div>'+mapaCalor(R,P,function(r){return r.afirmar;},function(r){return r.destino;},function(r){return r.pase!=null&&r.pase>=0?r.pase:null;},an?Math.max(2,Math.floor((an-90)/48)):0)+'</div>';
   return h;
 }
 
 /** Cuadro por día. Con fd2 agrega un segundo dato entre paréntesis; el color sigue al primero. */
 function mapaCalor(R,P,fd,fk,fd2,maxD,dice){
   dice=dice||['Recibió','firmó'];
-  var dias=diasActivos(P); if(dias.length>12) dias=dias.slice(-12);
-  if(dias.length<6){ var todos={}; F.forEach(function(r){var d=fd(r); if(d!=null&&d<=P.b) todos[d]=1;}); dias=Object.keys(todos).map(Number).filter(habil).sort(function(a,b){return a-b;}).slice(-10); }
+  // Días hábiles; también los de lunes a viernes que no lo son pero tuvieron movimiento en este cuadro (por ejemplo, un asueto). Con menos de 5 puede ser una fecha mal escrita, salvo hoy.
+  var mov={}; F.forEach(function(r){ [fd(r),fd2?fd2(r):null].forEach(function(d){ if(d!=null&&d<=HOY) mov[d]=(mov[d]||0)+1; }); });
+  function entra(d){ var w=dow(d); return habil(d)||w>0&&w<6&&(mov[d]>=5||d===HOY&&mov[d]>0); }
+  var vale={}; diasActivos(P).concat(Object.keys(mov).map(Number).filter(function(d){ return en(d,P)&&entra(d); })).forEach(function(d){ vale[d]=1; });
+  var dias=Object.keys(vale).map(Number).sort(function(a,b){return a-b;}); if(dias.length>12) dias=dias.slice(-12);
+  if(dias.length<6){ var todos={}; F.forEach(function(r){var d=fd(r); if(d!=null&&d<=P.b) todos[d]=1;}); dias=Object.keys(todos).map(Number).filter(entra).sort(function(a,b){return a-b;}).slice(-10); }
   if(maxD) dias=dias.slice(-maxD);
   var m={},tot={},mx=1;
   R.forEach(function(r){ var d=fd(r),k=fk(r); if(d==null||!k||dias.indexOf(d)<0) return; m[k]=m[k]||{}; m[k][d]=(m[k][d]||0)+1; tot[k]=(tot[k]||0)+1; if(m[k][d]>mx) mx=m[k][d]; });
