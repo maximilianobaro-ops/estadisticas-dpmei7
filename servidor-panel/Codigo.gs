@@ -178,52 +178,91 @@ function listarUsuarios_(ctx) {
   };
 }
 
-/* ===== Equipos: a quién le envía cada despachante lo de mero trámite. Hoja Visado de la planilla de audiencias, que también usa el reparto de audiencias =====
-   Columnas: ID, Persona, quién visa (o los terminados en 0 a 4), terminados en 5 a 9, y qué número se mira: "último" o "anteúltimo"; vacío = todo a la misma persona. */
-var REPARTOS = ['', 'último', 'anteúltimo'];
-function leerEquipos_(filas) {
-  return filas.map(function (f, i) {
-    var bajo = texto_(f[2]), alto = texto_(f[3]), modo = texto_(f[4]) || (alto && alto !== bajo ? 'último' : '');
-    return { fila: i + 2, id: texto_(f[0]), bajo: bajo, alto: modo ? alto : bajo, modo: modo };
-  }).filter(function (e) { return e.id; });
+/* ===== Equipos: a quién le envía cada despachante lo de mero trámite y lo de fondo. Hoja Visado de la planilla de audiencias, que también usa el reparto de audiencias =====
+   Columnas: ID, Persona, Mero trámite, Número, Fondo, Número. Una sola persona: "P04". Varias: "P04: 0-4; P05: 5-9", según el "último" o el "anteúltimo" número. */
+var REPARTOS = ['último', 'anteúltimo'];
+/** "0-4", "0,1,2" o "0-2, 7" → [0, 1, 2, 7]. Si no se entiende, null. */
+function numeros_(t) {
+  var r = [], mal = false;
+  texto_(t).replace(/\s*-\s*/g, '-').split(/[,;\s]+/).filter(String).forEach(function (x) {
+    var m = /^(\d)(?:-(\d))?$/.exec(x); if (!m || m[2] && +m[2] < +m[1]) { mal = true; return; }
+    for (var i = +m[1]; i <= +(m[2] || m[1]); i++) if (r.indexOf(i) < 0) r.push(i); else mal = true;
+  });
+  return mal || !r.length ? null : r.sort();
 }
-function armaEquipo_(p) { return p.Estado === 'Activo' && !!p['Nick Despacho'] && !defensora_(p) && !secretario_(p); }
-/** Una entrada por despachante, con lo guardado o vacía. La Defensora y los Secretarios no figuran: se visan ellos mismos. */
+function rango_(l) {
+  var r = [], i = 0;
+  while (i < l.length) { var j = i; while (l[j + 1] === l[j] + 1) j++; r.push(j - i > 1 ? l[i] + '-' + l[j] : l.slice(i, j + 1).join(',')); i = j + 1; }
+  return r.join(',');
+}
+function leerRegla_(t, modo) {
+  var partes = texto_(t).split(';').map(function (x) { var p = x.split(':'); return { id: texto_(p[0]), num: texto_(p[1]) }; }).filter(function (x) { return x.id; });
+  return { modo: partes.length > 1 ? texto_(modo) || REPARTOS[0] : '', partes: partes };
+}
+function textoRegla_(r) { return r.partes.map(function (x) { return x.id + (r.modo ? ': ' + x.num : ''); }).join('; '); }
+/** El ID de quien visa un expediente según una regla. */
+function aQuien_(regla, nro) {
+  if (!regla.modo) return regla.partes.length ? regla.partes[0].id : '';
+  var d = +('0' + (/^\s*(\d*)/.exec(texto_(nro))[1])).slice(regla.modo === 'anteúltimo' ? -2 : -1).charAt(0);
+  return (regla.partes.filter(function (x) { return (numeros_(x.num) || []).indexOf(d) >= 0; })[0] || { id: '' }).id;
+}
+function leerEquipos_(filas) {
+  return filas.map(function (f, i) { return { fila: i + 2, id: texto_(f[0]), mero: leerRegla_(f[2], f[3]), fondo: leerRegla_(f[4], f[5]) }; }).filter(function (e) { return e.id; });
+}
+function filasEquipos_() {
+  var id = PropertiesService.getScriptProperties().getProperty('audienciasId');
+  return id ? leerEquipos_(Sheets.Spreadsheets.Values.get(id, "'Visado'!A2:F", { valueRenderOption: 'UNFORMATTED_VALUE' }).values || []) : [];
+}
+/** Una entrada por despachante. Lo que no se cargó: un Secretario se visa su mero trámite y todo lo de fondo va a la Defensora. */
 function equipos_(padron) {
-  var id = PropertiesService.getScriptProperties().getProperty('audienciasId'); if (!id) return [];
-  var l = leerEquipos_(Sheets.Spreadsheets.Values.get(id, "'Visado'!A2:E", { valueRenderOption: 'UNFORMATTED_VALUE' }).values || []);
-  return padron.personas.filter(armaEquipo_).map(function (p) {
-    var e = l.filter(function (x) { return x.id === p.ID; })[0] || {};
-    return { id: p.ID, bajo: e.bajo || '', alto: e.alto || '', modo: e.modo || '' };
+  var l = filasEquipos_(), def = padron.personas.filter(function (p) { return p.Estado === 'Activo' && defensora_(p); })[0];
+  return padron.personas.filter(function (p) { return p.Estado === 'Activo' && p['Nick Despacho'] && !defensora_(p); }).map(function (p) {
+    var e = l.filter(function (x) { return x.id === p.ID; })[0] || { mero: leerRegla_(''), fondo: leerRegla_('') };
+    return { id: p.ID, mero: e.mero.partes.length ? e.mero : leerRegla_(secretario_(p) ? p.ID : ''), fondo: e.fondo.partes.length ? e.fondo : leerRegla_(def ? def.ID : '') };
   });
 }
-/** Para las listas: { nick de despacho: [visa 0 a 4, visa 5 a 9, qué número se mira] }, con los nombres que se usan en Destino. */
+/** Para las listas: { nick de despacho: { m, mn, f, fn } }. m y f: el nombre que se usa en Destino, o diez (uno por número); mn y fn: 1 si se mira el anteúltimo. */
 function revisores_(padron) {
   var r = {}, por = {};
-  function nombre(p) { return p ? p['Nick Firma'] || p.Alias || p.Nombres : ''; }
-  padron.personas.forEach(function (p) { por[p.ID] = p; if (p['Nick Despacho'] && (defensora_(p) || secretario_(p))) r[p['Nick Despacho']] = [nombre(p), nombre(p), '']; });
-  try { equipos_(padron).forEach(function (e) { if (e.bajo) r[por[e.id]['Nick Despacho']] = [nombre(por[e.bajo]), nombre(por[e.alto]), e.modo]; }); }
+  padron.personas.forEach(function (p) { por[p.ID] = p; });
+  function nombre(id) { var p = por[id]; return p ? p['Nick Firma'] || p.Alias || p.Nombres : ''; }
+  function regla(x) { return x.modo ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return nombre(aQuien_({ modo: REPARTOS[0], partes: x.partes }, n)); }) : nombre(aQuien_(x)); }
+  try { equipos_(padron).forEach(function (e) { r[por[e.id]['Nick Despacho']] = { m: regla(e.mero), mn: +(e.mero.modo === 'anteúltimo'), f: regla(e.fondo), fn: +(e.fondo.modo === 'anteúltimo') }; }); }
   catch (e) { console.error(e.stack || e); } // sin los equipos la lista sirve igual
   return r;
 }
-/** b: { id, antes: {bajo, alto, modo}, bajo, alto, modo } */
+/** b: { id, antes: {mero, fondo}, mero, fondo }; cada uno, { modo, partes: [{ id, num }] } */
 function guardarEquipo_(ctx, b) {
   exigir_(ctx, SECCION_USUARIOS, 'Ver y editar');
-  var p = ctx.padron.personas.filter(function (x) { return x.ID === texto_(b.id) && armaEquipo_(x); })[0], id = audId_(), modo = texto_(b.modo), bajo = texto_(b.bajo), alto = modo ? texto_(b.alto) : bajo;
-  if (!p || REPARTOS.indexOf(modo) < 0) throw aviso_('No se reconoce a quién corresponde el cambio.');
   function quien(x) { return ctx.padron.personas.filter(function (y) { return y.ID === x; })[0]; }
-  function visa(x) { var y = quien(x); return !!y && y.Estado === 'Activo' && (x === p.ID || defensora_(y) || secretario_(y)); }
-  if ((bajo || modo) && !visa(bajo) || modo && !visa(alto)) throw aviso_('Elegí a la Defensora, a un Secretario o al mismo despachante.');
-  var l = leerEquipos_(Sheets.Spreadsheets.Values.get(id, "'Visado'!A2:E", { valueRenderOption: 'UNFORMATTED_VALUE' }).values || []);
-  var e = l.filter(function (x) { return x.id === p.ID; })[0] || { bajo: '', alto: '', modo: '' }, antes = b.antes || {};
-  if (['bajo', 'alto', 'modo'].some(function (k) { return e[k] !== texto_(antes[k]); })) throw aviso_('Ese equipo cambió mientras lo editabas. Actualizá y volvé a intentar.', { conflicto: true });
-  function dice(x) { function n(i) { var y = quien(i); return y ? y.Alias || y.Nombres : i; } return !x.bajo ? '' : x.modo ? n(x.bajo) + ' (0 a 4) y ' + n(x.alto) + ' (5 a 9), ' + x.modo + ' número' : n(x.bajo); }
-  var nuevo = { bajo: bajo, alto: alto, modo: modo };
-  if (dice(nuevo) !== dice(e)) {
-    var fila = [p.ID, p.Alias || p.Nombres, bajo, modo ? alto : '', modo];
-    if (e.fila) Sheets.Spreadsheets.Values.update({ values: [fila] }, id, "'Visado'!A" + e.fila + ':E' + e.fila, { valueInputOption: 'RAW' });
-    else Sheets.Spreadsheets.Values.append({ values: [fila] }, id, "'Visado'!A1:E1", { valueInputOption: 'RAW', insertDataOption: 'OVERWRITE' });
-    registrar_(ctx, [['Equipo de visado', p.Alias || p.Nombres, dice(e), dice(nuevo)]]);
+  function n(x) { var y = quien(x); return y ? y.Alias || y.Nombres : x; }
+  function dice(r) { return r.partes.map(function (x) { return n(x.id) + (r.modo ? ' (' + x.num + ')' : ''); }).join(', ') + (r.modo ? ', por el ' + r.modo + ' número' : ''); }
+  function igual(x, y) { return textoRegla_(x) === textoRegla_(y) && x.modo === y.modo; }
+  function limpia(r, que) {
+    var l = (r && Array.isArray(r.partes) ? r.partes : []).slice(0, 10).map(function (x) { return { id: texto_(x.id), num: texto_(x.num) }; }), modo = l.length > 1 ? texto_(r.modo) : '', vistos = [];
+    if (!l.length || l.length > 1 && REPARTOS.indexOf(modo) < 0) throw aviso_(que + ': falta indicar a quién le envía.');
+    l.forEach(function (x, i) {
+      var y = quien(x.id);
+      if (!y || y.Estado !== 'Activo' || x.id !== p.ID && !defensora_(y) && !secretario_(y)) throw aviso_(que + ': elegí a la Defensora, a un Secretario o al mismo despachante.');
+      if (l.some(function (z, j) { return j < i && z.id === x.id; })) throw aviso_(que + ': ' + n(x.id) + ' está dos veces.');
+      if (!modo) { x.num = ''; return; }
+      var u = numeros_(x.num); if (!u) throw aviso_(que + ': no se entienden los números de ' + n(x.id) + '. Usá, por ejemplo, 0-4 o 0,1,2.');
+      u.forEach(function (k) { if (vistos.indexOf(k) >= 0) throw aviso_(que + ': el ' + k + ' está repetido.'); vistos.push(k); });
+      x.num = rango_(u);
+    });
+    if (modo && vistos.length < 10) throw aviso_(que + ': falta asignar ' + rango_([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(function (k) { return vistos.indexOf(k) < 0; })) + '.');
+    return { modo: modo, partes: l };
+  }
+  var p = quien(texto_(b.id)), e = equipos_(ctx.padron).filter(function (x) { return x.id === texto_(b.id); })[0], antes = b.antes || {};
+  if (!p || !e) throw aviso_('No se reconoce a quién corresponde el cambio.');
+  var mero = limpia(b.mero, 'Mero trámite'), fondo = limpia(b.fondo, 'Fondo');
+  if (!antes.mero || !antes.fondo || !igual(antes.mero, e.mero) || !igual(antes.fondo, e.fondo)) throw aviso_('Ese equipo cambió mientras lo editabas. Actualizá y volvé a intentar.', { conflicto: true });
+  var cambios = [['mero trámite', e.mero, mero], ['fondo', e.fondo, fondo]].filter(function (c) { return !igual(c[1], c[2]); });
+  if (cambios.length) {
+    var id = audId_(), ya = filasEquipos_().filter(function (x) { return x.id === p.ID; })[0], fila = [p.ID, n(p.ID), textoRegla_(mero), mero.modo, textoRegla_(fondo), fondo.modo];
+    if (ya) Sheets.Spreadsheets.Values.update({ values: [fila] }, id, "'Visado'!A" + ya.fila + ':F' + ya.fila, { valueInputOption: 'RAW' });
+    else Sheets.Spreadsheets.Values.append({ values: [fila] }, id, "'Visado'!A1:F1", { valueInputOption: 'RAW', insertDataOption: 'OVERWRITE' });
+    registrar_(ctx, cambios.map(function (c) { return ['Equipo: ' + c[0], n(p.ID), dice(c[1]), dice(c[2])]; }));
   }
   return listarUsuarios_(ctx);
 }

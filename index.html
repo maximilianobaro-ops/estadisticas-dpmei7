@@ -341,11 +341,11 @@ html,body{overflow-x:hidden}
 
 <script>
 /* ===== Configuración (según sheet Gestión → Despacho) ===== */
-/* A quién le envía cada despachante lo de mero trámite: [0 a 4, 5 a 9, número que se mira]. En el panel lo manda el servidor (Usuarios y permisos, Equipos); esto es para la página suelta. */
+/* A quién le envía cada despachante lo de mero trámite (m) y lo de fondo (f): un nombre, o diez, uno por número; mn y fn: 1 si se mira el anteúltimo.
+   En el panel lo manda el servidor (Usuarios y permisos, Equipos); esto es para la página suelta. */
 var EQUIPOS = {
-  'Romi M.':['Ceci'],'Loana':['Ceci'],'Juan Manuel':['Angie'],'Estela':['Angie'],'Milagros':['Maxi'],'Stella':['Maxi'],
-  'Luna':['Angie','Maxi','anteúltimo'],'Rocío':['Angie','Maxi','último'],'Ale':['Ale'],'Joaco':['Joaco'],'Angela':['Dra.'],
-  'Maxi':['Maxi'],'Ceci':['Ceci'],'Ángeles':['Angie']
+  'Romi M.':{m:'Ceci'},'Loana':{m:'Ceci'},'Juan Manuel':{m:'Angie'},'Estela':{m:'Angie'},'Milagros':{m:'Maxi'},'Stella':{m:'Maxi'},'Ale':{m:'Ale'},'Joaco':{m:'Joaco'},
+  'Angela':{m:'Dra.'},'Maxi':{m:'Maxi'},'Ceci':{m:'Ceci'},'Ángeles':{m:'Angie'}
 };
 var FAMILIA = ['12','25','83','88'];
 var PATRIMONIAL = ['13','17','39','44','54','58','59','60','96','97','101','107'];
@@ -494,11 +494,13 @@ function marcaVistas(r){
 }
 function revisorDe(desp,nro,destino){
   if (destino) return normRev(destino).split(' → ')[0];
-  var r = (D.revisores||EQUIPOS)[desp];
-  if (!r) return 'Sin revisor fijo';
-  if (!r[2]) return r[0];
+  return porEquipo(desp,nro,'m') || 'Sin revisor fijo';
+}
+/** que: 'm', mero trámite; 'f', fondo. */
+function porEquipo(desp,nro,que){
+  var r=(D.revisores||EQUIPOS)[desp], x=r&&r[que]; if(!x||typeof x==='string') return x||'';
   var m=/^\s*(\d+)/.exec(nro||''), n='0'+(m?m[1]:'');
-  return +(r[2]==='anteúltimo'?n.slice(-2,-1):n.slice(-1))<=4 ? r[0] : r[1];
+  return x[+n.slice(r[que+'n']?-2:-1).charAt(0)]||'';
 }
 
 function iniciar(datos, refresco){
@@ -948,10 +950,10 @@ function pedirEnvio(i){
   var r=F[i]; if(!r||FIRMANDO||!D.enviar[i]) return;
   var otras=(r.vistas||[]).filter(function(x){ return x!==r&&x.desp===r.desp&&x.destino===r.destino&&x.obs===r.obs&&D.enviar[x.i]; }), ops=r.destino?[D.destinos[D.filas[i][6]]]:D.enviarA;
   if(r.destino&&!otras.length){ enviarA([i],ops[0]); return; }
-  var claves=[r].concat(otras).map(function(x){ return D.enviar[x.i]; }), d=$('varias'), hab=revisorDe(r.desp,r.nro,'');
+  var claves=[r].concat(otras).map(function(x){ return D.enviar[x.i]; }), d=$('varias'), mero=porEquipo(r.desp,r.nro,'m'), fondo=porEquipo(r.desp,r.nro,'f');
   d.innerHTML='<h3 id="variasT">'+esc(r.nro)+': '+(r.destino?'¿lo '+(r.obs?'volvés a pasar':'pasás')+'?':'¿a quién lo pasás?')+'</h3><p>'+esc(r.car)+'</p><div class="a-quien">'+ops.map(function(x){
       var n=normRev(x), l=parent.panelDeLicencia?parent.panelDeLicencia(n.split(' → ')[0]):null;
-      return '<button type="button" data-a="'+esc(x)+'"'+(n===hab||r.destino?' class="hab"':'')+'>'+esc(n)+(l!=null?'<small class="lic">de licencia'+(l?' hasta el '+fmtc(deIso(l)):'')+'</small>':n===hab?'<small>habitual</small>':'')+'</button>'; }).join('')+'</div>'+
+      return '<button type="button" data-a="'+esc(x)+'"'+(n===mero||n===fondo||r.destino?' class="hab'+(n===mero?' uno':'')+'"':'')+'>'+esc(n)+(!r.destino&&(n===mero||n===fondo)?'<small>'+(mero===fondo?'habitual':n===mero?'mero trámite':'fondo')+'</small>':'')+(l!=null?'<small class="lic">de licencia'+(l?' hasta el '+fmtc(deIso(l)):'')+'</small>':'')+'</button>'; }).join('')+'</div>'+
     (otras.length?'<label class="juntas"><input type="checkbox" checked> Pasar también '+(otras.length===1?'la otra vista':'las otras '+otras.length+' vistas')+' (ingreso '+otras.map(function(x){ return fmtc(x.ing); }).join(', ')+')</label>':'')+
     '<div class="pie-v"><button type="button" data-n="">Cancelar</button></div>';
   d.onclick=function(e){
@@ -961,7 +963,7 @@ function pedirEnvio(i){
     if(is.some(function(k){ return k===undefined; })){ notaFirma('La lista cambió mientras tanto. Revisala y volvé a intentar.'); return; }
     enviarA(is.map(Number),b.dataset.a);
   };
-  d.showModal(); (d.querySelector('.hab')||d.querySelector('[data-a]')).focus();
+  d.showModal(); (d.querySelector('.uno')||d.querySelector('.hab')||d.querySelector('[data-a]')).focus();
 }
 /** is: posiciones en F. Sin destino, deshace. */
 function enviarA(is,a){
