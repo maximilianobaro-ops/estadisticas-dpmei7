@@ -101,7 +101,8 @@ tr.baja td{opacity:.6}
 .perm th,.perm td{padding-left:5px;padding-right:5px}
 .perm th:first-child,.perm td:first-child{padding-left:14px}
 .perm th{white-space:normal;vertical-align:bottom}
-.equipos{width:auto;min-width:760px}.equipos .visa{display:flex;gap:8px 18px}.equipos .visa label{display:flex;white-space:nowrap;align-items:center;gap:7px;color:var(--ink2);font-size:13px}.equipos .visa select{min-width:130px}
+.equipos .regla{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.equipos .pill b{margin-left:3px}.equipos td{vertical-align:middle}
+.eq>div{grid-column:1/-1;display:grid;gap:9px;justify-items:start;width:100%}.eq-l{display:flex;gap:8px;width:100%}.eq-l select{flex:1;min-width:0}.eq-l input{width:130px}.eq-l .btn{padding:0 12px}.eq-m{white-space:nowrap;display:flex;align-items:center;gap:8px;font-size:13.5px}
 .perm .chico{font-weight:400}
 .btn.borrar{margin-right:auto;color:var(--crit-ink)}
 .perm td:first-child{font-weight:600;white-space:nowrap}
@@ -268,7 +269,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .perm td[data-t]{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 0}
   .perm td[data-t]::before{content:attr(data-t)}
   .perm select{width:150px;flex:none}
-  .equipos{width:100%;min-width:0}.equipos .visa{flex-direction:column}.equipos .visa label{justify-content:space-between}.equipos td[data-t] select,.equipos .visa select{width:200px}.equipos .visa>select{align-self:flex-end}
+  .equipos thead{display:none}.equipos tr{display:block;padding:12px 14px;border-bottom:1px solid var(--line)}.equipos td{display:block;border:0;padding:0 0 7px}.equipos td[data-t]{display:flex;justify-content:space-between;gap:12px}.equipos td[data-t]::before{content:attr(data-t);color:var(--ink2);white-space:nowrap}.equipos .regla{justify-content:flex-end}
   .corto,.pie-h .corto{display:inline}.largo{display:none}
   .abajo .op small{display:none}.abajo .punto{background:var(--card)}.abajo .luz{border-color:var(--card)}.abajo .punto.ya{background:var(--gold)}
   .semana{flex:1;min-width:0}

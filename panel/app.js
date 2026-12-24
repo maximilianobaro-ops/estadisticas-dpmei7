@@ -272,7 +272,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=71"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=72"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -413,30 +413,47 @@ function verPermisos() {
     };
   });
 }
-/** A quién le envía cada despachante lo de mero trámite. Se guarda al elegir. */
+/** A quién le envía cada despachante lo de mero trámite y lo de fondo. */
+function nombreU(id) { var p = datosU.personas.filter(function (x) { return x.ID === id; })[0]; return p ? p.Alias || p.Nombres : ''; }
 function verEquipos() {
-  var ed = puedeEditar(), visan = datosU.personas.filter(function (p) { return p.Estado === 'Activo' && /^(defensor|secretari[oa]\b)/i.test(p.Cargo); });
-  function nombre(id) { var p = datosU.personas.filter(function (x) { return x.ID === id; })[0]; return p ? p.Alias || p.Nombres : ''; }
-  function elegir(e, k, et) {
-    return '<select data-k="' + k + '" aria-label="' + esc(nombre(e.id) + ', ' + et) + '"' + (ed ? '' : ' disabled') + '>' + (e[k] ? '' : '<option value="">Sin definir</option>') +
-      visan.map(function (p) { return '<option value="' + esc(p.ID) + '"' + (p.ID === e[k] ? ' selected' : '') + '>' + esc(p.Alias || p.Nombres) + '</option>'; }).join('') +
-      '<option value="' + esc(e.id) + '"' + (e.id === e[k] ? ' selected' : '') + '>Lo visa ' + esc(nombre(e.id)) + '</option></select>';
+  var ed = puedeEditar();
+  function regla(e, r) {
+    return !r.partes.length ? '<span class="pill warn">Sin definir</span>' : '<div class="regla">' + r.partes.map(function (x) {
+      return '<span class="pill ' + (x.id === e.id ? 'good' : 'info') + '">' + (x.id === e.id ? 'Lo visa ' : '') + esc(nombreU(x.id)) + (r.modo ? ' <b>' + esc(x.num) + '</b>' : '') + '</span>'; }).join('') + (r.modo ? '<span class="gris chico">según el ' + esc(r.modo) + ' número</span>' : '') + '</div>';
   }
-  $('vistaU').innerHTML = '<div class="fila-h"><span class="gris">A quién le envía cada despachante lo de mero trámite. Lo complejo o de criterio va siempre a la Defensora. Lo usan Estadísticas, "A firmar" y el reparto de audiencias.' + (ed ? ' Los cambios se guardan al elegirlos.' : '') + '</span></div>' +
-    '<div class="tabla"><table class="perm equipos"><thead><tr><th>Despachante</th><th>Reparto</th><th>Envía a</th></tr></thead><tbody>' + (datosU.equipos || []).map(function (e) {
-      return '<tr data-id="' + esc(e.id) + '"><td>' + esc(nombre(e.id)) + '</td><td data-t="Reparto"><select data-k="modo" aria-label="' + esc(nombre(e.id)) + ', reparto"' + (ed && e.bajo ? '' : ' disabled') + '>' +
-        [['', 'Todo a la misma persona'], ['último', 'Por el último número'], ['anteúltimo', 'Por el anteúltimo número']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === e.modo ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td>' +
-        '<td class="visa">' + (e.modo ? '<label><span>0 a 4</span>' + elegir(e, 'bajo', 'terminados en 0 a 4') + '</label><label><span>5 a 9</span>' + elegir(e, 'alto', 'terminados en 5 a 9') + '</label>' : elegir(e, 'bajo', 'envía a')) + '</td></tr>';
+  $('vistaU').innerHTML = '<div class="fila-h"><span class="gris">A quién le envía cada despachante, según sea de mero trámite o de fondo.' + (ed ? ' Tocá un nombre para cambiarlo.' : '') + '</span></div>' +
+    '<div class="tabla"><table class="equipos"><thead><tr><th>Despachante</th><th>Mero trámite</th><th>Fondo</th></tr></thead><tbody>' + (datosU.equipos || []).map(function (e) {
+      return '<tr><td>' + (ed ? '<button type="button" class="lnk" data-id="' + esc(e.id) + '">' + esc(nombreU(e.id)) + '</button>' : '<b>' + esc(nombreU(e.id)) + '</b>') + '</td><td data-t="Mero trámite">' + regla(e, e.mero) + '</td><td data-t="Fondo">' + regla(e, e.fondo) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
-  $('vistaU').querySelectorAll('select').forEach(function (x) {
-    x.onchange = function () {
-      var id = x.closest('tr').dataset.id, e = datosU.equipos.filter(function (y) { return y.id === id; })[0], n = { id: id, bajo: e.bajo, alto: e.alto, modo: e.modo, antes: { bajo: e.bajo, alto: e.alto, modo: e.modo } };
-      n[x.dataset.k] = x.value; if (!n.modo) n.alto = n.bajo;
-      $('vistaU').querySelectorAll('select').forEach(function (y) { y.disabled = true; });
-      pedir('guardarEquipo', n).then(function (d) { datosU = d; avisar('Equipo de ' + nombre(id) + ' guardado'); }).catch(function (err) { if (err.reingresar) return; avisar(err.message); if (err.conflicto) usuarios(); })
-        .then(function () { if (perfil && actual() === 'usuarios' && vistaU === 'equipos') dibujarUsuarios(); });
-    };
+  $('vistaU').querySelectorAll('.lnk').forEach(function (b) { b.onclick = function () { fichaEquipo(datosU.equipos.filter(function (e) { return e.id === b.dataset.id; })[0]); }; });
+}
+function fichaEquipo(e) {
+  var visan = datosU.personas.filter(function (p) { return p.Estado === 'Activo' && p.ID !== e.id && /^(defensor|secretari[oa]\b)/i.test(p.Cargo); }), tope = visan.length + 1;
+  var partes = { mero: null, fondo: null };
+  ['mero', 'fondo'].forEach(function (k) { partes[k] = { modo: e[k].modo || 'último', l: e[k].partes.length ? e[k].partes.map(function (x) { return { id: x.id, num: x.num }; }) : [{ id: '', num: '' }] }; });
+  var f = ventanaM('Equipo de ' + nombreU(e.id), ['mero', 'fondo'].map(function (k) { return '<fieldset class="ancho eq" data-k="' + k + '"><legend>' + (k === 'mero' ? 'Mero trámite' : 'Fondo (complejo o de criterio)') + '</legend><div></div></fieldset>'; }).join(''), 'Guardar', function () {
+    var n = { id: e.id, antes: { mero: e.mero, fondo: e.fondo } };
+    ['mero', 'fondo'].forEach(function (k) { n[k] = { modo: partes[k].l.length > 1 ? partes[k].modo : '', partes: partes[k].l }; });
+    if (n.mero.partes.concat(n.fondo.partes).some(function (x) { return !x.id; })) return 'Falta elegir una persona.';
+    var ok = f.querySelector('[type=submit]'), err = f.querySelector('.err'); ok.disabled = true; ok.textContent = 'Guardando…'; err.hidden = true;
+    pedir('guardarEquipo', n).then(function (d) { datosU = d; cerrarCapa(); if (actual() === 'usuarios') dibujarUsuarios(); avisar('Equipo de ' + nombreU(e.id) + ' guardado'); })
+      .catch(function (x) { if (x.reingresar) return; ok.disabled = false; ok.textContent = 'Guardar'; err.textContent = x.message; err.hidden = false; if (x.conflicto) usuarios(); });
   });
+  function dibujar(k) {
+    var p = partes[k], varios = p.l.length > 1, c = f.querySelector('[data-k=' + k + '] div');
+    c.innerHTML = p.l.map(function (x, i) {
+      return '<div class="eq-l"><select data-i="' + i + '" aria-label="Persona">' + (x.id ? '' : '<option value="">Elegí a quién</option>') + visan.map(function (v) { return '<option value="' + esc(v.ID) + '"' + (v.ID === x.id ? ' selected' : '') + '>' + esc(v.Alias || v.Nombres) + '</option>'; }).join('') +
+        '<option value="' + esc(e.id) + '"' + (e.id === x.id ? ' selected' : '') + '>Lo visa ' + esc(nombreU(e.id)) + '</option></select>' +
+        (varios ? '<input type="text" data-i="' + i + '" value="' + esc(x.num) + '" placeholder="0-4 o 0,1,2" aria-label="Números" maxlength="30" autocomplete="off"><button type="button" class="btn" data-q="' + i + '" aria-label="Quitar" title="Quitar">✕</button>' : '') + '</div>'; }).join('') +
+      (varios ? '<label class="eq-m">Según el <select data-m><option value="último">último número</option><option value="anteúltimo">anteúltimo número</option></select></label>' : '') +
+      (p.l.length < tope ? '<button type="button" class="lnk" data-mas>' + (varios ? 'Agregar otra persona' : 'Repartir entre varias personas') + '</button>' : '');
+    if (varios) { c.querySelector('[data-m]').value = p.modo; c.querySelector('[data-m]').onchange = function () { p.modo = this.value; }; }
+    c.querySelectorAll('select[data-i]').forEach(function (s) { s.onchange = function () { p.l[+s.dataset.i].id = s.value; }; });
+    c.querySelectorAll('input').forEach(function (s) { s.oninput = function () { p.l[+s.dataset.i].num = s.value; }; });
+    c.querySelectorAll('[data-q]').forEach(function (b) { b.onclick = function () { p.l.splice(+b.dataset.q, 1); dibujar(k); }; });
+    if (c.querySelector('[data-mas]')) c.querySelector('[data-mas]').onclick = function () { p.l.push({ id: '', num: '' }); dibujar(k); c.querySelectorAll('select[data-i]')[p.l.length - 1].focus(); };
+  }
+  dibujar('mero'); dibujar('fondo');
 }
 function fichaRol(rol) {
   abrirCapa('<form class="ficha" role="dialog" aria-label="' + (rol ? 'Editar rol' : 'Crear rol') + '" novalidate><h2>' + (rol ? 'Editar rol' : 'Crear rol') + '</h2><div class="campos">' +
