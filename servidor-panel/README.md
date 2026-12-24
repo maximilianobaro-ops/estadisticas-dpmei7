@@ -16,3 +16,5 @@ Mientras `CFG.SOLO_ADMINISTRADORES` sea `true`, solo ingresan quienes pueden edi
 
 Para pasar a otra cuenta: compartir la planilla con ella, repetir los pasos desde esa cuenta y actualizar `panel/config.js`.
 - Despacho, Firma y visado y Estadísticas leen la planilla de Ingresos y Egresos indicada en la propiedad de script `ingresosId`, en solo lectura, salvo los botones "Firmado" y "Observado" (acción `firmar`): escriben la fecha del día o la palabra "Observado" en "Pase Mesa" del expediente, se pueden deshacer el mismo día, y solo para las personas de la propiedad `firmaHabilitados` (IDs de Personas separados por coma, o `todos`; vacía, nadie). `probarFirmado` lo prueba en la planilla de PRUEBA. Al cambiar de semestre, se cambia esa propiedad. La página las muestra con `index.html?panel=<sección>`, dentro del panel.
+
+Biblioteca (`Biblioteca.gs`, un tercer archivo del mismo proyecto): usa la propiedad de script `bibliotecaId` y la columna `Biblioteca` de la hoja Permisos. Los textos están solo en la planilla.
