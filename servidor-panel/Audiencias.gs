@@ -175,7 +175,7 @@ function audId_() {
 function archivos_(t) { return texto_(t).split('\n').filter(String).map(function (l) { var i = l.lastIndexOf(' | '); return i < 0 ? { nombre: l, enlace: '' } : { nombre: l.slice(0, i), enlace: l.slice(i + 3) }; }); }
 function deArchivos_(l) { return l.map(function (x) { return x.nombre + (x.enlace ? ' | ' + x.enlace : ''); }).join('\n'); }
 function leerAud_() {
-  var r = Sheets.Spreadsheets.Values.batchGet(audId_(), { ranges: ["'Audiencias'!A1:V", "'Correos'!A2:H", "'Visado'!A2:D"], valueRenderOption: 'UNFORMATTED_VALUE' }).valueRanges;
+  var r = Sheets.Spreadsheets.Values.batchGet(audId_(), { ranges: ["'Audiencias'!A1:V", "'Correos'!A2:H", "'Visado'!A2:E"], valueRenderOption: 'UNFORMATTED_VALUE' }).valueRanges;
   var v = r[0].values || [], cab = (v[0] || []).map(texto_);
   COLS_AUD.forEach(function (c, i) { if (cab[i] !== c) throw new Error('La hoja Audiencias tiene cambiada la columna "' + c + '".'); });
   return {
@@ -186,7 +186,7 @@ function leerAud_() {
       return a;
     }).filter(function (a) { return a.ID && a.Fecha; }),
     correos: (r[1].values || []).map(function (f, i) { return { fila: i + 2, msg: texto_(f[0]), fecha: iso_(f[1]), asunto: texto_(f[2]), recibido: momento_(f[3]), cargado: momento_(f[4]), cuantas: +f[5] || 0, avisos: texto_(f[6]).split('\n').filter(String), adjuntos: archivos_(f[7]) }; }).filter(function (c) { return c.msg; }),
-    visado: (r[2].values || []).map(function (f) { return { id: texto_(f[0]), bajo: texto_(f[2]), alto: texto_(f[3]) || texto_(f[2]) }; })
+    visado: leerEquipos_(r[2].values || [])
   };
 }
 function filaAud_(a) { return COLS_AUD.map(function (c) { return c === 'Fecha' ? fecha_(a.Fecha).serie : Array.isArray(a[c]) ? a[c].join('\n') : a[c] || ''; }); }
@@ -461,9 +461,10 @@ function proponer_(padron, audiencias, estado, visado, historia) {
     var t = norm_(a['Carátula'] + ' ' + a.Objeto), nino = /\b12\b[^.;]{0,12}\bcdn\b|convencion.{0,30}\b12\b/.test(t);
     var ant = a['Observación'].match(/anterior.*?\b(?:fue|asisti[oó]|estuvo|cubri[oó])\s+(?:la\s+|el\s+)?([\wáéíóúñÁÉÍÓÚÑ]+)/i), previa = ant && personaAud_(padron, ant[1]);
     if (!previa && a['Expte.']) { var h = historia.filter(function (y) { return y['Expte.'] === a['Expte.'] && y.Fecha < a.Fecha && porId[y['ID asignado']]; }).pop(); previa = h && porId[h['ID asignado']]; }
-    var desp = despachanteReal_(padron, a.Despachante), v = desp && visado.filter(function (y) { return y.id === desp.ID; })[0], dig = +(a['Expte.'].split('/')[0].slice(-1));
+    var desp = despachanteReal_(padron, a.Despachante), v = desp && visado.filter(function (y) { return y.id === desp.ID; })[0], dig = +(('0' + a['Expte.'].split('/')[0]).slice(v && v.modo === 'anteúltimo' ? -2 : -1).charAt(0));
     return { a: a, caso: norm_(a['Carátula']), nino: nino, patrimonial: PATRIMONIALES.indexOf(+a.Juzgado) >= 0, legalidad: /control de legal/.test(t) && !nino, defensora: /restitucion internacional/.test(t) || (/\bvera\b/.test(t) && /ja[ck]o[bc]?[ck]?s[eo]n/.test(t)),
-      previa: previa, desp: desp, visa: v ? (dig <= 4 ? v.bajo : v.alto) : '', va: porId[a.Va] || null };
+      previa: previa, desp: desp, visa: v && v.bajo !== desp.ID ? (dig <= 4 ? v.bajo : v.alto) : '', // quien se visa solo no suma afinidad
+      va: porId[a.Va] || null };
   });
   function impide(i, p) {
     var a = x[i].a, e = estado[p.ID];

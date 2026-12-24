@@ -91,7 +91,7 @@ function avisarCon(t, boton, fn) {
 
 /* ===== Servidor ===== */
 /* Mientras se guarda: cartel abajo, línea en movimiento arriba y ruedita en lo que se tocó. Las que ya muestran su propio avance no están en la lista. */
-var GUARDAN = { firmar: 1, enviar: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, borrarRol: 1, guardarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1 };
+var GUARDAN = { firmar: 1, enviar: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1 };
 var guardandose = 0, relojG, tocado = null;
 document.addEventListener('click', function (e) { tocado = e.target.closest && e.target.closest('button'); }, true);
 document.addEventListener('change', function (e) { tocado = e.target; }, true);
@@ -272,7 +272,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=70"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=71"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -326,12 +326,12 @@ function usuarios() {
     .catch(function (e) { if (!e.reingresar && actual() === 'usuarios') $('cuerpo').innerHTML = '<div class="vacio"><b>No se pudieron cargar los usuarios</b><p>' + esc(e.message) + '</p></div>'; });
 }
 function dibujarUsuarios() {
-  var tabs = [['personas', 'Personas'], ['permisos', 'Roles'], ['registro', 'Registro']];
+  var tabs = [['personas', 'Personas'], ['permisos', 'Roles'], ['equipos', 'Equipos'], ['registro', 'Registro']];
   $('cuerpo').innerHTML = '<div class="tabs" role="tablist">' + tabs.map(function (t) {
     return '<button type="button" class="tab" role="tab" data-t="' + t[0] + '" aria-selected="' + (t[0] === vistaU) + '">' + t[1] + '</button>';
   }).join('') + '</div><div id="vistaU"></div>';
   $('cuerpo').querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { vistaU = b.dataset.t; dibujarUsuarios(); }; });
-  ({ personas: verPersonas, permisos: verPermisos, registro: verRegistro })[vistaU]();
+  ({ personas: verPersonas, permisos: verPermisos, equipos: verEquipos, registro: verRegistro })[vistaU]();
 }
 function verPersonas() {
   $('vistaU').innerHTML = '<div class="fila-h"><input type="search" id="buscarU" placeholder="Buscar por nombre, cargo o rol" aria-label="Buscar persona" value="' + esc(filtroU) + '">' +
@@ -410,6 +410,31 @@ function verPermisos() {
         datosU = d; avisar('Permiso guardado');
         return pedir('entrar').then(function (q) { perfil = q; dibujarMenu(); });
       }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { if (perfil && actual() === 'usuarios') dibujarUsuarios(); });
+    };
+  });
+}
+/** A quién le envía cada despachante lo de mero trámite. Se guarda al elegir. */
+function verEquipos() {
+  var ed = puedeEditar(), visan = datosU.personas.filter(function (p) { return p.Estado === 'Activo' && /^(defensor|secretari[oa]\b)/i.test(p.Cargo); });
+  function nombre(id) { var p = datosU.personas.filter(function (x) { return x.ID === id; })[0]; return p ? p.Alias || p.Nombres : ''; }
+  function elegir(e, k, et) {
+    return '<select data-k="' + k + '" aria-label="' + esc(nombre(e.id) + ', ' + et) + '"' + (ed ? '' : ' disabled') + '>' + (e[k] ? '' : '<option value="">Sin definir</option>') +
+      visan.map(function (p) { return '<option value="' + esc(p.ID) + '"' + (p.ID === e[k] ? ' selected' : '') + '>' + esc(p.Alias || p.Nombres) + '</option>'; }).join('') +
+      '<option value="' + esc(e.id) + '"' + (e.id === e[k] ? ' selected' : '') + '>Lo visa ' + esc(nombre(e.id)) + '</option></select>';
+  }
+  $('vistaU').innerHTML = '<div class="fila-h"><span class="gris">A quién le envía cada despachante lo de mero trámite. Lo complejo o de criterio va siempre a la Defensora. Lo usan Estadísticas, "A firmar" y el reparto de audiencias.' + (ed ? ' Los cambios se guardan al elegirlos.' : '') + '</span></div>' +
+    '<div class="tabla"><table class="perm equipos"><thead><tr><th>Despachante</th><th>Reparto</th><th>Envía a</th></tr></thead><tbody>' + (datosU.equipos || []).map(function (e) {
+      return '<tr data-id="' + esc(e.id) + '"><td>' + esc(nombre(e.id)) + '</td><td data-t="Reparto"><select data-k="modo" aria-label="' + esc(nombre(e.id)) + ', reparto"' + (ed && e.bajo ? '' : ' disabled') + '>' +
+        [['', 'Todo a la misma persona'], ['último', 'Por el último número'], ['anteúltimo', 'Por el anteúltimo número']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === e.modo ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td>' +
+        '<td class="visa">' + (e.modo ? '<label><span>0 a 4</span>' + elegir(e, 'bajo', 'terminados en 0 a 4') + '</label><label><span>5 a 9</span>' + elegir(e, 'alto', 'terminados en 5 a 9') + '</label>' : elegir(e, 'bajo', 'envía a')) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  $('vistaU').querySelectorAll('select').forEach(function (x) {
+    x.onchange = function () {
+      var id = x.closest('tr').dataset.id, e = datosU.equipos.filter(function (y) { return y.id === id; })[0], n = { id: id, bajo: e.bajo, alto: e.alto, modo: e.modo, antes: { bajo: e.bajo, alto: e.alto, modo: e.modo } };
+      n[x.dataset.k] = x.value; if (!n.modo) n.alto = n.bajo;
+      $('vistaU').querySelectorAll('select').forEach(function (y) { y.disabled = true; });
+      pedir('guardarEquipo', n).then(function (d) { datosU = d; avisar('Equipo de ' + nombre(id) + ' guardado'); }).catch(function (err) { if (err.reingresar) return; avisar(err.message); if (err.conflicto) usuarios(); })
+        .then(function () { if (perfil && actual() === 'usuarios' && vistaU === 'equipos') dibujarUsuarios(); });
     };
   });
 }

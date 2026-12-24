@@ -61,6 +61,7 @@ var ACCIONES = {
   usuarios: function (ctx) { exigir_(ctx, SECCION_USUARIOS, 'Ver todo'); return listarUsuarios_(ctx); },
   guardarPersona: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPersona_(identificar_(ctx.correo), b); }); },
   guardarPermiso: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPermiso_(identificar_(ctx.correo), b); }); },
+  guardarEquipo: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarEquipo_(identificar_(ctx.correo), b); }); },
   guardarRol: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarRol_(identificar_(ctx.correo), b); }); },
   borrarRol: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return borrarRol_(identificar_(ctx.correo), b); }); },
   homeoffice: function (ctx) { exigir_(ctx, SECCION_HO, 'Lo propio'); return verHomeOffice_(ctx); },
@@ -173,8 +174,58 @@ function listarUsuarios_(ctx) {
       CAMPOS.forEach(function (c) { o[c] = p[c] || ''; });
       return o;
     }),
-    registro: reg.slice(-100).reverse()
+    registro: reg.slice(-100).reverse(), equipos: equipos_(ctx.padron)
   };
+}
+
+/* ===== Equipos: a quién le envía cada despachante lo de mero trámite. Hoja Visado de la planilla de audiencias, que también usa el reparto de audiencias =====
+   Columnas: ID, Persona, quién visa (o los terminados en 0 a 4), terminados en 5 a 9, y qué número se mira: "último" o "anteúltimo"; vacío = todo a la misma persona. */
+var REPARTOS = ['', 'último', 'anteúltimo'];
+function leerEquipos_(filas) {
+  return filas.map(function (f, i) {
+    var bajo = texto_(f[2]), alto = texto_(f[3]), modo = texto_(f[4]) || (alto && alto !== bajo ? 'último' : '');
+    return { fila: i + 2, id: texto_(f[0]), bajo: bajo, alto: modo ? alto : bajo, modo: modo };
+  }).filter(function (e) { return e.id; });
+}
+function armaEquipo_(p) { return p.Estado === 'Activo' && !!p['Nick Despacho'] && !defensora_(p) && !secretario_(p); }
+/** Una entrada por despachante, con lo guardado o vacía. La Defensora y los Secretarios no figuran: se visan ellos mismos. */
+function equipos_(padron) {
+  var id = PropertiesService.getScriptProperties().getProperty('audienciasId'); if (!id) return [];
+  var l = leerEquipos_(Sheets.Spreadsheets.Values.get(id, "'Visado'!A2:E", { valueRenderOption: 'UNFORMATTED_VALUE' }).values || []);
+  return padron.personas.filter(armaEquipo_).map(function (p) {
+    var e = l.filter(function (x) { return x.id === p.ID; })[0] || {};
+    return { id: p.ID, bajo: e.bajo || '', alto: e.alto || '', modo: e.modo || '' };
+  });
+}
+/** Para las listas: { nick de despacho: [visa 0 a 4, visa 5 a 9, qué número se mira] }, con los nombres que se usan en Destino. */
+function revisores_(padron) {
+  var r = {}, por = {};
+  function nombre(p) { return p ? p['Nick Firma'] || p.Alias || p.Nombres : ''; }
+  padron.personas.forEach(function (p) { por[p.ID] = p; if (p['Nick Despacho'] && (defensora_(p) || secretario_(p))) r[p['Nick Despacho']] = [nombre(p), nombre(p), '']; });
+  try { equipos_(padron).forEach(function (e) { if (e.bajo) r[por[e.id]['Nick Despacho']] = [nombre(por[e.bajo]), nombre(por[e.alto]), e.modo]; }); }
+  catch (e) { console.error(e.stack || e); } // sin los equipos la lista sirve igual
+  return r;
+}
+/** b: { id, antes: {bajo, alto, modo}, bajo, alto, modo } */
+function guardarEquipo_(ctx, b) {
+  exigir_(ctx, SECCION_USUARIOS, 'Ver y editar');
+  var p = ctx.padron.personas.filter(function (x) { return x.ID === texto_(b.id) && armaEquipo_(x); })[0], id = audId_(), modo = texto_(b.modo), bajo = texto_(b.bajo), alto = modo ? texto_(b.alto) : bajo;
+  if (!p || REPARTOS.indexOf(modo) < 0) throw aviso_('No se reconoce a quién corresponde el cambio.');
+  function quien(x) { return ctx.padron.personas.filter(function (y) { return y.ID === x; })[0]; }
+  function visa(x) { var y = quien(x); return !!y && y.Estado === 'Activo' && (x === p.ID || defensora_(y) || secretario_(y)); }
+  if ((bajo || modo) && !visa(bajo) || modo && !visa(alto)) throw aviso_('Elegí a la Defensora, a un Secretario o al mismo despachante.');
+  var l = leerEquipos_(Sheets.Spreadsheets.Values.get(id, "'Visado'!A2:E", { valueRenderOption: 'UNFORMATTED_VALUE' }).values || []);
+  var e = l.filter(function (x) { return x.id === p.ID; })[0] || { bajo: '', alto: '', modo: '' }, antes = b.antes || {};
+  if (['bajo', 'alto', 'modo'].some(function (k) { return e[k] !== texto_(antes[k]); })) throw aviso_('Ese equipo cambió mientras lo editabas. Actualizá y volvé a intentar.', { conflicto: true });
+  function dice(x) { function n(i) { var y = quien(i); return y ? y.Alias || y.Nombres : i; } return !x.bajo ? '' : x.modo ? n(x.bajo) + ' (0 a 4) y ' + n(x.alto) + ' (5 a 9), ' + x.modo + ' número' : n(x.bajo); }
+  var nuevo = { bajo: bajo, alto: alto, modo: modo };
+  if (dice(nuevo) !== dice(e)) {
+    var fila = [p.ID, p.Alias || p.Nombres, bajo, modo ? alto : '', modo];
+    if (e.fila) Sheets.Spreadsheets.Values.update({ values: [fila] }, id, "'Visado'!A" + e.fila + ':E' + e.fila, { valueInputOption: 'RAW' });
+    else Sheets.Spreadsheets.Values.append({ values: [fila] }, id, "'Visado'!A1:E1", { valueInputOption: 'RAW', insertDataOption: 'OVERWRITE' });
+    registrar_(ctx, [['Equipo de visado', p.Alias || p.Nombres, dice(e), dice(nuevo)]]);
+  }
+  return listarUsuarios_(ctx);
 }
 
 function conCandado_(fn) {
@@ -523,7 +574,7 @@ function verDespacho_(ctx, b) {
   return {
     base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
     nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer,
-    enviar: enviar, retirar: retirar, enviarA: envia ? destinosPosibles_(id) : []
+    revisores: revisores_(ctx.padron), enviar: enviar, retirar: retirar, enviarA: envia ? destinosPosibles_(id) : []
   };
 }
 

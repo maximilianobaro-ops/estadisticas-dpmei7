@@ -149,6 +149,7 @@ td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align
 .lp tr.guardando,.lp tr.guardando td,.lp tr.guardando:hover td{background:var(--sel)!important}tr.guardando td:first-child{box-shadow:inset 4px 0 0 var(--gold)}.firmando{cursor:progress}.firmando .firmar:not(.girando),.firmando .enviar:not(.girando){opacity:.3;pointer-events:none}
 .firmar.girando,.enviar.girando{opacity:1;position:relative}.firmar.girando svg{visibility:hidden}.enviar.girando{color:transparent!important}.firmar.girando::after,.enviar.girando::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid var(--gold);border-top-color:transparent;border-radius:50%;animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
 .al-final{position:fixed;z-index:15;right:18px;bottom:18px;width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid var(--gold);background:var(--navy);color:#fff;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.3)}.al-final[hidden]{display:none}.al-final:hover{background:var(--navy2)}.al-final:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.al-final.sube svg{transform:rotate(180deg)}
+.por-rev th,.por-rev td{padding-left:6px;padding-right:6px}.por-rev th{letter-spacing:0}.por-rev .gr{text-align:center;border-left:1px solid var(--line)}.por-rev tr:nth-child(2) th:nth-child(odd):not(:last-child),.por-rev td:nth-child(2),.por-rev .ini{border-left:1px solid var(--line)}.por-rev .sd{color:var(--ink2);white-space:normal}@media (max-width:700px){.por-rev th,.por-rev td{padding-left:3px;padding-right:3px;font-size:12px}.por-rev th{font-size:9.5px}}
 .nota-firma{position:fixed;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:10px;background:var(--navy);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13.5px}.nota-firma[hidden]{display:none}.nota-firma button{border:0;background:none;color:var(--gold-soft);font:inherit;font-weight:700;cursor:pointer;padding:4px 6px;text-decoration:underline}.pjn:focus-visible{outline:2px solid var(--s1)}.copiar{margin-top:-4px;margin-bottom:-2px}
 @media(min-width:761px){table.lf th,table.lf td{padding-left:6px;padding-right:6px}table.lf td.car{min-width:158px}table.lc th,table.lc td{padding-left:4px;padding-right:4px}table.lc td.car{min-width:126px}table.lf .c-pjn{padding-left:2px;padding-right:0}}
 @media screen and (max-width:879px){.tab-ic{display:none}}
@@ -340,13 +341,11 @@ html,body{overflow-x:hidden}
 
 <script>
 /* ===== Configuración (según sheet Gestión → Despacho) ===== */
-// Revisor previsto cuando la fila todavía no tiene "Destino". Función: (despachante, nro) → revisor.
-var REVISOR_PREVISTO = {
-  'Ale':'Maxi','Stella':'Maxi','Milagros':'Maxi','Luna':'Maxi',
-  'Joaco':'Angie','Estela':'Angie','Juan Manuel':'Angie',
-  'Angela':'Dra.',
-  'Loana':'0-4 Angie / 5-9 Maxi','Romi M.':'0-4 Angie / 5-9 Maxi',
-  'Maxi':'Maxi','Ceci':'Ceci','Ángeles':'Angie','Carlos':'Dra.'
+/* A quién le envía cada despachante lo de mero trámite: [0 a 4, 5 a 9, número que se mira]. En el panel lo manda el servidor (Usuarios y permisos, Equipos); esto es para la página suelta. */
+var EQUIPOS = {
+  'Romi M.':['Ceci'],'Loana':['Ceci'],'Juan Manuel':['Angie'],'Estela':['Angie'],'Milagros':['Maxi'],'Stella':['Maxi'],
+  'Luna':['Angie','Maxi','anteúltimo'],'Rocío':['Angie','Maxi','último'],'Ale':['Ale'],'Joaco':['Joaco'],'Angela':['Dra.'],
+  'Maxi':['Maxi'],'Ceci':['Ceci'],'Ángeles':['Angie']
 };
 var FAMILIA = ['12','25','83','88'];
 var PATRIMONIAL = ['13','17','39','44','54','58','59','60','96','97','101','107'];
@@ -495,10 +494,11 @@ function marcaVistas(r){
 }
 function revisorDe(desp,nro,destino){
   if (destino) return normRev(destino).split(' → ')[0];
-  var r = REVISOR_PREVISTO[desp];
+  var r = (D.revisores||EQUIPOS)[desp];
   if (!r) return 'Sin revisor fijo';
-  if (r.indexOf('0-4')===0){ var m=(nro||'').match(/^\d+/); var d=m? +m[0].slice(-1) : 0; return d<=4?'Angie':'Maxi'; }
-  return r;
+  if (!r[2]) return r[0];
+  var m=/^\s*(\d+)/.exec(nro||''), n='0'+(m?m[1]:'');
+  return +(r[2]==='anteúltimo'?n.slice(-2,-1):n.slice(-1))<=4 ? r[0] : r[1];
 }
 
 function iniciar(datos, refresco){
@@ -546,7 +546,7 @@ function iniciar(datos, refresco){
   if (D.cargo){ var c=document.createElement('span'); c.className='cargo'; c.textContent=D.cargo; $('usuario').appendChild(c); }
   $('usuario').title = (D.usuario||'') + (D.cargo ? ' · '+D.cargo : '');
   $('actualizado').textContent = 'Datos al '+fmt(HOY)+(D.hora?' '+D.hora:'');
-  $('pie').textContent = 'Pendiente = sin fecha de egreso (PJN). Vencido = pendiente con "Vence" anterior a hoy. Revisor = columna Destino'+(SECC==='despacho'?'':'; si todavía no tiene, el previsto según Gestión (marcado como "previsto")')+'. Objeto: por palabras clave de la carátula, igual que el sheet anterior.';
+  $('pie').textContent = 'Pendiente = sin fecha de egreso (PJN). Vencido = pendiente con "Vence" anterior a hoy. Revisor = columna Destino'+(SECC==='despacho'?'':'; si todavía no tiene, el habitual de su equipo (marcado como "previsto")')+'. Objeto: por palabras clave de la carátula, igual que el sheet anterior.';
   armarFiltros();
   if (prev){
     $('fRevisor').value=st.rev; $('fDesp').value=st.desp; $('fFuero').value=st.fuero; $('fJuz').value=st.juz;
@@ -718,11 +718,18 @@ function vResumen(R,P){
   var pend=R.filter(function(r){return r.pend;});
   var items=buckets.map(function(b){ return {k:b[0],v:pend.filter(b[1]).length,c:b[2]}; });
   h+='<div class="card"><h3>Atraso de los pendientes</h3><div class="nota">Días corridos desde el vencimiento.</div>'+slot(barras,{items:items,unidad:'expedientes'})+'</div></div>';
-  // por revisor stock
-  var porRev={}; pend.forEach(function(r){ var k=r.rev; porRev[k]=porRev[k]||{k:k,sin:0,falta:0,firma:0,obs:0,mesa:0,venc:0,tot:0}; var o=porRev[k]; o.tot++; if(r.estado==='Sin despacho')o.sin++; else if(r.estado==='Falta destino')o.falta++; else if(r.estado==='A la firma')o.firma++; else if(r.estado==='Observado')o.obs++; else o.mesa++; if(r.venc)o.venc++; });
-  var lista=Object.keys(porRev).map(function(k){return porRev[k];}).sort(function(a,b){return b.tot-a.tot;});
-  h+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Pendientes por equipo de revisión</h3><div class="nota">Revisor según Destino o, si aún no fue despachado, el previsto en Gestión.</div><div class="tabla-wrap"><table><thead><tr><th>Revisor</th><th>Sin despacho</th><th>Falta destino</th><th>A la firma</th><th>Observados</th><th>Pase a mesa</th><th>Total</th><th>Vencidos</th></tr></thead><tbody>'+
-     lista.map(function(o){return '<tr><td>'+esc(o.k)+'</td><td>'+nf(o.sin)+'</td><td>'+nf(o.falta)+'</td><td>'+nf(o.firma)+'</td><td>'+nf(o.obs)+'</td><td>'+nf(o.mesa)+'</td><td><b>'+nf(o.tot)+'</b></td><td class="'+(o.venc?'num-crit':'')+'">'+nf(o.venc)+'</td></tr>';}).join('')+
+  // Por revisor: lo que ya espera su firma o visado y, aparte, lo que probablemente le llegue de su equipo. Sin destino no es de ningún revisor.
+  var porRev={}, sinDest=0, sinDestV=0;
+  pend.forEach(function(r){
+    if(r.estado==='Pase a mesa') return;
+    if(r.estado==='Falta destino'){ sinDest++; if(r.venc) sinDestV++; return; }
+    var o=porRev[r.rev]=porRev[r.rev]||{k:r.rev,firma:0,vf:0,sin:0,obs:0,vl:0};
+    if(r.estado==='A la firma'){ o.firma++; if(r.venc) o.vf++; } else { if(r.estado==='Observado') o.obs++; else o.sin++; if(r.venc) o.vl++; }
+  });
+  function rojo(n){ return '<td class="'+(n?'num-crit':'')+'">'+nf(n)+'</td>'; }
+  h+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Pendientes por revisor</h3><div class="nota">A la firma: ya espera su firma o visado. Por llegar: lo que todavía tienen los despachantes que le envían habitualmente; es una estimación, porque lo complejo va a la Defensora.</div><div class="tabla-wrap"><table class="por-rev"><thead><tr><th rowspan="2">Revisor</th><th colspan="2" class="gr">A la firma</th><th colspan="3" class="gr">Por llegar</th></tr><tr><th>Total</th><th>Venc.</th><th>Sin desp.</th><th>Observ.</th><th>Venc.</th></tr></thead><tbody>'+
+     Object.keys(porRev).map(function(k){return porRev[k];}).sort(function(a,b){return b.firma-a.firma||(b.sin+b.obs)-(a.sin+a.obs);}).map(function(o){return '<tr><td>'+esc(o.k)+'</td><td><b>'+nf(o.firma)+'</b></td>'+rojo(o.vf)+'<td class="ini">'+nf(o.sin)+'</td><td>'+nf(o.obs)+'</td>'+rojo(o.vl)+'</tr>';}).join('')+
+     (sinDest?'<tr><td colspan="6" class="izq sd">Además, '+nf(sinDest)+(sinDest===1?' quedó':' quedaron')+' sin destino'+(sinDestV?' ('+nf(sinDestV)+(sinDestV===1?' vencido':' vencidos')+')':'')+': '+(sinDest===1?'lo tiene':'los tienen')+' que corregir quien despachó.</td></tr>':'')+
      '</tbody></table></div></div>';
   var porDesp=ordenar(cuenta(pend.filter(function(r){return r.estado==='Sin despacho';}),function(r){return r.desp;})).slice(0,16).map(function(x){ return {k:x.k,v:x.v,sub:pend.filter(function(r){return r.desp===x.k&&r.estado==='Sin despacho'&&r.venc;}).length}; });
   h+='<div class="card"><h3>Sin despacho por despachante</h3><div class="nota">Pendientes que todavía no pasaron a la firma. Entre paréntesis, cuántos están vencidos.</div>'+slot(barras,{items:porDesp,unidad:'sin despacho',sub:'vencidos'})+'</div></div>';
