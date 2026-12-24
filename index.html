@@ -1048,13 +1048,13 @@ function copiar(b){
 /** an: ancho disponible en la vista partida. Si no entra todo, abrevia las fechas y saca lo que se deduce de lo demás. */
 function vPendientes(R,P,an){
   var pend=R.filter(function(r){return r.pend && (!EN || !EN.estados || EN.estados.indexOf(r.estado)>=0);}), espera=SECC==='firma' && EN, util=EN && LISTA; // util: accesos al PJN, copiar y vistas repetidas
-  var est=[['vencidos','Vencidos',function(r){return r.venc;}],['todos','Todos',function(){return true;}],['Sin despacho','Sin despacho',function(r){return r.estado==='Sin despacho';}],['Falta destino','Falta destino',function(r){return r.estado==='Falta destino';}],['A la firma','A la firma',function(r){return r.estado==='A la firma';}],['Observado','Observados',function(r){return r.estado==='Observado';}],['Pase a mesa','Pase a mesa',function(r){return r.estado==='Pase a mesa';}]];
-  if(EN && EN.estados) est=EN.estados.map(function(k){ return est.filter(function(e){return e[0]===k;})[0]; }).concat(est.slice(0,2));
+  var est=[['todos','Todos',function(){return true;}],['vencidos','Vencidos',function(r){return r.venc;}],['Sin despacho','Sin despacho',function(r){return r.estado==='Sin despacho';}],['Falta destino','Falta destino',function(r){return r.estado==='Falta destino';}],['A la firma','A la firma',function(r){return r.estado==='A la firma';}],['Observado','Observados',function(r){return r.estado==='Observado';}],['Pase a mesa','Pase a mesa',function(r){return r.estado==='Pase a mesa';}]];
+  if(EN && EN.estados) est=['todos'].concat(EN.estados,'vencidos').map(function(k){ return est.filter(function(e){return e[0]===k;})[0]; });
   // En Despacho, lo que cada uno pasó hoy a la firma desde el panel queda a mano para deshacerlo. No cuenta en Todos ni en Vencidos: ya no es del despachante.
   var env=SECC==='despacho'&&EN ? R.filter(function(r){ return r.pend&&(D.retirar||{})[r.i]; }) : [];
   if(env.length) est.push(['enviados','Enviados hoy',function(){return true;}]);
   function de(e){ return e[0]==='enviados'?env:pend; }
-  var fsel=est.filter(function(e){return e[0]===st.estado;})[0]||est[0];
+  var fsel=est.filter(function(e){return e[0]===st.estado;})[0]||est.filter(function(e){return EN&&e[0]===EN.estado;})[0]||est[0];
   var L=de(fsel).filter(fsel[2]);
   var q=st.buscar.trim().toLowerCase();
   if(q) L=L.filter(function(r){ return (r.nro+' '+r.car+' '+r.desp+' '+r.juz+' '+r.destino).toLowerCase().indexOf(q)>=0; });
