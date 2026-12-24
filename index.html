@@ -355,7 +355,7 @@ var PATRIMONIAL = ['13','17','39','44','54','58','59','60','96','97','101','107'
 var D = null;          // datos crudos
 var F = [];            // filas enriquecidas
 var HOY = 0, ULT = 0, MIN = 0;
-var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', fuero:'', juz:'', vista:'resumen', estado:'vencidos', buscar:'', limite:200, ordP:{k:'vence',d:1}, ordD:{k:/[?&]panel=despacho/.test(location.search)?'sin':'asig',d:-1}, ordF:{k:'firma',d:-1} };
+var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', fuero:'', juz:'', vista:'resumen', estado:'vencidos', buscar:'', limite:200, ordP:{k:'vence',d:1}, ordD:{k:/[?&]panel=despacho/.test(location.search)?'pend':'asig',d:-1}, ordF:{k:'firma',d:-1} };
 
 /* ===== Dentro del panel =====
    El panel la abre en un marco con ?panel=<sección>: se ven solo las vistas de esa sección y los datos los trae el panel. */
@@ -533,8 +533,8 @@ function iniciar(datos, refresco){
   // Alertas del menú del panel, solo con los datos completos de esta persona: quien ve lo propio recibe en cada sección nada más que lo de esa sección.
   if(EN && parent.panelAvisos){ var av={};
     if(D.firmar && (D.todo || SECC==='firma')){ var mias=F.filter(function(r){ return D.firmar[r.i]; }); av.firma={total:mias.length, vencidos:mias.filter(function(r){ return r.venc; }).length, hoy:mias.filter(function(r){ return r.vence===HOY; }).length}; }
-    if(D.nick!=null && (D.todo || SECC==='despacho')){ var des=F.filter(function(r){ return D.nick && r.pend && r.desp===D.nick; }), sd=des.filter(function(r){ return r.estado==='Sin despacho'; });
-      av.despacho={total:sd.length, vencidos:sd.filter(function(r){ return r.venc; }).length, hoy:sd.filter(function(r){ return r.vence===HOY; }).length, corregir:des.filter(function(r){ return r.estado==='Observado'||r.estado==='Falta destino'; }).length}; }
+    if(D.nick!=null && (D.todo || SECC==='despacho')){ var des=F.filter(function(r){ return D.nick && r.pend && r.desp===D.nick; }), co=des.filter(function(r){ return r.estado==='Observado'||r.estado==='Falta destino'; }), sd=des.filter(function(r){ return r.estado==='Sin despacho'; }), suyos=sd.concat(co);
+      av.despacho={total:sd.length, vencidos:suyos.filter(function(r){ return r.venc; }).length, hoy:suyos.filter(function(r){ return r.vence===HOY; }).length, corregir:co.length}; }
     parent.panelAvisos(av);
   }
   // Vistas del mismo expediente que siguen pendientes. El número se compara sin ceros a la izquierda, sin espacios y con el año completo; los incidentes (/1, /CA001) son aparte.
@@ -836,25 +836,25 @@ function vIngresos(R,P){
 function vDespacho(R,P,an){
   var c2=!an||an>=440, corto=!!an&&an<700;
   var per={};
-  function g(k){ return per[k]=per[k]||{k:k,asig:0,desp:0,plazo:0,dem:[],sin:0,falta:0,firma:0,obs:0,venc:0}; }
+  function g(k){ return per[k]=per[k]||{k:k,asig:0,desp:0,plazo:0,dem:[],pend:0,sin:0,falta:0,firma:0,obs:0,venc:0}; }
   R.forEach(function(r){ if(!r.desp) return; var o;
     if(en(r.ing,P)){ o=g(r.desp); o.asig++; }
     if(en(r.afirmar,P)){ o=g(r.desp); o.desp++; if(r.vence!=null && r.afirmar<=r.vence) o.plazo++; var dm=r.afirmar-r.ing; if(dm>=0&&dm<200) o.dem.push(dm); }
-    if(r.pend){ o=g(r.desp); if(r.estado==='Sin despacho')o.sin++; else if(r.estado==='Falta destino')o.falta++; else if(r.estado==='A la firma')o.firma++; else if(r.estado==='Observado')o.obs++; if(r.venc && r.estado==='Sin despacho') o.venc++; }
+    if(r.pend){ o=g(r.desp); if(r.estado==='Sin despacho')o.sin++; else if(r.estado==='Falta destino')o.falta++; else if(r.estado==='A la firma')o.firma++; else if(r.estado==='Observado')o.obs++; if(r.estado!=='A la firma'&&r.estado!=='Pase a mesa'){ o.pend++; if(r.venc) o.venc++; } }
   });
   var L=Object.keys(per).map(function(k){var o=per[k]; o.pp=pct(o.plazo,o.desp); o.dm=media(o.dem); return o;});
-  var o=st.ordD; L.sort(function(a,b){ var x=a[o.k],y=b[o.k]; if(typeof x==='string') return o.d*x.localeCompare(y,'es'); return o.d*((x==null?-1:x)-(y==null?-1:y)); });
+  var o=corto&&st.ordD.k==='sin'?{k:'pend',d:st.ordD.d}:st.ordD; L.sort(function(a,b){ var x=a[o.k],y=b[o.k]; if(typeof x==='string') return o.d*x.localeCompare(y,'es'); return o.d*((x==null?-1:x)-(y==null?-1:y)); });
   var maxA=Math.max.apply(null,L.map(function(o){return o.desp;}).concat([1]));
-  var tot=L.reduce(function(s,o){ s.asig+=o.asig; s.desp+=o.desp; s.plazo+=o.plazo; s.sin+=o.sin; s.falta+=o.falta; s.firma+=o.firma; s.obs+=o.obs; s.venc+=o.venc; s.dem=s.dem.concat(o.dem); return s; },{asig:0,desp:0,plazo:0,sin:0,falta:0,firma:0,obs:0,venc:0,dem:[]});
+  var tot=L.reduce(function(s,o){ s.asig+=o.asig; s.desp+=o.desp; s.plazo+=o.plazo; s.pend+=o.pend; s.sin+=o.sin; s.falta+=o.falta; s.firma+=o.firma; s.obs+=o.obs; s.venc+=o.venc; s.dem=s.dem.concat(o.dem); return s; },{asig:0,desp:0,plazo:0,pend:0,sin:0,falta:0,firma:0,obs:0,venc:0,dem:[]});
   function th(k,t,izq){ return '<th data-ord="D:'+k+'" class="'+(izq?'izq':'')+'">'+t+(o.k===k?' <span class="ord">'+(o.d>0?'▲':'▼')+'</span>':'')+'</th>'; }
-  var h='<div class="kpis">'+kpi('Despachados',nf(tot.desp),esc(P.t))+kpi('En plazo',pc(tot.plazo,tot.desp),'despachados antes de vencer','good')+kpi('Demora media',(media(tot.dem)==null?'—':String(media(tot.dem)).replace('.',','))+' d','ingreso → a la firma')+kpi('Pendientes de despacho',nf(tot.sin),'en total · '+nf(tot.venc)+' vencidos'+(tot.falta?' · además, '+nf(tot.falta)+' sin destino':''),'crit')+'</div>';
-  h+='<div class="card"><h3>Rendimiento por despachante</h3><div class="nota">'+(corto?'Pend. = sin despacho, total a la fecha. Desp. = despachados en el período.':'Asignados y despachados: dentro del período. Sin despacho, a la firma y observados: total pendiente a la fecha, sin importar el período. Falta destino: tiene fecha en "A firmar" pero no a quién se envió. Clic en un título para ordenar.')+(EN&&SECC==='despacho'?' Clic en un nombre: ver sus expedientes.':'')+'</div><div class="tabla-wrap"><table><thead><tr>'+
-    (corto ? th('k','Despachante',1)+th('sin','Pend.')+th('venc','Venc.')+(c2?th('falta','S/dest.')+th('obs','Obs.')+th('asig','Asig.'):'')+th('desp','Desp.')+(c2?th('pp','En plazo'):'')
-    : th('k','Despachante',1)+th('asig','Asignados')+th('desp','Despachados')+th('pp','En plazo')+th('dm','Demora media')+th('sin','Sin despacho')+th('venc','Vencidos')+th('falta','Falta destino')+th('firma','A la firma')+th('obs','Observados'))+'</tr></thead><tbody>'+
+  var h='<div class="kpis">'+kpi('Despachados',nf(tot.desp),esc(P.t))+kpi('En plazo',pc(tot.plazo,tot.desp),'despachados antes de vencer','good')+kpi('Demora media',(media(tot.dem)==null?'—':String(media(tot.dem)).replace('.',','))+' d','ingreso → a la firma')+kpi('Pendientes',nf(tot.pend),nf(tot.venc)+' vencidos · '+nf(tot.sin)+' sin despachar, '+nf(tot.obs)+' observados'+(tot.falta?', '+nf(tot.falta)+' sin destino':''),'crit')+'</div>';
+  h+='<div class="card"><h3>Rendimiento por despachante</h3><div class="nota">'+(corto?'Pend. = sin despachar, observados y sin destino, total a la fecha. Desp. = despachados en el período.':'Asignados y despachados: dentro del período. Pendientes: sin despacho, observados y falta destino, a la fecha y sin importar el período; los vencidos salen de ahí. Falta destino: tiene fecha en "A firmar" pero no a quién se envió. Clic en un título para ordenar.')+(EN&&SECC==='despacho'?' Clic en un nombre: ver sus expedientes.':'')+'</div><div class="tabla-wrap"><table><thead><tr>'+
+    (corto ? th('k','Despachante',1)+th('pend','Pend.')+th('venc','Venc.')+(c2?th('falta','S/dest.')+th('obs','Obs.')+th('asig','Asig.'):'')+th('desp','Desp.')+(c2?th('pp','En plazo'):'')
+    : th('k','Despachante',1)+th('asig','Asignados')+th('desp','Despachados')+th('pp','En plazo')+th('dm','Demora')+th('pend','Pendientes')+th('venc','Vencidos')+th('sin','Sin despacho')+th('obs','Observados')+th('falta','Falta destino')+th('firma','A la firma'))+'</tr></thead><tbody>'+
     L.map(function(o){
-      var plazo='<td>'+(o.pp==null?'—':'<span class="pill '+(o.pp>=90?'p-good':o.pp>=70?'p-warn':'p-crit')+'">'+String(o.pp).replace('.',',')+' %</span>')+'</td>', sin='<td>'+nf(o.sin)+'</td><td class="'+(o.venc?'num-crit':'')+'">'+nf(o.venc)+'</td>', falta='<td class="'+(o.falta?'num-crit':'')+'">'+nf(o.falta)+'</td>';
-      return '<tr'+filaRev(o.k)+'><td><b>'+nomRev(o.k)+'</b></td>'+(corto ? sin+(c2?falta+'<td>'+nf(o.obs)+'</td><td>'+nf(o.asig)+'</td>':'')+'<td>'+nf(o.desp)+'</td>'+(c2?plazo:'')
-        : '<td>'+nf(o.asig)+'</td><td>'+nf(o.desp)+'<span class="mb" style="width:'+Math.round(o.desp*80/maxA)+'px"></span></td>'+plazo+'<td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td>'+sin+falta+'<td>'+nf(o.firma)+'</td><td>'+nf(o.obs)+'</td>')+'</tr>'; }).join('')+
+      var plazo='<td>'+(o.pp==null?'—':'<span class="pill '+(o.pp>=90?'p-good':o.pp>=70?'p-warn':'p-crit')+'">'+String(o.pp).replace('.',',')+' %</span>')+'</td>', pend='<td><b>'+nf(o.pend)+'</b></td><td class="'+(o.venc?'num-crit':'')+'">'+nf(o.venc)+'</td>', falta='<td class="'+(o.falta?'num-crit':'')+'">'+nf(o.falta)+'</td>';
+      return '<tr'+filaRev(o.k)+'><td><b>'+nomRev(o.k)+'</b></td>'+(corto ? pend+(c2?falta+'<td>'+nf(o.obs)+'</td><td>'+nf(o.asig)+'</td>':'')+'<td>'+nf(o.desp)+'</td>'+(c2?plazo:'')
+        : '<td>'+nf(o.asig)+'</td><td>'+nf(o.desp)+'<span class="mb" style="width:'+Math.round(o.desp*44/maxA)+'px"></span></td>'+plazo+'<td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td>'+pend+'<td>'+nf(o.sin)+'</td><td>'+nf(o.obs)+'</td>'+falta+'<td>'+nf(o.firma)+'</td>')+'</tr>'; }).join('')+
     '</tbody></table></div></div>';
   h+='<div class="card" style="margin-top:14px"><h3>Asignados y despachados por día</h3><div class="nota"><b>12 (15)</b> = ese día le ingresaron 12 y despachó 15. Solo días hábiles; el color indica cuánto le ingresó.'+(an?' Con más ancho se ven más días.':'')+'</div>'+mapaCalor(R,P,function(r){return r.ing;},function(r){return r.desp;},function(r){return r.afirmar;},an?Math.max(2,Math.floor((an-90)/48)):0,['Le ingresaron','despachó'])+'</div>';
   return h;

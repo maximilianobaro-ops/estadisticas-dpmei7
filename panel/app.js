@@ -196,10 +196,10 @@ function avisoFirma() {
   var a = leidoD.firma; if (!permiso('firma') || !a || !a.total) return null;
   return { clase: a.vencidos || a.hoy ? 'ya' : 'prox', texto: a.total + ' a tu firma' + (a.vencidos ? ', ' + cuantos(a.vencidos, 'vencido') : a.hoy ? ', ' + cuantos(a.hoy, 'vence hoy', 'vencen hoy') : '') };
 }
-/** Aviso de Despacho: lo que tiene sin despachar quien ingresó y lo que le toca corregir (observados o sin destino). Lleno si algo venció, vence hoy o hay que corregirlo. */
+/** Aviso de Despacho: lo pendiente de quien ingresó (sin despachar, observados y sin destino), cuánto de eso es para corregir y cuánto venció. Lleno si algo venció, vence hoy o hay que corregirlo. */
 function avisoDespacho() {
   var a = leidoD.despacho; if (!permiso('despacho') || !a || !a.total && !a.corregir) return null;
-  return { clase: a.vencidos || a.hoy || a.corregir ? 'ya' : 'prox', texto: [a.total ? a.total + ' a despachar' : '', a.vencidos ? cuantos(a.vencidos, 'vencido') : a.hoy ? cuantos(a.hoy, 'vence hoy', 'vencen hoy') : '', a.corregir ? a.corregir + ' a corregir' : ''].filter(Boolean).join(', ') };
+  return { clase: a.vencidos || a.hoy || a.corregir ? 'ya' : 'prox', texto: [cuantos(a.total + a.corregir, 'pendiente'), a.corregir ? a.corregir + ' a corregir' : '', a.vencidos ? cuantos(a.vencidos, 'vencido') : a.hoy ? cuantos(a.hoy, 'vence hoy', 'vencen hoy') : ''].filter(Boolean).join(', ') };
 }
 /** La llama la página del marco cada vez que lee la lista o se marca algo: así las alertas no esperan. a: { firma, despacho }, solo lo que esa página conoce completo. */
 window.panelAvisos = function (a) { if (perfil) { pantallaD = Date.now(); Object.keys(a).forEach(function (k) { leidoD[k] = a[k]; }); if (a.firma && a.despacho) pedidoD = pantallaD; avisos(); } };
@@ -272,7 +272,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=68"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=69"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
