@@ -145,6 +145,7 @@ tr:hover td{background:rgba(37,125,224,.05)}
 td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align:left}.pjn{display:inline-block;color:var(--s1);padding:4px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.pjn:hover{background:var(--h1)}td.c-pjn{white-space:nowrap}.firmar{border:0;background:none;color:var(--good-ink);cursor:pointer;padding:3px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.firmar:hover{background:var(--good-bg)}.con-ic{display:flex;align-items:center;justify-content:space-between;gap:4px}.firmar.observado{color:var(--warn-ink)}.firmar.observado:hover{background:var(--warn-bg)}.firmar.des{color:var(--ink2)}.firmar.des:hover{background:var(--line2)}
 .varias{width:min(460px,calc(100vw - 24px));padding:20px 22px;border:1px solid var(--line2);border-radius:14px;background:var(--card);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.35)}.varias::backdrop{background:rgba(0,0,0,.45)}.varias h3{margin:0 0 4px;font-size:17px}.varias ul{list-style:none;margin:12px 0;padding:0;border-top:1px solid var(--line2)}.varias li{padding:9px 0;border-bottom:1px solid var(--line2);font-size:13.5px}.varias li small{color:var(--ink2)}.varias p{margin:0 0 12px;color:var(--ink2);font-size:13px}.varias .pie-v{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}.varias .pie-v button{height:38px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}.varias .pie-v .si{background:var(--navy);border-color:var(--s1);color:#fff}
 .enviar{border:1px solid var(--good-ink);background:none;color:var(--good-ink);border-radius:7px;padding:2px 9px;margin:-3px 0;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}.enviar:hover{background:var(--good-bg)}
+.dictamen{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--s1);background:none;color:var(--s1);border-radius:7px;padding:2px 8px;margin:-3px 0;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}.dictamen:hover{background:var(--h1)}.dictamen:disabled{opacity:.4;cursor:progress}.dictamen.girando{opacity:1;position:relative;color:transparent!important}.dictamen.girando::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid var(--gold);border-top-color:transparent;border-radius:50%;animation:gira .8s linear infinite}.botones{display:inline-flex;gap:6px}table.lc .dictamen{padding:4px 5px}
 .a-quien{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.a-quien button{min-height:46px;padding:5px 6px;border:1px solid var(--ink3);border-radius:9px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}.a-quien button:hover{background:var(--h1)}.a-quien .hab{border-color:var(--s1);background:var(--info-bg)}.a-quien small{display:block;font-size:11px;font-weight:400;color:var(--ink2)}.a-quien .lic{color:var(--warn-ink)}.juntas{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px}
 .lp tr.guardando,.lp tr.guardando td,.lp tr.guardando:hover td{background:var(--sel)!important}tr.guardando td:first-child{box-shadow:inset 4px 0 0 var(--gold)}.firmando{cursor:progress}.firmando .firmar:not(.girando),.firmando .enviar:not(.girando){opacity:.3;pointer-events:none}
 .firmar.girando,.enviar.girando{opacity:1;position:relative}.firmar.girando svg{visibility:hidden}.enviar.girando{color:transparent!important}.firmar.girando::after,.enviar.girando::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid var(--gold);border-top-color:transparent;border-radius:50%;animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
@@ -236,7 +237,7 @@ html,body{overflow-x:hidden}
   table:not(.lp):not(.hm) td:first-child,table:not(.lp):not(.hm) th:first-child{position:sticky;left:0;background:var(--card);z-index:1}
   .hm td.nom{position:sticky;left:0;background:var(--card);z-index:1}
   table.lp thead{display:none}
-  table.lp td.c-pjn{grid-column:3;grid-row:5;justify-self:end;width:auto}.pjn,.lp .firmar{padding:8px;margin:-6px 0}.lp .con-ic{justify-content:flex-start}.lp .enviar{padding:7px 14px}
+  table.lp td.c-pjn{grid-column:3;grid-row:5;justify-self:end;width:auto}.pjn,.lp .firmar{padding:8px;margin:-6px 0}.lp .con-ic{justify-content:flex-start}.lp .enviar,.lp .dictamen{padding:7px 14px}
   table.lp td.c-afi{grid-column:1/3;grid-row:5;color:var(--ink2);font-size:12px}
   table.lp td.c-afi::before{content:"A la firma "}
   .copiar{padding:7px 9px}
@@ -283,7 +284,7 @@ html,body{overflow-x:hidden}
 @media print{
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   html,body{overflow:visible}body{background:#fff}
-  .en-panel .tabs,.en-panel .filtros,.chips,.mas,.copiar,.c-pjn,.firmar,.enviar,.tip,.varias,.nota-firma,.al-final,.pie,.ord{display:none!important}
+  .en-panel .tabs,.en-panel .filtros,.chips,.mas,.copiar,.c-pjn,.firmar,.enviar,.dictamen,.tip,.varias,.nota-firma,.al-final,.pie,.ord{display:none!important}
   .en-panel .cuerpo{padding:0}.card{box-shadow:none;border:1px solid var(--line);break-inside:avoid}.card:has(table.lp){border:0;padding:0;break-inside:auto}.tabla-wrap{overflow:visible}
   #hoja{display:flex;align-items:center;gap:12px;border-bottom:2px solid #c9a227;padding-bottom:8px;margin-bottom:12px}#hoja img{width:42px;height:42px}#hoja div{flex:1}#hoja span,#hoja small,#hoja p{color:var(--ink2);font-size:11.5px;margin:0}#hoja h1{font-size:19px;margin:0}
   thead{display:table-header-group}tr{break-inside:avoid}th{position:static}table.lp th,table.lp td{padding:5px 6px;font-size:11.5px}table.lp td.car{min-width:0;max-width:none;width:45%}
@@ -988,6 +989,20 @@ function botonEnviar(r){
   if((D.enviar||{})[r.i]&&(D.enviarA||[]).length) return '<button type="button" class="enviar" data-enviar="'+r.i+'" title="'+(r.obs?'Ya corregido: volver a pasarlo'+(r.destino?' a '+esc(r.destino):''):r.destino?'Pasarlo a '+esc(r.destino):'Elegir a quién pasarlo')+'" aria-label="A firmar '+esc(r.nro)+'">A firmar</button>';
   return (D.retirar||{})[r.i] ? '<button type="button" class="firmar des" data-retirar="'+r.i+'" title="Deshacer: vuelve a quedar como estaba" aria-label="Deshacer '+esc(r.nro)+'">'+IC_DESHACER+'</button>' : '';
 }
+/* Dictamen: el Word con el membrete, los autos, el juzgado, la fecha y la firma. No cambia nada en la planilla. */
+function botonDictamen(r,corto){
+  if(SECC!=='despacho'||!EN||!(D.enviar||{})[r.i]||!parent.panelDictamen) return '';
+  return '<button type="button" class="dictamen" data-dictamen="'+r.i+'" title="Crear el dictamen en Word" aria-label="Crear el dictamen de '+esc(r.nro)+'">'+IC_WORD+(corto?'':'Dictamen')+'</button>';
+}
+var CREANDO=false;
+function crearDictamen(i){
+  var r=F[i], x=(D.enviar||{})[i]; if(!r||!x||CREANDO) return; CREANDO=true;
+  function marcar(si){ document.querySelectorAll('[data-dictamen]').forEach(function(b){ b.disabled=si; b.classList.toggle('girando',si&&+b.dataset.dictamen===i); }); }
+  marcar(true); notaFirma('Creando el dictamen de '+esc(r.nro)+'…');
+  parent.panelDictamen({fila:x[0],clave:x[1]}).then(function(d){
+    notaFirma('Dictamen de '+esc(r.nro)+' descargado.'+((d.avisos||[]).length?' Ojo: '+esc(d.avisos.join('; '))+'.':' Abrilo desde las descargas del navegador.'));
+  }).catch(function(e){ if(e.reingresar) return; notaFirma(esc(e.message)); if(e.conflicto) pedirDatos(true); }).then(function(){ CREANDO=false; marcar(false); });
+}
 /** Pregunta a quién. Si el mismo despachante tiene otras vistas del expediente sin enviar, ofrece pasarlas juntas. */
 function pedirEnvio(i){
   var r=F[i]; if(!r||FIRMANDO||!D.enviar[i]) return;
@@ -1036,6 +1051,7 @@ function guardandoFila(bs){
   bs.forEach(function(b){ b.classList.add('girando'); var f=b.closest('tr'); if(f) f.classList.add('guardando'); });
 }
 function finGuardar(){ FIRMANDO=false; document.body.classList.remove('firmando'); document.querySelectorAll('tr.guardando').forEach(function(f){ f.classList.remove('guardando'); f.querySelectorAll('.girando').forEach(function(b){ b.classList.remove('girando'); }); }); }
+function juntos(a,b){ return a&&b?'<span class="botones">'+a+b+'</span>':a||b; }
 function conBoton(t,b){ return b && !t ? b : b ? '<span class="con-ic"><span>'+t+'</span>'+b+'</span>' : t; }
 var FIRMANDO=false;
 /** Si el expediente tiene otras vistas que también puede marcar, pregunta antes: todas o solo esa. */
@@ -1088,6 +1104,7 @@ $('notaFirma').addEventListener('click',function(e){ var b=e.target.closest('[da
 var IC_FIRMAR='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"></path><path d="M5 16l1-4L16.5 1.8l3 3L9 15z" transform="translate(0 .7)"></path></svg>',
   IC_OBSERVAR='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12h-9l-5 4v-4H4zM12 7.2v3.4M12 13v.1"></path></svg>',
   IC_DESHACER='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"></path></svg>';
+var IC_WORD='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h4"></path></svg>';
 var IC_PJN='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg>';
 var IC_COPIAR='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg>',
     IC_LISTO='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
@@ -1129,7 +1146,7 @@ function vPendientes(R,P,an){
         '<td class="car">'+esc(r.car)+(util?marcaVistas(r):'')+'</td><td class="izq c-des">'+(espera?conBoton(esc(r.desp),botonFirma(r,'observado')):esc(r.desp))+'</td>'+fecha(r.vence,'c-ven')+
         '<td class="c-atr">'+(r.venc?'<span class="pill p-crit">! '+r.atraso+' d</span>':'<span class="pill p-good">en plazo</span>')+'</td>'+
         (vEst?'<td class="izq c-est"><span class="pill '+cls+'">'+esc(r.estado)+'</span></td>':'')+
-        '<td class="izq c-rev">'+conBoton(esc(r.destino||r.rev)+(r.revPrevisto&&r.rev?' <span style="color:var(--ink3)">(previsto)</span>':''),espera?botonFirma(r,'firmado'):botonEnviar(r))+'</td>'+
+        '<td class="izq c-rev">'+conBoton(esc(r.destino||r.rev)+(r.revPrevisto&&r.rev?' <span style="color:var(--ink3)">(previsto)</span>':''),espera?botonFirma(r,'firmado'):juntos(botonDictamen(r,ch),botonEnviar(r)))+'</td>'+
         (espera?fecha(r.afirmar,'c-afi'):'')+(vEsp?'<td class="c-ing">'+(r.espera==null?'—':r.espera+' d')+'</td>':'')+'</tr>';
     }).join('')+'</tbody></table></div>';
   if(L.length>st.limite) h+='<button class="btn mas" id="mas" type="button">Mostrar más ('+nf(L.length-st.limite)+' restantes)</button>';
@@ -1230,6 +1247,7 @@ $('cuerpo').addEventListener('click',function(e){
   var bv=e.target.closest('[data-vistas]'); if(bv){ st.buscar=st.buscar===bv.dataset.vistas?'':bv.dataset.vistas; st.estado=st.buscar?'todos':EN.estado; st.limite=200; render(); return; }
   var bf=e.target.closest('[data-firmar]'); if(bf){ pedirFirma(+bf.dataset.firmar,bf.dataset.marca); return; }
   var be=e.target.closest('[data-enviar]'); if(be){ pedirEnvio(+be.dataset.enviar); return; }
+  var bd=e.target.closest('[data-dictamen]'); if(bd){ crearDictamen(+bd.dataset.dictamen); return; }
   var br=e.target.closest('[data-retirar]'); if(br){ enviarA([+br.dataset.retirar]); return; }
   var bc=e.target.closest('[data-copiar]'); if(bc){ copiar(bc); return; }
   var fr=e.target.closest('[data-rev]');
