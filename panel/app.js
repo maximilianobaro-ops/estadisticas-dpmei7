@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=86"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=87"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1738,9 +1738,9 @@ function vistaTextoB(l) {
   return cursivaB(l.map(function (q) { return '<p' + (q.sangria ? ' class="sangria"' : '') + '>' + q.p.map(parte).join('') + '</p>'; }).join(''));
 }
 /** Pone en cursiva lo que va entre comillas, sin tocar las etiquetas. Una comilla que no cierra se deja como está: no arrastra la cursiva al resto. */
-function cursivaB(html) {
+function cursivaB(html, fin) { // fin: con qué etiqueta termina cada párrafo
   var hondo = 0, recta = false; // hondo: comillas abiertas, por si hay unas dentro de otras
-  function resto(i) { return html.slice(i).replace(/<[^>]*>/g, function (e) { return e === '</p>' ? '\n' : ''; }); }
+  function resto(i) { return html.slice(i).replace(/<[^>]*>/g, function (e) { return e === (fin || '</p>') ? '\n' : ''; }); }
   function son(t, re) { return (t.match(re) || []).length; }
   return html.replace(/<[^>]*>|[“«]|[”»]|&quot;|[^<“”«»&]+|&/g, function (t, i) {
     if (t.charAt(0) === '<') return t;
@@ -1759,11 +1759,23 @@ function llamadaB(id, hueco) {
   var f = falloB(id), de = f ? [f['Tribunal o autor'], f['Título']].filter(Boolean).join(', ') : id;
   return '<span class="llamada-b' + (hueco ? ' no' : f && f['Verificó'] ? ' ok' : '') + '" role="button" tabindex="0" data-cita="' + id + '" aria-label="' + esc((hueco || 'Cita' + (f && f['Verificó'] ? ' verificada' : ' sin verificar')) + ': ' + de) + '">' + (hueco || 'cita') + '</span>';
 }
-/** Para pegar: solo el texto, así toma el formato del dictamen en cualquier programa. Lo que falta completar va entre corchetes y la sangría, como tabulación. */
-function paraPegarB(l) {
-  return l.map(function (q) { return (q.sangria ? '\t' : '') + q.p.map(function (y) { return y.tipo === 'nota' ? '[1]' : y.tipo === 'falta' ? '[' + y.t + ']' : y.t; }).join(''); }).join('\n');
+/** Para pegar: el texto, y si hay comillas también una versión con cursiva y el formato de los dictámenes (Arial 12, justificado, interlineado 1,5, sangría de 3 cm): sin indicarlo, LibreOffice pone otra letra desde el segundo párrafo. Con <div> no agrega espacio entre párrafos. Lo que falta completar va entre corchetes. */
+function paraPegarB(l, nota) { // la nota al pie va en 10 y sin interlineado
+  function renglon(q) { return q.p.map(function (y) { return y.tipo === 'nota' ? '[1]' : y.tipo === 'falta' ? '[' + y.t + ']' : y.t; }).join(''); }
+  var html = cursivaB(l.map(function (q) { return '<div style="margin:0;text-align:justify;line-height:' + (nota ? '100%' : '150%') + (q.sangria ? ';text-indent:3cm' : '') + '"><span style="font-family:Arial;font-size:' + (nota ? 10 : 12) + 'pt">' + esc(renglon(q)) + '</span></div>'; }).join(''), '</div>').replace(/<\/i><i>/g, '');
+  return { texto: l.map(function (q) { return (q.sangria ? '\t' : '') + renglon(q); }).join('\n'), html: /<i>/.test(html) ? html : '' };
 }
-function copiarB(l, ok) { copiarA(paraPegarB(l), ok); }
+/** Con el evento de copiar y no con navigator.clipboard.write, que le agrega letra y tamaño a lo copiado. */
+function copiarB(l, ok, nota) {
+  var c = paraPegarB(l, nota), listo = false;
+  function poner(e) { e.preventDefault(); e.stopImmediatePropagation(); e.clipboardData.setData('text/html', '<meta charset="utf-8">' + c.html); e.clipboardData.setData('text/plain', c.texto); listo = true; }
+  if (c.html) {
+    document.addEventListener('copy', poner, true);
+    try { document.execCommand('copy'); } catch (e) { /* sigue abajo */ }
+    document.removeEventListener('copy', poner, true);
+  }
+  if (listo) avisar(ok); else copiarA(c.texto, ok);
+}
 var rehacerB = function () {}; // vuelve a dibujar el texto del modelo abierto
 function detalleB() {
   var o = elegidoB(), mod = bib.solapa === 'modelos', z = $('detalleB');
@@ -1800,7 +1812,7 @@ function detalleB() {
     var n = faltanB(o).length, sin = citasB(o).filter(function (id) { var f = falloB(id); return f && f.Estado !== 'Archivado' && !f['Verificó'] && !(sinCitaB[o.ID] || {})[id]; }).length;
     copiarB(parrafosModeloB(o), 'Copiado.' + (n ? ' Falta' + (n > 1 ? 'n ' : ' ') + cuantos(n, 'dato') + ', entre corchetes.' : '') + (sin ? ' ' + cuantos(sin, 'cita') + ' sin verificar.' : ''));
   };
-  if ($('notaB')) $('notaB').onclick = function () { copiarB([{ p: [{ t: o['Nota al pie'], tipo: '' }] }], 'Nota copiada. Insertá la nota al pie y pegala ahí.'); };
+  if ($('notaB')) $('notaB').onclick = function () { copiarB([{ p: [{ t: o['Nota al pie'], tipo: '' }] }], 'Nota copiada. Insertá la nota al pie y pegala ahí.', true); };
   rehacerB();
 }
 function faltanB(o) { var l = llenadoB[o.ID] || {}; return camposB(o.Texto).filter(function (c) { return !(l[c] || '').trim(); }); }
