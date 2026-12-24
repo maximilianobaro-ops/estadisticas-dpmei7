@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=84"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=85"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1650,7 +1650,8 @@ function listaB() {
     if (bib.estado === 'Propuesto' && o.Estado !== 'Propuesto') return false;
     if (bib.estado === 'sin' && !mod && o['Verificó']) return false;
     if (!pal.length) return true;
-    var t = norm((mod ? ['Título', 'Rama', 'Categoría', 'Texto'] : ['Tipo', 'Título', 'Tribunal o autor', 'Fecha', 'Cita', 'Temas', 'Qué dice', 'Párrafo para citar']).map(function (c) { return o[c]; }).join(' '));
+    var t = norm((mod ? ['Título', 'Rama', 'Categoría', 'Texto', 'Nota al pie'] : ['Tipo', 'Título', 'Tribunal o autor', 'Fecha', 'Cita', 'Temas', 'Qué dice', 'Párrafo para citar']).map(function (c) { return o[c]; })
+      .concat(mod ? citasB(o).map(function (id) { return (falloB(id) || {})['Párrafo para citar']; }) : []).join(' ')); // en un modelo, también lo que se lee de sus citas
     return pal.every(function (p) { return t.indexOf(p) >= 0; });
   }).sort(function (a, c) { var x = ramasB(a), y = ramasB(c); return x[0].localeCompare(y[0], 'es') || (x[1] || '').localeCompare(y[1] || '', 'es') || a['Título'].localeCompare(c['Título'], 'es'); });
 }
