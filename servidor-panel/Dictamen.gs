@@ -11,10 +11,10 @@ var MESES_DIC = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
 /** Cómo se anota el juzgado en la planilla: "83" es civil; "T73", del trabajo; "C58", comercial; "CC3", civil y comercial federal. */
 var FUEROS_DIC = [[/^(\d+)$/, 'CIV', 'JUZGADO CIVIL '], [/^t\s*(\d+)$/i, 'CNT', 'JUZGADO DEL TRABAJO '], [/^c(?:om)?\s*(\d+)$/i, 'COM', 'JUZGADO COMERCIAL '], [/^cc[f]?\s*(\d+)$/i, 'CCF', 'JUZGADO CIVIL Y COMERCIAL FEDERAL ']];
 
-/** b: { fila, clave }. Cada uno, solo de lo que despacha. Devuelve { nombre, tipo, datos (base64), avisos }. */
+/** b: { fila, clave }. De lo que despacha cada uno o, si ve todo Despacho, de cualquiera; las iniciales son de quien lo crea. Devuelve { nombre, tipo, datos (base64), avisos }. */
 function crearDictamen_(ctx, b) {
   var id = ingresosId_(), f = buscarFila_(id, Math.floor(+b.fila) || 0, String(b.clave || '')).f;
-  if (!ctx.persona['Nick Despacho'] || texto_(f[4]) !== ctx.persona['Nick Despacho']) throw aviso_('Ese expediente no está a tu nombre.', { conflicto: true });
+  if (!dictaminable_(ctx, f)) throw aviso_(sinEnviar_(f) ? 'Ese expediente no está a tu nombre.' : 'Ese expediente ya se pasó a la firma.', { conflicto: true });
   var hoja = Sheets.Spreadsheets.Values.get(padronId_(), "'Dictamen'!A2:B").values || [], avisos = [];
   function dato(k) { return texto_((hoja.filter(function (x) { return texto_(x[0]).toUpperCase() === k.toUpperCase(); })[0] || [])[1]); }
   var car = caratulaEntera_(id, f[2], limpiarCaratula_(f[3])), d = datosDictamen_(f[1], f[2], car, new Date());
