@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=89"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=90"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -289,6 +289,8 @@ window.panelAudiencias = function () { return pedir('audienciasNumeros', {}); };
 window.panelFirmar = function (x, texto) { tocado = null; return pedir('firmar', x, texto); };
 /** Pasa un expediente a la firma, o lo deshace. */
 window.panelEnviar = function (x, texto) { tocado = null; return pedir('enviar', x, texto); };
+/** Crea el Word del dictamen y lo descarga. Una página no puede abrir Word: se abre solo si en Chrome se marcó "Abrir siempre archivos de este tipo". */
+window.panelDictamen = function (x) { return pedir('dictamen', x).then(function (d) { bajarArchivo(d); return d; }); };
 /** Si esa persona está hoy de licencia, hasta cuándo ("" = hasta nuevo aviso); si no, null. */
 window.panelDeLicencia = function (alias) {
   var hoy = hoyIso(), l = (perfil && perfil.licencias || []).filter(function (x) { return x.alias === alias && x.Desde <= hoy && (!x.Hasta || x.Hasta >= hoy); })[0];
@@ -360,7 +362,7 @@ function filasPersonas() {
   $('tablaU').querySelectorAll('.lnk').forEach(function (b) { b.onclick = function () { ficha(datosU.personas.filter(function (p) { return p.ID === b.dataset.id; })[0]); }; });
 }
 function ficha(p) {
-  var campos = [['Apellido'], ['Nombres'], ['Alias'], ['Estado'], ['Cargo', 1], ['Roles', 1], ['Cuenta de Google', 1, 'email'], ['Correo MPD', 1, 'email'], ['Nick Despacho'], ['Nick Firma'], ['Va a audiencias', 1], ['A confirmar', 1]];
+  var campos = [['Apellido'], ['Nombres'], ['Alias'], ['Estado'], ['Cargo', 1], ['Roles', 1], ['Cuenta de Google', 1, 'email'], ['Correo MPD', 1, 'email'], ['Nick Despacho'], ['Nick Firma'], ['Iniciales'], ['Va a audiencias', 1], ['A confirmar', 1]];
   var v = p || { Estado: 'Activo' };
   abrirCapa('<form class="ficha" role="dialog" aria-label="Datos de la persona" novalidate><h2>' + (p ? esc(p.Nombres + ' ' + p.Apellido) : 'Agregar persona') + '</h2><div class="campos">' +
     campos.map(function (c) {
@@ -1829,17 +1831,21 @@ function verificadoB(f) { return f['Verificó'] ? '<span class="pill good">Verif
 var ACEPTA_B = '.pdf,.doc,.docx,.odt';
 function malArchivoB(x) { return !/\.(pdf|docx?|odt)$/i.test(x.name) ? '"' + x.name + '" no es PDF ni Word.' : x.size > MAX_FICHA ? '"' + x.name + '" pesa más de 25 MB.' : !x.size ? '"' + x.name + '" está vacío.' : ''; }
 function adjuntarB(id, x) { return enBase64(x).then(function (t) { return cambiarB('bibliotecaArchivo', { hoja: 'fallos', id: id, nombre: x.name, datos: t }, 'Texto completo guardado.'); }); }
+/** d: { nombre, tipo, datos (base64) }. Lo muestra en la ventana w, si hay; si no, lo descarga. */
+function bajarArchivo(d, w) {
+  var c = atob(d.datos), u = new Uint8Array(c.length); for (var i = 0; i < c.length; i++) u[i] = c.charCodeAt(i);
+  var url = URL.createObjectURL(new Blob([u], { type: d.tipo }));
+  if (w && !w.closed) w.location.replace(url);
+  else { var a = document.createElement('a'); a.href = url; a.download = d.nombre; document.body.appendChild(a); a.click(); a.remove(); }
+  setTimeout(function () { URL.revokeObjectURL(url); }, 600000);
+}
 /** Abre el fallo completo: el PDF, en otra pestaña; en el celular y con Word, se descarga. La pestaña se abre antes de pedirlo para que el navegador no la bloquee. */
 function abrirArchivoB(id, b) {
   var f = falloB(id), pdf = /\.pdf$/i.test(f.Archivo) && matchMedia('(pointer:fine)').matches, w = pdf ? window.open('', '_blank') : null, t = b.textContent;
   if (w) { w.document.title = f['Título']; w.document.body.textContent = 'Abriendo el archivo…'; }
   b.disabled = true; b.textContent = 'Abriendo…';
   pedir('bibliotecaAbrir', { id: id }).then(function (d) {
-    var c = atob(d.datos), u = new Uint8Array(c.length); for (var i = 0; i < c.length; i++) u[i] = c.charCodeAt(i);
-    var url = URL.createObjectURL(new Blob([u], { type: d.tipo }));
-    if (w && !w.closed) w.location.replace(url);
-    else { var a = document.createElement('a'); a.href = url; a.download = d.nombre; document.body.appendChild(a); a.click(); a.remove(); }
-    setTimeout(function () { URL.revokeObjectURL(url); }, 600000);
+    bajarArchivo(d, w);
   }).catch(function (e) { if (w) w.close(); if (!e.reingresar) avisar(e.message); }).then(function () { b.disabled = false; b.textContent = t; });
 }
 function cuerpoFalloB(o) {
