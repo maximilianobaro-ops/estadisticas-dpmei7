@@ -13,7 +13,8 @@
     [/C\.?\s?D\.?\s?N\b(?!\.?\s?N)\.?|Convenci[óo]n\s+(?:Internacional\s+)?(?:sobre|de)\s+los\s+Derechos\s+del?\s+(?:los\s+)?Ni[ñn]os?/iy, 'L23849'],
     [/C\.?\s?A\.?\s?D\.?\s?H\b\.?|Convenci[óo]n\s+Americana(?:\s+(?:sobre|de)\s+(?:los\s+)?Derechos\s+Humanos)?|Pacto\s+de\s+San\s+Jos[ée](?:\s+de\s+Costa\s+Rica)?/iy, 'L23054'],
     [/C\.?\s?N\b\.?(?![.\wáéíóú])|Constituci[óo]n\s+(?:Nacional|de\s+la\s+Naci[óo]n(?:\s+Argentina)?)/y, 'CN'],
-    [/Ley\s+(?:Nacional\s+)?de\s+Salud\s+Mental/iy, 'L26657']
+    [/Ley\s+(?:Nacional\s+)?de\s+Salud\s+Mental/iy, 'L26657'],
+    [/C[óo]digo\s+(?:Nacional\s+)?Electoral(?:\s+Nacional)?/iy, 'L19945']
   ];
   var LEY = /ley(?:\s+nacional)?\s+(?:n(?:ro)?[°º.]*\s*)?(\d{1,2}[.,]?\d{3})(?!\d|\s?\/\s?\d)/iy, DECRETO = /(?:decreto(?:\s+reglamentario)?|dec(?:r?\.|to\.?))\s+(?:n(?:ro)?[°º.]*\s*)?(\d{1,3}(?:\.\d{3})+|\d{1,6})\s?\/\s?(\d{4}|\d\d)(?!\d)/iy;
   var MISMO = /(?:citad[oa]|mencionad[oa]|dicho|referid[oa]|mism[oa])\s+(?:c[óo]digo|ley|cuerpo\s+(?:legal|normativo))/iy;
@@ -71,7 +72,7 @@
     }
     return r;
   }
-  var NOMBRES = { L26994: 'Código Civil y Comercial', CPCCN: 'Código Procesal Civil y Comercial', CP: 'Código Penal', CN: 'Constitución Nacional', L23849: 'Convención sobre los Derechos del Niño', L23054: 'Convención Americana sobre Derechos Humanos', L26378: 'Convención sobre los Derechos de las Personas con Discapacidad', L26061: 'Ley 26.061, de Protección Integral', L27149: 'Ley 27.149, del Ministerio Público de la Defensa', L26657: 'Ley 26.657, de Salud Mental', L26485: 'Ley 26.485, de Protección Integral a las Mujeres', L24417: 'Ley 24.417, de Violencia Familiar' };
+  var NOMBRES = { L26994: 'Código Civil y Comercial', CPCCN: 'Código Procesal Civil y Comercial', CP: 'Código Penal', CN: 'Constitución Nacional', L23849: 'Convención sobre los Derechos del Niño', L23054: 'Convención Americana sobre Derechos Humanos', L26378: 'Convención sobre los Derechos de las Personas con Discapacidad', L19945: 'Código Electoral Nacional', L26061: 'Ley 26.061, de Protección Integral', L27149: 'Ley 27.149, del Ministerio Público de la Defensa', L26657: 'Ley 26.657, de Salud Mental', L26485: 'Ley 26.485, de Protección Integral a las Mujeres', L24417: 'Ley 24.417, de Violencia Familiar' };
   function nombreNorma(n) { return NOMBRES[n] || (n[0] === 'L' ? 'Ley ' + n.slice(1).replace(/(\d)(\d{3})$/, '$1.$2') : 'Decreto ' + n.slice(1)); }
   window.NORMAS = { en: normasEn, nombre: nombreNorma };
 })();
