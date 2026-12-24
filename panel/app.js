@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=76"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=77"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1728,23 +1728,11 @@ function parrafosModeloB(o) {
 function vistaTextoB(l) {
   return l.map(function (q) { return '<p' + (q.sangria ? ' class="sangria"' : '') + '>' + q.p.map(function (y) { return y.tipo === 'nota' ? '<sup>1</sup>' : y.tipo ? '<span class="t-' + y.tipo + '">' + esc(y.t) + '</span>' : esc(y.t); }).join('') + '</p>'; }).join('');
 }
-/** Para pegar: sin tipo ni tamaño de letra, así toma los del dictamen. Lo que falta completar va en amarillo. */
+/** Para pegar: solo el texto, así toma el formato del dictamen en cualquier programa. Lo que falta completar va entre corchetes y la sangría, como tabulación. */
 function paraPegarB(l) {
-  return {
-    html: l.map(function (q) {
-      return '<p class="MsoNormal" style="margin:0;text-align:justify' + (q.sangria ? ';text-indent:1.25cm' : '') + '">' + q.p.map(function (y) { return y.tipo === 'nota' ? '<sup>1</sup>' : y.tipo === 'falta' ? '<span style="background:yellow;background-color:#ffff00">[' + esc(y.t) + ']</span>' : esc(y.t); }).join('') + '</p>';
-    }).join('\n'),
-    texto: l.map(function (q) { return (q.sangria ? '\t' : '') + q.p.map(function (y) { return y.tipo === 'nota' ? '[1]' : y.tipo === 'falta' ? '[' + y.t + ']' : y.t; }).join(''); }).join('\n')
-  };
+  return l.map(function (q) { return (q.sangria ? '\t' : '') + q.p.map(function (y) { return y.tipo === 'nota' ? '[1]' : y.tipo === 'falta' ? '[' + y.t + ']' : y.t; }).join(''); }).join('\n');
 }
-function copiarB(l, ok) {
-  var c = paraPegarB(l), listo = false;
-  function poner(e) { e.preventDefault(); e.stopImmediatePropagation(); e.clipboardData.setData('text/html', '<meta charset="utf-8">' + c.html); e.clipboardData.setData('text/plain', c.texto); listo = true; }
-  document.addEventListener('copy', poner, true);
-  try { document.execCommand('copy'); } catch (e) { /* sigue abajo */ }
-  document.removeEventListener('copy', poner, true);
-  if (listo) avisar(ok); else copiarA(c.texto, ok);
-}
+function copiarB(l, ok) { copiarA(paraPegarB(l), ok); }
 function detalleB() {
   var o = elegidoB(), mod = bib.solapa === 'modelos', z = $('detalleB');
   if (!o) { z.innerHTML = '<div class="vacio"><b>' + (mod ? 'Elegí un modelo' : 'Elegí un fallo o una obra') + '</b><p>' + (mod ? 'Vas a poder completar los datos, elegir las citas y copiarlo para pegar en el dictamen.' : 'Vas a ver qué dice, el párrafo para citar y qué modelos lo usan.') + '</p></div>'; return; }
@@ -1774,7 +1762,7 @@ function detalleB() {
   if ($('vaciarB')) $('vaciarB').onclick = function () { delete llenadoB[o.ID]; detalleB(); };
   $('copiarB').onclick = function () {
     var n = faltanB(o).length, sin = citasB(o).filter(function (id) { var f = falloB(id); return f && f.Estado !== 'Archivado' && !f['Verificó'] && !(sinCitaB[o.ID] || {})[id]; }).length;
-    copiarB(parrafosModeloB(o), 'Copiado.' + (n ? ' Falta' + (n > 1 ? 'n ' : ' ') + cuantos(n, 'dato') + ', en amarillo.' : '') + (sin ? ' ' + cuantos(sin, 'cita') + ' sin verificar.' : ''));
+    copiarB(parrafosModeloB(o), 'Copiado.' + (n ? ' Falta' + (n > 1 ? 'n ' : ' ') + cuantos(n, 'dato') + ', entre corchetes.' : '') + (sin ? ' ' + cuantos(sin, 'cita') + ' sin verificar.' : ''));
   };
   if ($('notaB')) $('notaB').onclick = function () { copiarB([{ p: [{ t: o['Nota al pie'], tipo: '' }] }], 'Nota copiada. Insertá la nota al pie y pegala ahí.'); };
   rehacer();
