@@ -149,6 +149,7 @@ td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align
 .lp tr.guardando,.lp tr.guardando td,.lp tr.guardando:hover td{background:var(--sel)!important}tr.guardando td:first-child{box-shadow:inset 4px 0 0 var(--gold)}.firmando{cursor:progress}.firmando .firmar:not(.girando),.firmando .enviar:not(.girando){opacity:.3;pointer-events:none}
 .firmar.girando,.enviar.girando{opacity:1;position:relative}.firmar.girando svg{visibility:hidden}.enviar.girando{color:transparent!important}.firmar.girando::after,.enviar.girando::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid var(--gold);border-top-color:transparent;border-radius:50%;animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
 .al-final{position:fixed;z-index:15;right:18px;bottom:18px;width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid var(--gold);background:var(--navy);color:#fff;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.3)}.al-final[hidden]{display:none}.al-final:hover{background:var(--navy2)}.al-final:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.al-final.sube svg{transform:rotate(180deg)}
+.fx[hidden]{display:none!important}.como{font-size:12px;color:var(--ink2);margin:0 0 10px}.como summary{cursor:pointer;color:var(--s1)}.como p{margin:6px 0 0;line-height:1.5}.como b{color:var(--ink)}
 .por-rev th,.por-rev td{padding-left:6px;padding-right:6px}.por-rev th{letter-spacing:0}.por-rev .gr{text-align:center;border-left:1px solid var(--line)}.por-rev tr:nth-child(2) th:nth-child(odd):not(:last-child),.por-rev td:nth-child(2),.por-rev .ini{border-left:1px solid var(--line)}.por-rev .sd{color:var(--ink2);white-space:normal}@media (max-width:700px){.por-rev th,.por-rev td{padding-left:3px;padding-right:3px;font-size:12px}.por-rev th{font-size:9.5px}}
 .nota-firma{position:fixed;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:10px;background:var(--navy);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13.5px}.nota-firma[hidden]{display:none}.nota-firma button{border:0;background:none;color:var(--gold-soft);font:inherit;font-weight:700;cursor:pointer;padding:4px 6px;text-decoration:underline}.pjn:focus-visible{outline:2px solid var(--s1)}.copiar{margin-top:-4px;margin-bottom:-2px}
 @media(min-width:761px){table.lf th,table.lf td{padding-left:6px;padding-right:6px}table.lf td.car{min-width:158px}table.lc th,table.lc td{padding-left:4px;padding-right:4px}table.lc td.car{min-width:126px}table.lf .c-pjn{padding-left:2px;padding-right:0}}
@@ -326,6 +327,7 @@ html,body{overflow-x:hidden}
     <input type="date" id="desde"> – <input type="date" id="hasta">
   </span>
   <label class="fx f-rev">Revisor <select id="fRevisor"></select></label>
+  <label class="fx f-eq" hidden>Equipo <select id="fEquipo"></select></label>
   <label class="fx">Despachante <select id="fDesp"></select></label>
   <label class="fx">Fuero <select id="fFuero"><option value="">Todos</option><option>Familia</option><option>Patrimonial</option><option>Otros</option></select></label>
   <label class="fx">Juzgado <select id="fJuz"></select></label>
@@ -354,7 +356,7 @@ var PATRIMONIAL = ['13','17','39','44','54','58','59','60','96','97','101','107'
 var D = null;          // datos crudos
 var F = [];            // filas enriquecidas
 var HOY = 0, ULT = 0, MIN = 0;
-var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', fuero:'', juz:'', vista:'resumen', estado:'vencidos', buscar:'', limite:200, ordP:{k:'vence',d:1}, ordD:{k:/[?&]panel=despacho/.test(location.search)?'pend':'asig',d:-1}, ordF:{k:'firma',d:-1} };
+var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', eq:'', fuero:'', juz:'', vista:'resumen', estado:'vencidos', buscar:'', limite:200, ordP:{k:'vence',d:1}, ordD:{k:/[?&]panel=despacho/.test(location.search)?'pend':'asig',d:-1}, ordF:{k:'firma',d:-1} };
 
 /* ===== Dentro del panel =====
    El panel la abre en un marco con ?panel=<sección>: se ven solo las vistas de esa sección y los datos los trae el panel. */
@@ -502,6 +504,30 @@ function porEquipo(desp,nro,que){
   var m=/^\s*(\d+)/.exec(nro||''), n='0'+(m?m[1]:'');
   return x[+n.slice(r[que+'n']?-2:-1).charAt(0)]||'';
 }
+/* Equipo: los expedientes que, por quién los despacha y por su número, visa cada uno en el mero trámite. Quien visa lo de otros (o lo de fondo) encabeza un equipo; el resto se visa solo. */
+var SOLOS='Se visan solos', CABEZAS=[];
+function armarCabezas(){
+  var E=D.revisores||EQUIPOS, n={}, l=function(x){ return x?[].concat(x):[]; };
+  Object.keys(E).forEach(function(d){ var v={}; l(E[d].m).forEach(function(x){ v[x]=1; }); Object.keys(v).forEach(function(x){ n[x]=(n[x]||0)+1; }); l(E[d].f).forEach(function(x){ if(n[x]) n[x]+=1; }); });
+  CABEZAS=Object.keys(n).filter(function(x){ return x&&n[x]>1; });
+}
+function equipoDe(r){ var m=porEquipo(r.desp,r.nro,'m'); return !m?'Sin equipo':CABEZAS.indexOf(m)<0?SOLOS:m; }
+/* Qué parte de lo que despacha cada uno va a quien le firma lo de fondo: lo enviado en los últimos 60 días o, si son menos de 10, en todo el semestre. */
+var PARTE=60;
+function partesFondo(){
+  var c={}, p={};
+  F.forEach(function(r){ if(r.afirmar==null||!r.destino) return; var o=c[r.desp]=c[r.desp]||[0,0,0,0], f=+(r.rev===fondoDe(r)); o[0]++; o[1]+=f; if(HOY-r.afirmar<=PARTE){ o[2]++; o[3]+=f; } });
+  Object.keys(c).forEach(function(k){ var o=c[k]; p[k]=o[2]>=10?o[3]/o[2]:o[1]/o[0]; });
+  return p;
+}
+function fondoDe(r){ return porEquipo(r.desp,r.nro,'f')||'Dra.'; }
+/** Redondea { clave: número } sin que cambie el total. */
+function enteros(m){
+  var ks=Object.keys(m), t=Math.round(ks.reduce(function(s,k){ return s+m[k]; },0)), r={};
+  ks.forEach(function(k){ r[k]=Math.floor(m[k]+1e-9); t-=r[k]; });
+  ks.sort(function(a,b){ return (m[b]-r[b])-(m[a]-r[a]); }).slice(0,t).forEach(function(k){ r[k]++; });
+  return r;
+}
 
 function iniciar(datos, refresco){
   if (typeof datos==='string') datos=JSON.parse(datos);
@@ -510,13 +536,14 @@ function iniciar(datos, refresco){
   var b=D.base.split('-'); BASE_MS=Date.UTC(+b[0],+b[1]-1,+b[2]);
   HOY=deIso(D.hoy);
   MIN=1e9; ULT=0;
+  armarCabezas();
   F = D.filas.map(function(r,i){
     var o = { i:i, ing:r[0], juz:r[1], nro:r[2], desp:D.despachantes[r[3]]||'', vence:r[4], afirmar:r[5],
       destino:normRev(D.destinos[r[6]]||''), pase:r[7], pjn:r[8], dnet:r[9], obj:r[10]>=0?D.objetos[r[10]]:'Otros / sin clasificar',
       car:(D.caratulas||{})[i]||'' };
     o.fuero=fueroDe(o.juz);
     o.rev=revisorDe(o.desp,o.nro,o.destino);
-    o.revPrevisto=!o.destino;
+    o.revPrevisto=!o.destino; o.equipo=equipoDe(o);
     if(SECC==='despacho' && !o.destino) o.rev=''; // en Despacho el revisor queda vacío hasta que se pasa a la firma
     o.pend = o.pjn==null;
     o.obs = o.pase===-1;
@@ -551,7 +578,7 @@ function iniciar(datos, refresco){
   $('pie').textContent = 'Pendiente = sin fecha de egreso (PJN). Vencido = pendiente con "Vence" anterior a hoy. Revisor = columna Destino'+(SECC==='despacho'?'':'; si todavía no tiene, el habitual de su equipo (marcado como "previsto")')+'. Objeto: por palabras clave de la carátula, igual que el sheet anterior.';
   armarFiltros();
   if (prev){
-    $('fRevisor').value=st.rev; $('fDesp').value=st.desp; $('fFuero').value=st.fuero; $('fJuz').value=st.juz;
+    $('fRevisor').value=st.rev; $('fEquipo').value=st.eq; $('fDesp').value=st.desp; $('fFuero').value=st.fuero; $('fJuz').value=st.juz;
     if (st.p==='rango'){ $('desde').value=prev.desde; $('hasta').value=prev.hasta; }
   } else { if (/^#\w+/.test(location.hash)) st.vista=location.hash.slice(1); recordar(); }
   render();
@@ -559,13 +586,13 @@ function iniciar(datos, refresco){
 }
 
 /* En el panel, cada sección vuelve a como la dejó la persona. La búsqueda se recuerda solo por el día. */
-var RECUERDA=['p','rev','desp','fuero','juz','vista','estado','ordP','ordD','ordF'];
+var RECUERDA=['p','rev','eq','desp','fuero','juz','vista','estado','ordP','ordD','ordF'];
 function recordar(){
   var g=EN&&parent.panelEstado&&parent.panelEstado(SECC); if(!g) return;
   RECUERDA.forEach(function(k){ if(g[k]!==undefined) st[k]=g[k]; });
   if(g.dia===HOY) st.buscar=g.buscar;
   if(!EN.vistas[st.vista] && !(LISTA&&st.vista==='partido')) st.vista=Object.keys(EN.vistas)[0];
-  [['fRevisor','rev'],['fDesp','desp'],['fFuero','fuero'],['fJuz','juz']].forEach(function(x){ $(x[0]).value=st[x[1]]; if($(x[0]).value!==st[x[1]]){ st[x[1]]=''; $(x[0]).value=''; } });
+  [['fRevisor','rev'],['fEquipo','eq'],['fDesp','desp'],['fFuero','fuero'],['fJuz','juz']].forEach(function(x){ $(x[0]).value=st[x[1]]; if($(x[0]).value!==st[x[1]]){ st[x[1]]=''; $(x[0]).value=''; } });
   if(st.p==='rango'){ $('desde').value=g.desde; $('hasta').value=g.hasta; }
   $('rangoInputs').style.display=st.p==='rango'?'':'none';
   document.querySelectorAll('#periodo button').forEach(function(b){ b.classList.toggle('on',b.dataset.p===st.p); });
@@ -583,6 +610,8 @@ function armarFiltros(){
   $('fRevisor').innerHTML='<option value="">Todos</option>'+revs.map(function(r){return '<option>'+esc(r)+'</option>';}).join('')+destinosExactos().map(function(k){return '<option value="='+esc(k)+'">'+(k.indexOf(' → ')<0?'Solo ':'')+esc(k)+'</option>';}).join('');
   var ds=ordenar(cuenta(F,function(r){return r.desp;})).map(function(x){return x.k;}).sort(function(a,b){return a.localeCompare(b,'es');});
   $('fDesp').innerHTML='<option value="">Todos</option>'+ds.map(function(r){return '<option>'+esc(r)+'</option>';}).join('');
+  var es=SECC==='despacho'&&D.todo?Object.keys(cuenta(F,function(r){return r.equipo;})).sort(function(a,b){ var f=function(x){ return x==='Sin equipo'?2:x===SOLOS?1:0; }; return f(a)-f(b)||a.localeCompare(b,'es'); }):[];
+  $('fEquipo').innerHTML='<option value="">Todos</option>'+es.map(function(r){return '<option>'+esc(r)+'</option>';}).join(''); $('fEquipo').parentNode.hidden=!es.length;
   var js=Object.keys(cuenta(F,function(r){return r.juz;})).sort(function(a,b){return (+a)-(+b);});
   $('fJuz').innerHTML='<option value="">Todos</option>'+js.map(function(r){return '<option value="'+esc(r)+'">'+esc(r)+' · '+(/^t\s*\d+$/i.test(r)?'Trabajo':/com|^c\s*\d+$/i.test(r)?'Comercial':/^cc\s*\d+$/i.test(r)?'Penal':fueroDe(r))+'</option>';}).join('');
   $('desde').value=iso(MIN); $('hasta').value=iso(ULT);
@@ -602,9 +631,10 @@ function periodo(){
 function en(n,P){ return n!=null && n>=P.a && n<=P.b; }
 
 /* ===== Filtro por persona / juzgado ===== */
-function filtrar(){
+function filtrar(todoRev){
   return F.filter(function(r){
-    if (st.rev && (st.rev[0]==='=' ? r.destino!==st.rev.slice(1) : r.rev!==st.rev)) return false;
+    if (st.eq && r.equipo!==st.eq) return false;
+    if (st.rev && !todoRev && (st.rev[0]==='=' ? r.destino!==st.rev.slice(1) : r.rev!==st.rev)) return false;
     if (st.desp && r.desp!==st.desp) return false;
     if (st.fuero && r.fuero!==st.fuero) return false;
     if (st.juz && r.juz!==st.juz) return false;
@@ -627,7 +657,7 @@ function render(){
   var foco=document.activeElement; devolverFiltros();
   var P=st.vista==='audiencias'?periodoAud():periodo();
   var R=filtrar();
-  var filtros=[st.rev&&st.vista!=='audiencias'&&('revisor '+st.rev.replace('=','')),st.desp&&('despachante '+st.desp),st.fuero&&('fuero '+st.fuero),st.juz&&('Jdo. '+st.juz)].filter(Boolean);
+  var filtros=[st.rev&&st.vista!=='audiencias'&&('revisor '+st.rev.replace('=','')),st.eq&&(CABEZAS.indexOf(st.eq)<0?st.eq.toLowerCase():'equipo de '+st.eq),st.desp&&('despachante '+st.desp),st.fuero&&('fuero '+st.fuero),st.juz&&('Jdo. '+st.juz)].filter(Boolean);
   $('btnFiltros').textContent='Filtros'+(filtros.length?' ('+filtros.length+')':'');
   $('periodo').title=P.t;
   $('rangoTxt').innerHTML='<b>'+esc(P.t)+'</b>'+(filtros.length?' · '+esc(filtros.join(' · ')):'');
@@ -655,7 +685,7 @@ function vPartido(R,P){
   var w=limitarAncho(+local(CLAVE_ANCHO)||ANCHO_DEF), izq=anchoTotal()-w-16;
   $('cuerpo').innerHTML='<div class="partido" style="grid-template-columns:minmax(0,1fr) 16px '+w+'px"><div class="part-l"><div class="fl" role="group" aria-label="Filtros del listado"></div>'+vPendientes(R,P,izq-32)+'</div>'+
     '<div class="divisor" role="separator" aria-orientation="vertical" aria-label="Ancho del rendimiento" aria-valuenow="'+w+'" tabindex="0" title="Arrastrá para cambiar el ancho. Doble clic: ancho original"><i></i></div>'+
-    '<div class="part-r"><div class="fr" role="group" aria-label="Período del rendimiento"><b>'+(D.todo?'Rendimiento de todos':'Tu rendimiento')+'</b><span>'+esc(P.t)+'</span></div>'+(SECC==='despacho'?vDespacho:vFirma)(F,P,w-24)+'</div></div>';
+    '<div class="part-r"><div class="fr" role="group" aria-label="Período del rendimiento"><b>'+(!D.todo?'Tu rendimiento':!st.eq?'Rendimiento de todos':CABEZAS.indexOf(st.eq)<0?'Rendimiento: '+esc(st.eq.toLowerCase()):'Rendimiento del equipo de '+esc(st.eq))+'</b><span>'+esc(P.t)+'</span></div>'+(SECC==='despacho'?vDespacho:vFirma)(st.eq?F.filter(function(r){ return r.equipo===st.eq; }):F,P,w-24)+'</div></div>';
   dibujar();
 }
 function guardarAncho(w){ local(CLAVE_ANCHO,w==null?null:String(limitarAncho(w))); render(); }
@@ -721,17 +751,30 @@ function vResumen(R,P){
   var items=buckets.map(function(b){ return {k:b[0],v:pend.filter(b[1]).length,c:b[2]}; });
   h+='<div class="card"><h3>Atraso de los pendientes</h3><div class="nota">Días corridos desde el vencimiento.</div>'+slot(barras,{items:items,unidad:'expedientes'})+'</div></div>';
   // Por revisor: lo que ya espera su firma o visado y, aparte, lo que probablemente le llegue de su equipo. Sin destino no es de ningún revisor.
-  var porRev={}, sinDest=0, sinDestV=0;
-  pend.forEach(function(r){
+  // Lo que está sin despachar se reparte entre quien le firma lo de fondo y quien le visa el mero trámite, en la proporción en que cada despachante viene enviando.
+  var porRev={}, sinDest=0, sinDestV=0, parte=partesFondo(), usa={}, eSin={}, eVl={};
+  function suma(o,k,n){ if(n) o[k]=(o[k]||0)+n; }
+  filtrar(true).filter(function(r){return r.pend;}).forEach(function(r){
     if(r.estado==='Pase a mesa') return;
     if(r.estado==='Falta destino'){ sinDest++; if(r.venc) sinDestV++; return; }
-    var o=porRev[r.rev]=porRev[r.rev]||{k:r.rev,firma:0,vf:0,sin:0,obs:0,vl:0};
-    if(r.estado==='A la firma'){ o.firma++; if(r.venc) o.vf++; } else { if(r.estado==='Observado') o.obs++; else o.sin++; if(r.venc) o.vl++; }
+    if(r.estado==='Sin despacho'){
+      var f=fondoDe(r), p=r.rev===f?1:parte[r.desp]||0;
+      if(r.rev!==f){ var u=usa[f]=usa[f]||{}; u[r.desp]=p; }
+      suma(eSin,f,p); suma(eSin,r.rev,1-p); if(r.venc){ suma(eVl,f,p); suma(eVl,r.rev,1-p); }
+      return;
+    }
+    if(st.rev&&st.rev[0]==='='&&r.destino!==st.rev.slice(1)) return;
+    var o=deRev(r.rev); if(r.estado==='A la firma'){ o.firma++; if(r.venc) o.vf++; } else { o.obs++; if(r.venc) o.vl++; }
   });
+  function deRev(k){ return porRev[k]=porRev[k]||{k:k,firma:0,vf:0,sin:0,obs:0,vl:0}; }
+  eSin=enteros(eSin); eVl=enteros(eVl);
+  Object.keys(eSin).forEach(function(k){ var o=eSin[k]||porRev[k]?deRev(k):null; if(!o) return; o.sin=eSin[k]; o.vl+=Math.min(eVl[k]||0,eSin[k]); });
+  if(st.rev){ var kr=st.rev.replace('=','').split(' → ')[0]; Object.keys(porRev).forEach(function(k){ if(k!==kr) delete porRev[k]; }); }
+  var como=Object.keys(usa).map(function(f){ return '<p>A '+esc(f)+': '+Object.keys(usa[f]).sort(function(a,b){ return usa[f][b]-usa[f][a]||a.localeCompare(b,'es'); }).map(function(d){ return esc(d)+' <b>'+Math.round(usa[f][d]*100)+' %</b>'; }).join(' · ')+'</p>'; }).join('');
   function rojo(n){ return '<td class="'+(n?'num-crit':'')+'">'+nf(n)+'</td>'; }
-  h+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Pendientes por revisor</h3><div class="nota">A la firma: ya espera su firma o visado. Por llegar: lo que todavía tienen los despachantes que le envían habitualmente; es una estimación, porque lo complejo va a la Defensora.</div><div class="tabla-wrap"><table class="por-rev"><thead><tr><th rowspan="2">Revisor</th><th colspan="2" class="gr">A la firma</th><th colspan="3" class="gr">Por llegar</th></tr><tr><th>Total</th><th>Venc.</th><th>Sin desp.</th><th>Observ.</th><th>Venc.</th></tr></thead><tbody>'+
+  h+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Pendientes por revisor</h3><div class="nota">A la firma: ya espera su firma o visado. Por llegar: observados y una estimación de lo que está sin despachar, según lo que cada despachante viene enviando.</div>'+(como?'<details class="como"><summary>Cómo se estima</summary><p>Qué parte de lo que despachó cada uno en los últimos '+PARTE+' días fue a quien le firma lo de fondo. El resto se cuenta para quien le visa el mero trámite.</p>'+como+'</details>':'')+'<div class="tabla-wrap"><table class="por-rev"><thead><tr><th rowspan="2">Revisor</th><th colspan="2" class="gr">A la firma</th><th colspan="3" class="gr">Por llegar</th></tr><tr><th>Total</th><th>Venc.</th><th>Sin desp.</th><th>Observ.</th><th>Venc.</th></tr></thead><tbody>'+
      Object.keys(porRev).map(function(k){return porRev[k];}).sort(function(a,b){return b.firma-a.firma||(b.sin+b.obs)-(a.sin+a.obs);}).map(function(o){return '<tr><td>'+esc(o.k)+'</td><td><b>'+nf(o.firma)+'</b></td>'+rojo(o.vf)+'<td class="ini">'+nf(o.sin)+'</td><td>'+nf(o.obs)+'</td>'+rojo(o.vl)+'</tr>';}).join('')+
-     (sinDest?'<tr><td colspan="6" class="izq sd">Además, '+nf(sinDest)+(sinDest===1?' quedó':' quedaron')+' sin destino'+(sinDestV?' ('+nf(sinDestV)+(sinDestV===1?' vencido':' vencidos')+')':'')+': '+(sinDest===1?'lo tiene':'los tienen')+' que corregir quien despachó.</td></tr>':'')+
+     (sinDest&&!st.rev?'<tr><td colspan="6" class="izq sd">Además, '+nf(sinDest)+(sinDest===1?' quedó':' quedaron')+' sin destino'+(sinDestV?' ('+nf(sinDestV)+(sinDestV===1?' vencido':' vencidos')+')':'')+': '+(sinDest===1?'lo tiene':'los tienen')+' que corregir quien despachó.</td></tr>':'')+
      '</tbody></table></div></div>';
   var porDesp=ordenar(cuenta(pend.filter(function(r){return r.estado==='Sin despacho';}),function(r){return r.desp;})).slice(0,16).map(function(x){ return {k:x.k,v:x.v,sub:pend.filter(function(r){return r.desp===x.k&&r.estado==='Sin despacho'&&r.venc;}).length}; });
   h+='<div class="card"><h3>Sin despacho por despachante</h3><div class="nota">Pendientes que todavía no pasaron a la firma. Entre paréntesis, cuántos están vencidos.</div>'+slot(barras,{items:porDesp,unidad:'sin despacho',sub:'vencidos'})+'</div></div>';
@@ -1174,10 +1217,11 @@ $('periodo').addEventListener('click',function(e){ var b=e.target.closest('butto
   this.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); $('rangoInputs').style.display=st.p==='rango'?'':'none'; render(); });
 $('desde').addEventListener('change',render); $('hasta').addEventListener('change',render);
 $('fRevisor').addEventListener('change',function(){ st.rev=this.value; render(); });
+$('fEquipo').addEventListener('change',function(){ st.eq=this.value; if(st.desp&&!F.some(function(r){ return r.desp===st.desp&&(!st.eq||r.equipo===st.eq); })) st.desp=$('fDesp').value=''; render(); });
 $('fDesp').addEventListener('change',function(){ st.desp=this.value; render(); });
 $('fFuero').addEventListener('change',function(){ st.fuero=this.value; render(); });
 $('fJuz').addEventListener('change',function(){ st.juz=this.value; render(); });
-$('limpiar').addEventListener('click',function(){ st.rev=st.desp=st.fuero=st.juz=''; ['fRevisor','fDesp','fFuero','fJuz'].forEach(function(i){$(i).value='';}); render(); });
+$('limpiar').addEventListener('click',function(){ st.rev=st.eq=st.desp=st.fuero=st.juz=''; ['fRevisor','fEquipo','fDesp','fFuero','fJuz'].forEach(function(i){$(i).value='';}); render(); });
 $('recargar').addEventListener('click',function(){ if (!EN && window.API_URL && D && sesion()) pedirDatos(true); else cargar(); });
 $('salir').addEventListener('click',function(){ if (window.API_URL && sesion() && confirm('¿Cerrar la sesión en este navegador?')) salir(); });
 $('btnFiltros').addEventListener('click',function(){ document.querySelector('.filtros').classList.toggle('abiertos'); });
