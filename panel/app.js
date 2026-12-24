@@ -93,7 +93,7 @@ function avisarCon(t, boton, fn) {
 
 /* ===== Servidor ===== */
 /* Mientras se guarda: cartel abajo, línea en movimiento arriba y ruedita en lo que se tocó. Las que ya muestran su propio avance no están en la lista. */
-var GUARDAN = { firmar: 1, enviar: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1, bibliotecaGuardar: 1, bibliotecaEstado: 1, bibliotecaVerificar: 1 };
+var GUARDAN = { firmar: 1, enviar: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1, bibliotecaGuardar: 1, bibliotecaEstado: 1, bibliotecaVerificar: 1, bibliotecaArchivo: 1 };
 var guardandose = 0, relojG, tocado = null;
 document.addEventListener('click', function (e) { tocado = e.target.closest && e.target.closest('button'); }, true);
 document.addEventListener('change', function (e) { tocado = e.target; }, true);
@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=82"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=83"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1761,7 +1761,10 @@ function detalleB() {
   if ($('editarB')) $('editarB').onclick = function () { fichaB(o); };
   z.querySelectorAll('[data-estado]').forEach(function (b) { b.onclick = function () { estadoB(o, b.dataset.estado); }; });
   z.querySelectorAll('[data-ver]').forEach(function (b) { b.onclick = function () { abrirB(mod ? 'fallos' : 'modelos', b.dataset.ver); }; });
+  z.querySelectorAll('[data-abrir]').forEach(function (b) { b.onclick = function () { abrirArchivoB(b.dataset.abrir, b); }; });
   if (!mod) {
+    if ($('archivoB')) $('archivoB').onchange = function () { var x = this.files[0], mal = x && malArchivoB(x); this.value = ''; if (!x) return; if (mal) { avisar(mal); return; } adjuntarB(o.ID, x).catch(function (e) { avisar(e.message); }); };
+    if ($('quitarArchivoB')) $('quitarArchivoB').onclick = function () { if (this.dataset.seguro) cambiarB('bibliotecaArchivo', { hoja: 'fallos', id: o.ID, quitar: true }, 'Se quitó el texto completo.').catch(function () {}); else { this.dataset.seguro = 1; this.textContent = 'Confirmar: quitarlo'; } };
     traerNormas(z);
     $('copiarB').onclick = function () { copiarB(armarB(o['Párrafo para citar'].replace(/[{}]/g, ''), {}, {}, {}), 'Párrafo copiado' + (o['Verificó'] ? '.' : '. La cita está sin verificar.')); };
     if ($('verificarB')) $('verificarB').onclick = function () { cambiarB('bibliotecaVerificar', { hoja: 'fallos', id: o.ID, si: !o['Verificó'] }, o['Verificó'] ? 'Quedó sin verificar.' : 'Cita verificada.'); };
@@ -1792,11 +1795,30 @@ function cuerpoModeloB(o) {
     '<div class="texto-b" id="textoB"></div>' + (o['Nota al pie'] ? '<p class="nota-b"><sup>1</sup> ' + esc(o['Nota al pie']) + '</p>' : '');
 }
 function verificadoB(f) { return f['Verificó'] ? '<span class="pill good">Verificado</span>' : '<span class="pill warn">Sin verificar</span>'; }
+var ACEPTA_B = '.pdf,.doc,.docx,.odt';
+function malArchivoB(x) { return !/\.(pdf|docx?|odt)$/i.test(x.name) ? '"' + x.name + '" no es PDF ni Word.' : x.size > MAX_FICHA ? '"' + x.name + '" pesa más de 25 MB.' : !x.size ? '"' + x.name + '" está vacío.' : ''; }
+function adjuntarB(id, x) { return enBase64(x).then(function (t) { return cambiarB('bibliotecaArchivo', { hoja: 'fallos', id: id, nombre: x.name, datos: t }, 'Texto completo guardado.'); }); }
+/** Abre el fallo completo: el PDF, en otra pestaña; en el celular y con Word, se descarga. La pestaña se abre antes de pedirlo para que el navegador no la bloquee. */
+function abrirArchivoB(id, b) {
+  var f = falloB(id), pdf = /\.pdf$/i.test(f.Archivo) && matchMedia('(pointer:fine)').matches, w = pdf ? window.open('', '_blank') : null, t = b.textContent;
+  if (w) { w.document.title = f['Título']; w.document.body.textContent = 'Abriendo el archivo…'; }
+  b.disabled = true; b.textContent = 'Abriendo…';
+  pedir('bibliotecaAbrir', { id: id }).then(function (d) {
+    var c = atob(d.datos), u = new Uint8Array(c.length); for (var i = 0; i < c.length; i++) u[i] = c.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([u], { type: d.tipo }));
+    if (w && !w.closed) w.location.replace(url);
+    else { var a = document.createElement('a'); a.href = url; a.download = d.nombre; document.body.appendChild(a); a.click(); a.remove(); }
+    setTimeout(function () { URL.revokeObjectURL(url); }, 600000);
+  }).catch(function (e) { if (w) w.close(); if (!e.reingresar) avisar(e.message); }).then(function () { b.disabled = false; b.textContent = t; });
+}
 function cuerpoFalloB(o) {
+  var edita = datosB.revisa || o.Estado === 'Propuesto' && o.Propuso === datosB.yo;
   var usan = datosB.modelos.filter(function (y) { return y.Estado !== 'Archivado' && citasB(y).indexOf(o.ID) >= 0; }), enlace = /^https?:\/\//i.test(o.Enlace);
   return '<div class="ver-b">' + verificadoB(o) + '<span class="gris chico">' + (o['Verificó'] ? 'Por ' + esc(o['Verificó']) + ', el ' + dm(o['Verificado el']) : 'Nadie controló todavía la cita contra el original.') + '</span>' + (datosB.revisa ? '<button type="button" class="' + (o['Verificó'] ? 'lnk chico' : 'btn') + '" id="verificarB">' + (o['Verificó'] ? 'Quitar' : 'Marcar verificado') + '</button>' : '') + '</div>' +
     (o['Qué dice'] ? '<h3>Qué dice</h3><p>' + esc(o['Qué dice']) + '</p>' : '') +
     '<h3>Párrafo para citar</h3><div class="texto-b">' + vistaTextoB(armarB(o['Párrafo para citar'].replace(/[{}]/g, ''), {}, {}, {})) + '</div>' +
+    (o.Archivo || edita ? '<h3>Texto completo</h3><p class="arch-b">' + (o.Archivo ? '<button type="button" class="btn" data-abrir="' + o.ID + '">Abrir</button><span class="gris">' + esc(o.Archivo) + '</span>' : '<span class="gris">Todavía no se guardó.</span>') +
+      (edita ? '<label class="' + (o.Archivo ? 'lnk chico' : 'btn') + '">' + (o.Archivo ? 'Cambiar' : 'Adjuntar PDF o Word') + '<input type="file" id="archivoB" accept="' + ACEPTA_B + '"></label>' + (o.Archivo ? '<button type="button" class="lnk chico" id="quitarArchivoB">Quitar</button>' : '') : '') + '</p>' : '') +
     (o.Cita || enlace ? '<h3>Dónde está</h3><p>' + esc(o.Cita) + (enlace ? ' <a href="' + esc(o.Enlace) + '" target="_blank" rel="noopener noreferrer">Abrir</a>' : '') + '</p>' : '') +
     (o.Temas ? '<h3>Temas</h3><p>' + lista(o.Temas).map(function (t) { return '<span class="pill">' + esc(t) + '</span>'; }).join('') + '</p>' : '') +
     '<h3>Modelos que lo usan</h3><p>' + (usan.map(function (y) { return '<button type="button" class="lnk" data-ver="' + y.ID + '">' + esc(y['Título']) + '</button>'; }).join('<br>') || '<span class="gris">Ninguno todavía.</span>') + '</p>';
@@ -1825,16 +1847,18 @@ function fichaB(o) {
     if (typeof c[1] === 'number') return et + '<textarea' + n + ' rows="' + c[1] + '">' + val + '</textarea></label>' + (c[0] === 'Texto' ? ayudaB() : '');
     if (c[1] === 'lista') { var u = {}; datosB.modelos.forEach(function (y) { if (y[c[0]]) u[y[c[0]]] = 1; }); return et + '<input type="text" autocomplete="off" list="lb' + i + '"' + n + ' value="' + val + '"></label><datalist id="lb' + i + '">' + Object.keys(u).sort().map(function (y) { return '<option value="' + esc(y) + '">'; }).join('') + '</datalist>'; }
     return et + '<input type="text" autocomplete="off"' + n + ' value="' + val + '"></label>';
-  }).join('');
+  }).join('') + (mod || o ? '' : '<label class="c ancho">Texto completo <span class="ayuda">(opcional, PDF o Word)</span><input type="file" name="archivo" accept="' + ACEPTA_B + '"></label>');
   var f = ventanaM(titulo, html, o ? 'Guardar' : datosB.revisa ? 'Agregar' : 'Proponer', function () {
     var datos = {}, antes = {}, ok = f.querySelector('[type=submit]'), falta = '';
     campos.forEach(function (c, i) { datos[c[0]] = f.querySelector('[name=b' + i + ']').value.trim(); if (o) antes[c[0]] = o[c[0]] || ''; });
     (mod ? ['Título', 'Categoría', 'Texto'] : ['Tipo', 'Título', 'Párrafo para citar']).forEach(function (c) { if (!datos[c] && !falta) falta = c; });
     if (mod && o) datos.Atajo = o.Atajo; // no se muestra: es el de Implante Legal y se conserva en la planilla
     if (falta) return 'Falta completar: ' + falta + '.';
+    var arch = !mod && !o && f.elements.archivo.files[0], mal = arch && malArchivoB(arch); if (mal) return mal;
     ok.disabled = true; var d = { hoja: hoja, datos: datos }; if (o) { d.id = o.ID; d.antes = antes; }
     cambiarB('bibliotecaGuardar', d, o ? 'Guardado.' : datosB.revisa ? 'Agregado.' : 'Propuesta enviada.').then(function () {
       if (f.isConnected) cerrarCapa(); if (actual() === 'biblioteca') { bib.detalle = true; if (!o) { bib.buscar = ''; bib.estado = ''; desplegarB(elegidoB()); } dibujarB(); }
+      if (arch) adjuntarB(bib.abierto.fallos, arch).catch(function (e) { if (!e.reingresar) avisar('La ficha se guardó, pero el archivo no: ' + e.message); });
     }).catch(function (e) { if (e.reingresar || !f.isConnected) return; ok.disabled = false; var err = f.querySelector('.err'); err.textContent = e.message; err.hidden = false; });
   });
   f.classList.add('ficha-b');
@@ -1897,7 +1921,8 @@ function globoCita() {
   g.innerHTML = '<div class="cab-n"><b>' + esc(f ? f['Tribunal o autor'] || f['Título'] : 'Cita ' + id) + '</b><span></span><button type="button" class="lnk" data-cerrar aria-label="Cerrar">✕</button></div><div class="txt-n" tabindex="0">' +
     (f ? (f['Tribunal o autor'] ? '<p>' + esc(f['Título']) + '</p>' : '') + '<p class="gris">' + esc([f.Cita, f.Fecha && f.Cita.indexOf(f.Fecha) < 0 ? f.Fecha : ''].filter(Boolean).join(' · ')) + '</p>' + (f['Qué dice'] ? '<p>' + esc(f['Qué dice']) + '</p>' : '') : '') +
     (usa ? '<p>' + verificadoB(f) + '</p><label class="chk"><input type="checkbox" data-va' + (va ? ' checked' : '') + '><span>Incluir esta cita al copiar</span></label>' : '<p>Está archivada: no se incluye al copiar.</p>') + '</div>' +
-    (f ? '<div class="pie-n"><button type="button" class="lnk chico" data-ficha>Ver ficha completa</button></div>' : '');
+    (f ? '<div class="pie-n"><button type="button" class="lnk chico" data-ficha>Ver ficha completa</button>' + (f.Archivo ? '<button type="button" class="lnk chico" data-abrir>Abrir el texto completo</button>' : '') + '</div>' : '');
+  var ab = g.querySelector('[data-abrir]'); if (ab) ab.onclick = function () { globoN.fijo = true; abrirArchivoB(id, ab); };
   g.querySelector('[data-cerrar]').onclick = function () { cerrarGlobo(true); };
   if (f) g.querySelector('[data-ficha]').onclick = function () { cerrarGlobo(); abrirB('fallos', id); };
   if (usa) g.querySelector('[data-va]').onchange = function () {
