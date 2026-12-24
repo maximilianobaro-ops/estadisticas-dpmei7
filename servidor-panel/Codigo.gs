@@ -592,7 +592,7 @@ function verDespacho_(ctx, b) {
     return -1;
   }
   function idx(l, v) { var i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }
-  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
+  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, dictamen = {}, firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
   (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f, n) {
     var ingreso = dia(f[0]); if (ingreso === null || !mia(f)) return;
     // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
@@ -600,6 +600,7 @@ function verDespacho_(ctx, b) {
     if (pase && p === null) p = -2;
     if (firma && firmable_(ctx, f)) firmar[filas.length] = [n + 2, claveFila_(f)]; // fila de la planilla y contenido, para reencontrarla
     if (envia && enviable_(ctx, f)) enviar[filas.length] = [n + 2, claveFila_(f)];
+    else if (envia && dictaminable_(ctx, f)) dictamen[filas.length] = [n + 2, claveFila_(f)];
     if (envia && marcas.length && texto_(f[4]) === ctx.persona['Nick Despacho'] && !pase && !texto_(f[9]) && texto_(f[6]) && texto_(f[7])) {
       var ce = claveFila_(f), te = ENVIOS.map(function (x) { return comprobante_(ctx, x, hoy, ce); }).filter(function (x) { return marcas.indexOf(x.slice(0, 12)) >= 0; })[0];
       if (te) retirar[filas.length] = [n + 2, ce, te];
@@ -614,7 +615,7 @@ function verDespacho_(ctx, b) {
   return {
     base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
     nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer,
-    revisores: revisores_(ctx.padron), enviar: enviar, retirar: retirar, enviarA: envia ? destinosPosibles_(id) : []
+    revisores: revisores_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, enviarA: envia ? destinosPosibles_(id) : []
   };
 }
 
@@ -733,8 +734,12 @@ var ENVIOS = ['reenviado', 'enviado HI', 'enviado I', 'enviado H'];
 function puedeEnviar_(ctx) { return ctx.perfil.secciones.some(function (s) { return s.seccion === 'Despacho'; }); }
 /** Sin egreso, y sin enviar u observado. Cada uno, solo lo suyo, cualquiera sea su nivel de acceso. */
 function enviable_(ctx, f) {
-  if (!texto_(f[0]) || texto_(f[9]) || !observado_(f) && (texto_(f[8]) || texto_(f[6]) && texto_(f[7]))) return false;
-  return !!ctx.persona['Nick Despacho'] && texto_(f[4]) === ctx.persona['Nick Despacho'];
+  return sinEnviar_(f) && !!ctx.persona['Nick Despacho'] && texto_(f[4]) === ctx.persona['Nick Despacho'];
+}
+function sinEnviar_(f) { return !!texto_(f[0]) && !texto_(f[9]) && (observado_(f) || !texto_(f[8]) && !(texto_(f[6]) && texto_(f[7]))); }
+/** El dictamen no cambia la planilla: además del despachante, puede crearlo quien ve todo Despacho. */
+function dictaminable_(ctx, f) {
+  return enviable_(ctx, f) || sinEnviar_(f) && ctx.perfil.secciones.some(function (s) { return s.seccion === 'Despacho' && NIVELES.indexOf(s.nivel) >= NIVELES.indexOf('Ver todo'); });
 }
 function observado_(f) { return /^obs/i.test(texto_(f[8])); }
 /** Lo que tenía cada observado antes de volver a mandarlo hoy ([fecha, destino, pase]), para poder deshacerlo. Con "datos", lo guarda. */

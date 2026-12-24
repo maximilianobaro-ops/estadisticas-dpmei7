@@ -990,13 +990,14 @@ function botonEnviar(r){
   return (D.retirar||{})[r.i] ? '<button type="button" class="firmar des" data-retirar="'+r.i+'" title="Deshacer: vuelve a quedar como estaba" aria-label="Deshacer '+esc(r.nro)+'">'+IC_DESHACER+'</button>' : '';
 }
 /* Dictamen: el Word con el membrete, los autos, el juzgado, la fecha y la firma. No cambia nada en la planilla. */
+function deDictamen(i){ return (D.enviar||{})[i]||(D.dictamen||{})[i]; }
 function botonDictamen(r,corto){
-  if(SECC!=='despacho'||!EN||!(D.enviar||{})[r.i]||!parent.panelDictamen) return '';
+  if(SECC!=='despacho'||!EN||!deDictamen(r.i)||!parent.panelDictamen) return '';
   return '<button type="button" class="dictamen" data-dictamen="'+r.i+'" title="Crear el dictamen en Word" aria-label="Crear el dictamen de '+esc(r.nro)+'">'+IC_WORD+(corto?'':'Dictamen')+'</button>';
 }
 var CREANDO=false;
 function crearDictamen(i){
-  var r=F[i], x=(D.enviar||{})[i]; if(!r||!x||CREANDO) return; CREANDO=true;
+  var r=F[i], x=deDictamen(i); if(!r||!x||CREANDO) return; CREANDO=true;
   function marcar(si){ document.querySelectorAll('[data-dictamen]').forEach(function(b){ b.disabled=si; b.classList.toggle('girando',si&&+b.dataset.dictamen===i); }); }
   marcar(true); notaFirma('Creando el dictamen de '+esc(r.nro)+'…');
   parent.panelDictamen({fila:x[0],clave:x[1]}).then(function(d){
