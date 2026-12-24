@@ -53,7 +53,7 @@ var CLAVE_ESTADO = 'panelEstado:', recuerdo = null, estadoGuardado = '', relojE;
 function algunos(o, claves) { var r = {}; claves.forEach(function (k) { r[k] = o[k]; }); return r; }
 function primerDiaA() { var h = hoyIso(), s = new Date(h + 'T00:00:00Z').getUTCDay(); return s === 0 || s === 6 || new Date().getHours() >= 16 ? habilA(h, 1) : h; }
 function estadoSiempre() {
-  return { vistaU: vistaU, verBajas: verBajas, vistaH: vistaH, modoH: modoH, personaH: personaH, vistaL: vistaL, vistaA: vistaA, filtroA: filtroA, b: algunos(bib, ['solapa', 'rama', 'estado']), m: algunos(m, ['filtro', 'juz', 'dias', 'solapa']), x: algunos(x, ['estado', 'juz']) };
+  return { vistaU: vistaU, verBajas: verBajas, vistaH: vistaH, modoH: modoH, personaH: personaH, vistaL: vistaL, vistaA: vistaA, filtroA: filtroA, b: algunos(bib, ['solapa', 'estado', 'ramas']), m: algunos(m, ['filtro', 'juz', 'dias', 'solapa']), x: algunos(x, ['estado', 'juz']) };
 }
 function estadoDelDia() {
   return { dia: hoyIso(), filtroU: filtroU, lunesH: lunesH === lunesDe(hoyIso()) ? null : lunesH, mesL: mesL, diaA: diaA === primerDiaA() ? null : diaA, b: algunos(bib, ['buscar', 'abierto']), m: algunos(m, ['buscar', 'correo', 'sinTildar']), x: algunos(x, ['buscar', 'abierto']) };
@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=74"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=75"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1620,7 +1620,7 @@ function alDiaA(d) {
 /* ===== Biblioteca =====
  * Modelos para el dictamen, y fallos o doctrina para citar. En el texto de un modelo, [[F001]] es el lugar del párrafo de ese fallo
  * y {fojas} un dato para completar; con barras, {actora/demandada}, se elige. ">>" al empezar un párrafo es sangría. */
-function nuevaB() { return { solapa: 'modelos', rama: '', estado: '', buscar: '', abierto: { modelos: '', fallos: '' }, detalle: false }; }
+function nuevaB() { return { solapa: 'modelos', estado: '', ramas: {}, buscar: '', abierto: { modelos: '', fallos: '' }, detalle: false }; }
 var bib = nuevaB(), datosB = null, llenadoB = {}, sinCitaB = {}; // lo completado y las citas sacadas, por modelo, hasta cerrar la página
 function revisaB() { return permiso('biblioteca').nivel === 'Ver y editar'; }
 function avisoBiblioteca() {
@@ -1636,7 +1636,12 @@ function enCampoB() { var a = document.activeElement; return !!a && $('cuerpo').
 function elegidoB() { return datosB[bib.solapa].filter(function (o) { return o.ID === bib.abierto[bib.solapa]; })[0] || null; }
 function falloB(id) { return datosB.fallos.filter(function (f) { return f.ID === id; })[0]; }
 function citasB(o) { return (o.Texto.match(/\[\[F\d+\]\]/g) || []).map(function (t) { return t.slice(2, -2); }).filter(function (t, i, l) { return l.indexOf(t) === i; }); }
-function dondeB(o) { return bib.solapa === 'modelos' ? o['Categoría'] || o.Rama : o.Tipo; }
+/** Dónde va en la lista: rama y tema en los modelos; jurisprudencia o doctrina en las fichas. */
+function ramasB(o) { return bib.solapa === 'modelos' ? [o.Rama || 'Sin rama', o['Categoría']] : [o.Tipo]; }
+function claveB(l) { return bib.solapa + '|' + l.join('|'); }
+/** Las ramas arrancan desplegadas y los temas, plegados. Vale lo último que hizo la persona. */
+function abiertaB(l) { var v = bib.ramas[claveB(l)]; return v === undefined ? l.length === 1 : v; }
+function buscandoB() { return !!(bib.buscar.trim() || bib.estado); }
 var ESTADOS_B = [['', 'Todos'], ['Propuesto', 'Propuestos'], ['sin', 'Sin verificar'], ['Archivado', 'Archivados']];
 function listaB() {
   var pal = norm(bib.buscar).split(/\s+/).filter(String), mod = bib.solapa === 'modelos';
@@ -1644,44 +1649,55 @@ function listaB() {
     if (bib.estado === 'Archivado' ? o.Estado !== 'Archivado' : o.Estado === 'Archivado') return false;
     if (bib.estado === 'Propuesto' && o.Estado !== 'Propuesto') return false;
     if (bib.estado === 'sin' && !mod && o['Verificó']) return false;
-    if (bib.rama && (mod ? o.Rama : o.Tipo) !== bib.rama) return false;
     if (!pal.length) return true;
     var t = norm((mod ? ['Título', 'Rama', 'Categoría', 'Atajo', 'Texto'] : ['Tipo', 'Título', 'Tribunal o autor', 'Fecha', 'Cita', 'Temas', 'Qué dice', 'Párrafo para citar']).map(function (c) { return o[c]; }).join(' '));
     return pal.every(function (p) { return t.indexOf(p) >= 0; });
-  }).sort(function (a, c) { return dondeB(a).localeCompare(dondeB(c), 'es') || a['Título'].localeCompare(c['Título'], 'es'); });
+  }).sort(function (a, c) { return ramasB(a).join('|').localeCompare(ramasB(c).join('|'), 'es') || a['Título'].localeCompare(c['Título'], 'es'); });
 }
 function dibujarB() {
-  var mod = bib.solapa === 'modelos', campo = mod ? 'Rama' : 'Tipo', opciones = {};
-  datosB[bib.solapa].forEach(function (o) { if (o[campo] && o.Estado !== 'Archivado') opciones[o[campo]] = 1; });
-  if (bib.rama && !opciones[bib.rama]) bib.rama = '';
+  var mod = bib.solapa === 'modelos';
   var estados = ESTADOS_B.filter(function (e) { return e[0] === '' || e[0] === bib.estado || (e[0] === 'sin' ? !mod : datosB[bib.solapa].some(function (o) { return o.Estado === e[0]; })); });
   $('cuerpo').innerHTML = '<div class="tabs" role="tablist">' + [['modelos', 'Modelos'], ['fallos', 'Fallos y doctrina']].map(function (t) {
     return '<button type="button" class="tab" role="tab" data-t="' + t[0] + '" aria-selected="' + (t[0] === bib.solapa) + '">' + t[1] + '</button>';
   }).join('') + '</div><div class="barra-b"><input type="search" id="buscarB" placeholder="' + (mod ? 'Buscar por tema, texto o atajo' : 'Buscar por tema, tribunal, autos o autor') + '" aria-label="Buscar" value="' + esc(bib.buscar) + '">' +
-    '<select id="ramaB" aria-label="' + campo + '"><option value="">' + (mod ? 'Todas las ramas' : 'Fallos y doctrina') + '</option>' + Object.keys(opciones).sort().map(function (r) { return '<option' + (r === bib.rama ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') + '</select>' +
     (estados.length > 1 ? '<select id="estadoB" aria-label="Estado">' + estados.map(function (e) { return '<option value="' + e[0] + '"' + (e[0] === bib.estado ? ' selected' : '') + '>' + e[1] + '</option>'; }).join('') + '</select>' : '') +
     '<button type="button" class="btn pri" id="nuevoB">' + (datosB.revisa ? 'Agregar' : 'Proponer') + '</button></div>' +
     '<div class="biblio' + (bib.detalle && elegidoB() ? ' abierta' : '') + '"><div class="lista-b" id="listaB"></div><section class="detalle-b" id="detalleB" aria-live="polite"></section></div>';
-  $('cuerpo').querySelectorAll('.tab').forEach(function (t) { t.onclick = function () { bib.solapa = t.dataset.t; bib.rama = ''; bib.estado = ''; bib.detalle = false; dibujarB(); }; });
+  $('cuerpo').querySelectorAll('.tab').forEach(function (t) { t.onclick = function () { bib.solapa = t.dataset.t; bib.estado = ''; bib.detalle = false; dibujarB(); }; });
   $('buscarB').oninput = function () { bib.buscar = this.value; filasB(); };
-  $('ramaB').onchange = function () { bib.rama = this.value; filasB(); };
   if ($('estadoB')) $('estadoB').onchange = function () { bib.estado = this.value; filasB(); };
   $('nuevoB').onclick = function () { fichaB(null); };
   filasB(); detalleB();
 }
 function filasB() {
-  var l = listaB(), grupo = null, mod = bib.solapa === 'modelos';
-  $('listaB').innerHTML = l.map(function (o) {
-    var g = dondeB(o), h = g !== grupo ? '<h3>' + esc(g) + '</h3>' : ''; grupo = g;
-    return h + '<button type="button" data-id="' + o.ID + '" aria-pressed="' + (o.ID === bib.abierto[bib.solapa]) + '"><b>' + esc(o['Título']) + '</b>' + (mod ? '' : '<span>' + esc([o['Tribunal o autor'], o.Fecha].filter(Boolean).join(' · ')) + '</span>') +
-      (o.Estado === 'Propuesto' ? '<span class="pill warn">Propuesto por ' + esc(o.Propuso) + '</span>' : '') + (mod && citasB(o).length ? '<span class="pill info">' + cuantos(citasB(o).length, 'cita') + '</span>' : '') + (!mod && o['Verificó'] ? '<span class="pill good">Verificado</span>' : '') + '</button>';
-  }).join('') || '<p class="gris nada-b">No hay resultados' + (bib.buscar.trim() ? ' para "' + esc(bib.buscar.trim()) + '"' : '') + '.</p>';
-  $('listaB').querySelectorAll('button').forEach(function (b) { b.onclick = function () { abrirB(bib.solapa, b.dataset.id); }; });
+  var l = listaB(), mod = bib.solapa === 'modelos', todo = buscandoB(), previo = [], html = '', cuenta = {}, nuevas = {};
+  l.forEach(function (o) { var r = ramasB(o); r.forEach(function (x, i) { var k = claveB(r.slice(0, i + 1)); cuenta[k] = (cuenta[k] || 0) + 1; if (o.Estado === 'Propuesto') nuevas[k] = (nuevas[k] || 0) + 1; }); });
+  l.forEach(function (o) {
+    var r = ramasB(o), visible = true;
+    r.forEach(function (x, i) {
+      var g = r.slice(0, i + 1), k = claveB(g), ab = todo || abiertaB(g);
+      if (visible && previo.indexOf(k) < 0) { previo.push(k); html += '<button type="button" class="rama-b n' + (i + 1) + '" data-rama="' + esc(k) + '" aria-expanded="' + ab + '">' + icono('plegar') + '<span>' + esc(x) + '</span>' + (nuevas[k] && !ab ? '<span class="pill warn">' + cuantos(nuevas[k], 'propuesto') + '</span>' : '') + '<small>' + cuenta[k] + '</small></button>'; }
+      visible = visible && ab;
+    });
+    if (visible) html += '<button type="button" class="hoja-b n' + (r.length + 1) + '" data-id="' + o.ID + '" aria-pressed="' + (o.ID === bib.abierto[bib.solapa]) + '"><span>' + esc(o['Título']) + '</span>' + (mod ? '' : '<span class="de-b">' + esc([o['Tribunal o autor'], o.Fecha].filter(Boolean).join(' · ')) + '</span>') +
+      (o.Estado === 'Propuesto' ? '<span class="pill warn">Propuesto por ' + esc(o.Propuso) + '</span>' : '') + (mod && citasB(o).length ? '<span class="pill">' + cuantos(citasB(o).length, 'cita') + '</span>' : '') + (!mod && o['Verificó'] ? '<span class="pill good">Verificado</span>' : '') + '</button>';
+  });
+  // Con todo desplegado, el botón pliega hasta la rama (o el tipo); si no, despliega todo.
+  var algo = l.some(function (o) { var r = ramasB(o); return r.some(function (x, i) { return !abiertaB(r.slice(0, i + 1)); }); });
+  $('listaB').innerHTML = html ? (todo ? '' : '<div class="todo-b"><button type="button" class="lnk chico" id="todoB">' + (algo ? 'Desplegar todo' : 'Plegar todo') + '</button></div>') + html : '<p class="gris nada-b">No hay resultados' + (bib.buscar.trim() ? ' para "' + esc(bib.buscar.trim()) + '"' : '') + '.</p>';
+  if ($('todoB')) $('todoB').onclick = function () { l.forEach(function (o) { var r = ramasB(o); r.forEach(function (x, i) { bib.ramas[claveB(r.slice(0, i + 1))] = algo; }); }); filasB(); $('todoB').focus(); };
+  $('listaB').querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { abrirB(bib.solapa, b.dataset.id); }; });
+  $('listaB').querySelectorAll('[data-rama]').forEach(function (b, i) {
+    b.disabled = todo;
+    b.onclick = function () { bib.ramas[b.dataset.rama] = b.getAttribute('aria-expanded') !== 'true'; filasB(); $('listaB').querySelectorAll('[data-rama]')[i].focus(); };
+  });
 }
+function desplegarB(o) { if (o) { var r = ramasB(o); r.forEach(function (x, i) { bib.ramas[claveB(r.slice(0, i + 1))] = true; }); } }
 function abrirB(solapa, id) {
   var otra = solapa !== bib.solapa; bib.solapa = solapa; bib.abierto[solapa] = id; bib.detalle = true;
-  if (otra) { bib.rama = ''; bib.estado = ''; bib.buscar = ''; dibujarB(); var s = $('listaB').querySelector('[aria-pressed=true]'); if (s) s.scrollIntoView({ block: 'nearest' }); }
-  else { $('listaB').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.id === id); }); detalleB(); }
+  if (otra) desplegarB(elegidoB());
+  if (otra) { bib.estado = ''; bib.buscar = ''; dibujarB(); var s = $('listaB').querySelector('[aria-pressed=true]'); if (s) s.scrollIntoView({ block: 'nearest' }); }
+  else { $('listaB').querySelectorAll('[data-id]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.id === id); }); detalleB(); }
   $('cuerpo').querySelector('.biblio').classList.add('abierta'); $('detalleB').scrollTop = 0;
   if (matchMedia('(max-width:760px)').matches) $('cuerpo').scrollTop = 0;
 }
@@ -1800,7 +1816,7 @@ function estadoB(o, estado) {
   }).catch(function () {});
 }
 var FICHA_B = {
-  modelos: [['Título', 'input'], ['Rama', 'lista', 'la usan los filtros'], ['Categoría', 'lista'], ['Atajo', 'input', 'opcional'], ['Texto', 14], ['Nota al pie', 2, 'opcional; marcá el lugar con [1] en el texto']],
+  modelos: [['Título', 'input'], ['Rama', 'lista', 'agrupa la lista'], ['Categoría', 'lista'], ['Atajo', 'input', 'opcional'], ['Texto', 14], ['Nota al pie', 2, 'opcional; marcá el lugar con [1] en el texto']],
   fallos: [['Tipo', ['Jurisprudencia', 'Doctrina']], ['Fecha', 'input', 'como figura en la cita'], ['Título', 'ancho', 'autos u obra'], ['Tribunal o autor', 'ancho'], ['Cita', 'ancho', 'publicación, tomo, página'], ['Temas', 'ancho', 'separados con comas'], ['Qué dice', 2, 'una línea, para encontrarlo rápido'], ['Párrafo para citar', 9, 'tal como va en el dictamen, con la cita'], ['Enlace', 'ancho', 'opcional']]
 };
 function fichaB(o) {
@@ -1819,7 +1835,7 @@ function fichaB(o) {
     if (falta) return 'Falta completar: ' + falta + '.';
     ok.disabled = true; var d = { hoja: hoja, datos: datos }; if (o) { d.id = o.ID; d.antes = antes; }
     cambiarB('bibliotecaGuardar', d, o ? 'Guardado.' : datosB.revisa ? 'Agregado.' : 'Propuesta enviada.').then(function () {
-      if (f.isConnected) cerrarCapa(); if (actual() === 'biblioteca') { bib.detalle = true; if (!o) { bib.buscar = ''; bib.rama = ''; bib.estado = ''; } dibujarB(); }
+      if (f.isConnected) cerrarCapa(); if (actual() === 'biblioteca') { bib.detalle = true; if (!o) { bib.buscar = ''; bib.estado = ''; desplegarB(elegidoB()); } dibujarB(); }
     }).catch(function (e) { if (e.reingresar || !f.isConnected) return; ok.disabled = false; var err = f.querySelector('.err'); err.textContent = e.message; err.hidden = false; });
   });
   f.classList.add('ficha-b');
