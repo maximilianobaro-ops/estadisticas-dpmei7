@@ -10,7 +10,7 @@ var HOJAS_BIB = {
     cols: ['ID', 'Título', 'Rama', 'Categoría', 'Atajo', 'Texto', 'Nota al pie', 'Estado', 'Propuso', 'Propuesto el', 'Aprobó', 'Aprobado el'],
     edita: ['Título', 'Rama', 'Categoría', 'Atajo', 'Texto', 'Nota al pie'], pide: ['Título', 'Categoría', 'Texto'] },
   fallos: { hoja: 'Fallos', letra: 'F', nombre: 'Fallo o doctrina', falta: 'la ficha',
-    cols: ['ID', 'Tipo', 'Título', 'Tribunal o autor', 'Fecha', 'Cita', 'Temas', 'Qué dice', 'Párrafo para citar', 'Enlace', 'Verificó', 'Verificado el', 'Estado', 'Propuso', 'Propuesto el', 'Aprobó', 'Aprobado el'],
+    cols: ['ID', 'Tipo', 'Título', 'Tribunal o autor', 'Fecha', 'Cita', 'Temas', 'Qué dice', 'Párrafo para citar', 'Enlace', 'Verificó', 'Verificado el', 'Estado', 'Propuso', 'Propuesto el', 'Aprobó', 'Aprobado el', 'Archivo'],
     edita: ['Tipo', 'Título', 'Tribunal o autor', 'Fecha', 'Cita', 'Temas', 'Qué dice', 'Párrafo para citar', 'Enlace'], pide: ['Tipo', 'Título', 'Párrafo para citar'] }
 };
 var FECHAS_BIB = ['Propuesto el', 'Aprobado el', 'Verificado el'], TOPES_BIB = { 'Texto': 30000, 'Párrafo para citar': 15000, 'Nota al pie': 3000, 'Qué dice': 1500, 'Enlace': 1000 };
@@ -19,6 +19,8 @@ ACCIONES.biblioteca = function (ctx) { exigir_(ctx, SECCION_BIB, 'Ver todo'); re
 ACCIONES.bibliotecaGuardar = function (ctx, b) { return cambiarBiblioteca_(ctx, b, guardarBiblioteca_); };
 ACCIONES.bibliotecaEstado = function (ctx, b) { return cambiarBiblioteca_(ctx, b, estadoBiblioteca_); };
 ACCIONES.bibliotecaVerificar = function (ctx, b) { return cambiarBiblioteca_(ctx, b, verificarBiblioteca_); };
+ACCIONES.bibliotecaArchivo = function (ctx, b) { b.hoja = 'fallos'; return cambiarBiblioteca_(ctx, b, archivoBiblioteca_); };
+ACCIONES.bibliotecaAbrir = abrirArchivoBib_;
 
 function bibId_() {
   var id = PropertiesService.getScriptProperties().getProperty('bibliotecaId');
@@ -47,10 +49,11 @@ function leerBiblioteca_() {
 function verBiblioteca_(ctx) {
   var d = leerBiblioteca_(), revisa = revisaBib_(ctx), yo = quienBib_(ctx), r = { revisa: revisa, yo: yo };
   Object.keys(d).forEach(function (k) {
-    r[k] = d[k].filter(function (o) { return revisa || o.Estado === 'Aprobado' || o.Estado === 'Propuesto' && o.Propuso === yo; }).map(function (o) { delete o.fila; return o; });
+    r[k] = d[k].filter(function (o) { return laVeBib_(o, revisa, yo); }).map(function (o) { delete o.fila; if (o.Archivo) o.Archivo = nombreArchivoBib_(o); return o; });
   });
   return r;
 }
+function laVeBib_(o, revisa, yo) { return revisa || o.Estado === 'Aprobado' || o.Estado === 'Propuesto' && o.Propuso === yo; }
 /** Cuántas propuestas esperan revisión, para la alerta del menú. */
 function pendientesBib_(ctx) {
   if (!revisaBib_(ctx) || !PropertiesService.getScriptProperties().getProperty('bibliotecaId')) return 0;
@@ -133,4 +136,40 @@ function verificarBiblioteca_(ctx, b, h, d, o) {
   escribirBib_(h, o);
   registrar_(ctx, [['Biblioteca: ' + (b.si ? 'verificó' : 'quitó la verificación'), seLlamaBib_(h, o), previo, o['Verificó']]]);
   return o.ID;
+}
+
+/* ----- El fallo completo: un PDF o Word en la carpeta "Fallos completos", al lado de la planilla. En la hoja queda "id|nombre". ----- */
+var TIPOS_BIB = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', odt: 'application/vnd.oasis.opendocument.text' };
+function tipoBib_(nombre) { return TIPOS_BIB[((nombre.match(/\.(\w+)$/) || [])[1] || '').toLowerCase()]; }
+function nombreArchivoBib_(o) { return o.Archivo.split('|').slice(1).join('|'); }
+function carpetaFallos_() {
+  var padre = DriveApp.getFileById(bibId_()).getParents().next(), it = padre.getFoldersByName('Fallos completos');
+  return it.hasNext() ? it.next() : padre.createFolder('Fallos completos');
+}
+/** b: { id, nombre, datos (base64) }, o { id, quitar: true }. Al cambiarlo o quitarlo, el archivo anterior va a la papelera de Drive. */
+function archivoBiblioteca_(ctx, b, h, d, o) {
+  if (!o) throw aviso_('Pedido desconocido.');
+  if (!revisaBib_(ctx) && !(o.Estado === 'Propuesto' && o.Propuso === quienBib_(ctx))) throw aviso_('Solo un Secretario o la Defensora puede cambiar lo que ya está aprobado.');
+  var previo = o.Archivo, nombre = texto_(b.nombre).replace(/[\n|\/\\]/g, ' ').slice(-150);
+  if (b.quitar) { if (!previo) return o.ID; o.Archivo = ''; }
+  else {
+    var tipo = tipoBib_(nombre), bytes;
+    if (!tipo) throw aviso_('Solo se guardan archivos PDF o Word.');
+    try { bytes = Utilities.base64Decode(texto_(b.datos)); } catch (e) { throw aviso_('El archivo llegó dañado. Probá de nuevo.'); }
+    if (!bytes.length) throw aviso_('El archivo llegó vacío.');
+    o.Archivo = carpetaFallos_().createFile(Utilities.newBlob(bytes, tipo, o.ID + ' · ' + nombre)).getId() + '|' + nombre;
+  }
+  escribirBib_(h, o);
+  if (previo) try { DriveApp.getFileById(previo.split('|')[0]).setTrashed(true); } catch (e) { console.warn('No se pudo enviar a la papelera el archivo anterior de ' + o.ID + ': ' + e.message); }
+  registrar_(ctx, [['Biblioteca: ' + (b.quitar ? 'quitó el texto completo' : 'adjuntó el texto completo'), seLlamaBib_(h, o), previo.split('|').slice(1).join('|'), b.quitar ? '' : nombre]]);
+  return o.ID;
+}
+/** b: { id }. El archivo viaja por el panel: así lo abre cualquiera con permiso, sin compartir la carpeta de Drive. */
+function abrirArchivoBib_(ctx, b) {
+  exigir_(ctx, SECCION_BIB, 'Ver todo');
+  var o = leerBiblioteca_().fallos.filter(function (x) { return x.ID === b.id && laVeBib_(x, revisaBib_(ctx), quienBib_(ctx)); })[0];
+  if (!o || !o.Archivo) throw aviso_('Esa ficha no tiene un archivo guardado.');
+  var nombre = nombreArchivoBib_(o), blob;
+  try { var f = DriveApp.getFileById(o.Archivo.split('|')[0]); if (f.isTrashed()) throw new Error('en la papelera'); blob = f.getBlob(); } catch (e) { throw aviso_('No se encontró el archivo en Drive.'); }
+  return { nombre: nombre, tipo: tipoBib_(nombre) || 'application/octet-stream', datos: Utilities.base64Encode(blob.getBytes()) };
 }
