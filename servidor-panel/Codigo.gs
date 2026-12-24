@@ -637,6 +637,7 @@ function avisosDespacho_(ctx) {
   if (ve('Firma y visado')) r.firma = { total: 0, vencidos: 0, hoy: 0 };
   if (ve('Despacho')) r.despacho = { total: 0, vencidos: 0, hoy: 0, corregir: 0 };
   if (!r.firma && !r.despacho) throw aviso_('No tenés permiso para esta sección.');
+  try { r.biblioteca = pendientesBib_(ctx); } catch (e) { console.warn('Avisos de la Biblioteca: ' + e.message); }
   if (!id || !(r.firma && firma) && !(r.despacho && nick)) return r;
   var h = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd').split('-'), dia = lectorDias_(Date.UTC(+h[0], h[1] - 1, +h[2])); // días desde hoy
   leerIngresos_(id, 'B2:K').forEach(function (f) {
