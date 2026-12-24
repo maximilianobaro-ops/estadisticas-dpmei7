@@ -11,10 +11,10 @@ var NORMAS_FIJAS = { L26994: 235975, CPCCN: 16547, CP: 16546, CN: 804, L23849: 2
 ACCIONES.normas = function (ctx, b) {
   exigir_(ctx, SECCION_BIB, 'Ver todo');
   var r = {}, pedidas = b.normas || {}, claves = Object.keys(pedidas);
-  if (claves.length > 25) throw aviso_('Son demasiadas normas juntas.');
+  if (claves.length > 60) throw aviso_('Son demasiadas normas juntas.');
   claves.forEach(function (k) {
     if (!/^(L\d{3,5}|D\d{1,6}\/(19|20)\d\d|CPCCN|CP|CN)$/.test(k)) throw aviso_('Pedido desconocido.');
-    var arts = (Array.isArray(pedidas[k]) ? pedidas[k] : []).map(texto_).filter(function (a) { return /^\d{1,4}( (bis|ter|quater|quinquies))?$/.test(a); }).slice(0, 60);
+    var arts = (Array.isArray(pedidas[k]) ? pedidas[k] : []).map(texto_).filter(function (a) { return /^\d{1,4}( (bis|ter|quater|quinquies))?$/.test(a); }).slice(0, 300);
     try { r[k] = articulosNorma_(k, arts); } catch (e) { console.warn('Norma ' + k + ': ' + e.message); r[k] = { error: true }; }
   });
   return { normas: r };

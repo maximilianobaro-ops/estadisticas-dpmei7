@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=79"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=80"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1629,7 +1629,7 @@ function avisoBiblioteca() {
 }
 function biblioteca() {
   if (datosB) dibujarB(); else $('cuerpo').innerHTML = '<p class="gris">Cargando la Biblioteca…</p>';
-  pedir('biblioteca').then(function (d) { datosB = d; if (actual() === 'biblioteca' && $('capa').hidden && !enCampoB()) dibujarB(); avisos(); })
+  pedir('biblioteca').then(function (d) { datosB = d; if (actual() === 'biblioteca' && $('capa').hidden && !enCampoB()) dibujarB(); adelantarNormas(); avisos(); })
     .catch(function (e) { if (!e.reingresar && actual() === 'biblioteca' && !datosB) $('cuerpo').innerHTML = '<div class="vacio"><b>No se pudo cargar la Biblioteca</b><p>' + esc(e.message) + '</p></div>'; });
 }
 function enCampoB() { var a = document.activeElement; return !!a && $('cuerpo').contains(a) && /^(INPUT|SELECT)$/.test(a.tagName); }
@@ -1863,10 +1863,17 @@ function conNormas(t) {
   return r + esc(t.slice(p));
 }
 /** Pide de una vez los artículos que aparecen en z, así la ventana abre al instante. */
-function traerNormas(z) {
+function traerNormas(z) { pedirNormas([].map.call(z.querySelectorAll('[data-norma]'), function (e) { return e.dataset.norma; })); }
+/** Al entrar a la Biblioteca se piden todos los que se citan. */
+function adelantarNormas() {
+  var l = [];
+  datosB.modelos.map(function (o) { return o.Texto; }).concat(datosB.fallos.map(function (o) { return o['Párrafo para citar']; })).forEach(function (t) { NORMAS.en(t).forEach(function (x) { l.push(x.n + '|' + x.a); }); });
+  pedirNormas(l);
+}
+function pedirNormas(lista) {
   var normas = {}, claves = [];
-  z.querySelectorAll('[data-norma]').forEach(function (e) {
-    var k = e.dataset.norma, c = k.split('|'), y = artsN[k];
+  lista.forEach(function (k) {
+    var c = k.split('|'), y = artsN[k];
     if (y && !y.error || pidiendoN[k]) return;
     pidiendoN[k] = true; claves.push(k); (normas[c[0]] = normas[c[0]] || []).push(c[1]);
   });
@@ -1877,7 +1884,7 @@ function traerNormas(z) {
       artsN[k] = y.error ? { error: true } : y.falta ? { falta: true } : { renglones: y.arts[c[1]], enlace: y.enlace, leida: y.leida, falta: !y.arts[c[1]] };
     });
   }, function () { claves.forEach(function (k) { artsN[k] = { error: true }; }); }).then(function () {
-    claves.forEach(function (k) { delete pidiendoN[k]; }); if (globoN) llenarGlobo();
+    claves.forEach(function (k) { delete pidiendoN[k]; }); if (globoN && claves.indexOf(globoN.de.dataset.norma) >= 0) llenarGlobo();
   });
 }
 function cuerpoGlobo(e) {
@@ -1894,11 +1901,15 @@ function llenarGlobo() {
   g.innerHTML = '<div class="cab-n"><b>Artículo ' + esc(c[1]) + '</b><span>' + esc(NORMAS.nombre(c[0])) + '</span><button type="button" class="lnk" data-cerrar aria-label="Cerrar">✕</button></div><div class="txt-n" tabindex="0">' + cuerpoGlobo(e) + '</div>' +
     (y && y.enlace ? '<div class="pie-n"><span>Texto leído el ' + dm(y.leida) + '</span><a href="' + esc(y.enlace) + '" target="_blank" rel="noopener noreferrer">Ver en InfoLEG</a></div>' : '');
   g.querySelector('[data-cerrar]').onclick = function () { cerrarGlobo(true); };
-  var o = g.querySelector('[data-otra]'); if (o) o.onclick = function () { delete artsN[e.dataset.norma]; traerNormas({ querySelectorAll: function () { return [e]; } }); llenarGlobo(); };
-  var r = e.getClientRects()[0] || e.getBoundingClientRect(), an = g.offsetWidth, al = g.offsetHeight, alto = innerHeight, abajo = alto - r.bottom;
+  var o = g.querySelector('[data-otra]'); if (o) o.onclick = function () { delete artsN[e.dataset.norma]; pedirNormas([e.dataset.norma]); llenarGlobo(); };
+  ubicarGlobo();
+  var i = g.querySelector('.inciso'); if (i) { var z = g.querySelector('.txt-n'), arriba = i.offsetTop - z.offsetTop; if (arriba + Math.min(i.offsetHeight, 90) > z.clientHeight) z.scrollTop = arriba - 30; }
+}
+function ubicarGlobo() {
+  if (!globoN) return;
+  var g = globoN.caja, e = globoN.de, r = e.getClientRects()[0] || e.getBoundingClientRect(), an = g.offsetWidth, al = g.offsetHeight, alto = innerHeight, abajo = alto - r.bottom;
   g.style.left = Math.max(8, Math.min(r.left, innerWidth - an - 8)) + 'px';
   g.style.top = Math.max(8, abajo > al + 14 || abajo > r.top ? Math.min(r.bottom + 6, alto - al - 8) : r.top - al - 6) + 'px';
-  var i = g.querySelector('.inciso'); if (i) { var z = g.querySelector('.txt-n'); y = i.offsetTop - z.offsetTop; if (y + Math.min(i.offsetHeight, 90) > z.clientHeight) z.scrollTop = y - 30; }
 }
 function abrirGlobo(e, fijo) {
   clearTimeout(relojN);
@@ -1908,7 +1919,7 @@ function abrirGlobo(e, fijo) {
   document.body.appendChild(g); globoN = { caja: g, de: e, fijo: fijo }; e.classList.add('abierta');
   g.onmouseenter = function () { clearTimeout(relojN); }; g.onmouseleave = irseGlobo;
   if ((artsN[e.dataset.norma] || {}).error) delete artsN[e.dataset.norma];
-  traerNormas({ querySelectorAll: function () { return [e]; } }); llenarGlobo();
+  pedirNormas([e.dataset.norma]); llenarGlobo();
 }
 function irseGlobo() { clearTimeout(relojN); if (globoN && !globoN.fijo) relojN = setTimeout(cerrarGlobo, 300); }
 function cerrarGlobo(volver) {
@@ -1930,7 +1941,7 @@ document.addEventListener('keydown', function (ev) {
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('norma')) { ev.preventDefault(); abrirGlobo(ev.target, true); if (globoN) globoN.caja.querySelector('.txt-n').focus(); }
 });
 document.addEventListener('scroll', function (ev) { if (globoN && !globoN.caja.contains(ev.target)) cerrarGlobo(); }, true);
-window.addEventListener('hashchange', cerrarGlobo); window.addEventListener('resize', cerrarGlobo);
+window.addEventListener('hashchange', cerrarGlobo); window.addEventListener('resize', ubicarGlobo);
 
 /* ===== Arranque ===== */
 $('plegar').onclick = function () { guardado(CLAVE_PLEGADO, guardado(CLAVE_PLEGADO) === '1' ? '0' : '1'); dibujarMenu(); };
