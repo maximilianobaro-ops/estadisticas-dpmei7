@@ -155,7 +155,7 @@ td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align
 .nota-firma{position:fixed;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:10px;background:var(--navy);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13.5px}.nota-firma[hidden]{display:none}.nota-firma button{border:0;background:none;color:var(--gold-soft);font:inherit;font-weight:700;cursor:pointer;padding:4px 6px;text-decoration:underline}.pjn:focus-visible{outline:2px solid var(--s1)}.copiar{margin-top:-4px;margin-bottom:-2px}
 @media(min-width:761px){table.lf th,table.lf td{padding-left:6px;padding-right:6px}table.lf td.car{min-width:158px}table.lc th,table.lc td{padding-left:4px;padding-right:4px}table.lc td.car{min-width:126px}table.lf .c-pjn{padding-left:2px;padding-right:0}}
 @media screen and (max-width:879px){.tab-ic{display:none}}
-.hm .par{opacity:.75;font-weight:400}.hm td{white-space:nowrap}
+.hm th.finde{color:var(--gold)}.hm .par{opacity:.75;font-weight:400}.hm td{white-space:nowrap}
 .vistas{border:0;border-radius:12px;padding:1px 9px;margin-left:4px;font:inherit;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;background:var(--rep-ink);color:var(--card)}.vistas:hover{opacity:.85}
 tr.rep td{background:var(--rep-bg)}tr.rep td:first-child{box-shadow:inset 4px 0 0 var(--rep-ink)}
 .tab-ic{padding:7px 12px 5px;line-height:0}
@@ -910,7 +910,7 @@ function vDespacho(R,P,an){
       return '<tr'+filaRev(o.k)+'><td><b>'+nomRev(o.k)+'</b></td>'+(corto ? pend+(c2?falta+'<td>'+nf(o.obs)+'</td><td>'+nf(o.asig)+'</td>':'')+'<td>'+nf(o.desp)+'</td>'+(c2?plazo:'')
         : '<td>'+nf(o.asig)+'</td><td>'+nf(o.desp)+'<span class="mb" style="width:'+Math.round(o.desp*44/maxA)+'px"></span></td>'+plazo+'<td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td>'+pend+'<td>'+nf(o.sin)+'</td><td>'+nf(o.obs)+'</td>'+falta+'<td>'+nf(o.firma)+'</td>')+'</tr>'; }).join('')+
     '</tbody></table></div></div>';
-  h+='<div class="card" style="margin-top:14px"><h3>Asignados y despachados por día</h3><div class="nota"><b>12 (15)</b> = ese día le ingresaron 12 y despachó 15. De lunes a viernes, los días con movimiento; el color indica cuánto le ingresó.'+(an?' Con más ancho se ven más días.':'')+'</div>'+mapaCalor(R,P,function(r){return r.ing;},function(r){return r.desp;},function(r){return r.afirmar;},an?Math.max(2,Math.floor((an-90)/48)):0,['Le ingresaron','despachó'])+'</div>';
+  h+='<div class="card" style="margin-top:14px"><h3>Asignados y despachados por día</h3><div class="nota"><b>12 (15)</b> = ese día le ingresaron 12 y despachó 15. Los días con movimiento, también sábados y domingos; el color indica cuánto le ingresó.'+(an?' Con más ancho se ven más días.':'')+'</div>'+mapaCalor(R,P,function(r){return r.ing;},function(r){return r.desp;},function(r){return r.afirmar;},an?Math.max(2,Math.floor((an-90)/48)):0,['Le ingresaron','despachó'])+'</div>';
   return h;
 }
 
@@ -941,18 +941,18 @@ function vFirma(R,P,an){
     th('k','Destino',1)+th('firma',c3?'A la firma':'Firma')+th('esp',c3?'Espera máx.':'Espera')+th('venc',c3?'Vencidos':'Venc.')+(c2?th('obs',c3?'Observados':'Obs.')+th('fir','Firmados'):'')+(c3?th('dm','Demora media'):'')+'</tr></thead><tbody>'+
     L.map(function(o){ return '<tr'+filaRev(o.k)+'><td><b>'+nomRev(o.k)+'</b></td><td>'+nf(o.firma)+'</td><td>'+(o.esp==null?'—':o.esp+' d')+'</td><td class="'+(o.venc?'num-crit':'')+'">'+nf(o.venc)+'</td>'+(c2?'<td>'+nf(o.obs)+'</td><td>'+nf(o.fir)+'</td>':'')+(c3?'<td>'+(o.dm==null?'—':String(o.dm).replace('.',',')+' d')+'</td>':'')+'</tr>'; }).join('')+
     '</tbody></table></div></div>';
-  h+='<div class="card" style="margin-top:14px"><h3>Recibidos y firmados por día</h3><div class="nota"><b>25 (55)</b> = recibió 25 para visar o firmar y firmó 55 ese día. De lunes a viernes, los días con movimiento; el color indica cuánto recibió.'+(an?' Con más ancho se ven más días.':'')+'</div>'+mapaCalor(R,P,function(r){return r.afirmar;},function(r){return r.destino;},function(r){return r.pase!=null&&r.pase>=0?r.pase:null;},an?Math.max(2,Math.floor((an-90)/48)):0)+'</div>';
+  h+='<div class="card" style="margin-top:14px"><h3>Recibidos y firmados por día</h3><div class="nota"><b>25 (55)</b> = recibió 25 para visar o firmar y firmó 55 ese día. Los días con movimiento, también sábados y domingos; el color indica cuánto recibió.'+(an?' Con más ancho se ven más días.':'')+'</div>'+mapaCalor(R,P,function(r){return r.afirmar;},function(r){return r.destino;},function(r){return r.pase!=null&&r.pase>=0?r.pase:null;},an?Math.max(2,Math.floor((an-90)/48)):0)+'</div>';
   return h;
 }
 
 /** Cuadro por día. Con fd2 agrega un segundo dato entre paréntesis; el color sigue al primero. */
 function mapaCalor(R,P,fd,fk,fd2,maxD,dice){
   dice=dice||['Recibió','firmó'];
-  // Días hábiles; también los de lunes a viernes que no lo son pero tuvieron movimiento en este cuadro (por ejemplo, un asueto). Con menos de 5 puede ser una fecha mal escrita, salvo hoy.
+  // Días hábiles, y también sábados, domingos y asuetos con movimiento en este cuadro. Con menos de 3 en toda la oficina puede ser una fecha mal escrita, salvo hoy.
   var mov={}; F.forEach(function(r){ [fd(r),fd2?fd2(r):null].forEach(function(d){ if(d!=null&&d<=HOY) mov[d]=(mov[d]||0)+1; }); });
-  function entra(d){ var w=dow(d); return habil(d)||w>0&&w<6&&(mov[d]>=5||d===HOY&&mov[d]>0); }
+  function entra(d){ return habil(d)||mov[d]>=(D.todo&&d!==HOY?3:1); }
   var vale={}; diasActivos(P).concat(Object.keys(mov).map(Number).filter(function(d){ return en(d,P)&&entra(d); })).forEach(function(d){ vale[d]=1; });
-  var dias=Object.keys(vale).map(Number).sort(function(a,b){return a-b;}); if(dias.length>12) dias=dias.slice(-12);
+  var dias=Object.keys(vale).map(Number).sort(function(a,b){return a-b;}); if(dias.length>14) dias=dias.slice(-14);
   if(dias.length<6){ var todos={}; F.forEach(function(r){var d=fd(r); if(d!=null&&d<=P.b) todos[d]=1;}); dias=Object.keys(todos).map(Number).filter(entra).sort(function(a,b){return a-b;}).slice(-10); }
   if(maxD) dias=dias.slice(-maxD);
   var m={},tot={},mx=1;
@@ -965,7 +965,7 @@ function mapaCalor(R,P,fd,fk,fd2,maxD,dice){
   var cols=['--h1','--h2','--h3','--h4','--h5','--h6'];
   function color(v){ if(!v) return 'var(--h0)'; var i=Math.min(5,Math.floor((v/mx)*6-0.0001)); return 'var('+cols[Math.max(0,i)]+')'; }
   function tinta(v){ return !v ? 'var(--ink)' : Math.floor((v/mx)*6-0.0001)>=5 ? 'var(--h-max)' : v/mx>0.5 ? '#fff' : 'var(--ink)'; }
-  var h='<div class="tabla-wrap"><table class="hm"><thead><tr><th></th>'+dias.map(function(d){return '<th>'+DIAS[dow(d)]+'<br>'+fmtc(d)+'</th>';}).join('')+(maxD?'':'<th>Total</th>')+'</tr></thead><tbody>'+
+  var h='<div class="tabla-wrap"><table class="hm"><thead><tr><th></th>'+dias.map(function(d){return '<th'+(dow(d)%6?'':' class="finde"')+'>'+DIAS[dow(d)]+'<br>'+fmtc(d)+'</th>';}).join('')+(maxD?'':'<th>Total</th>')+'</tr></thead><tbody>'+
     ks.map(function(k){ return '<tr'+(fd2?filaRev(k):'')+'><td class="nom">'+(fd2?nomRev(k):esc(k))+'</td>'+dias.map(function(d){ var v=m[k][d]||0, w=(m2[k]||{})[d]||0; return '<td data-tip="'+esc(k)+' · '+DIAS[dow(d)]+' '+fmt(d)+'<br>'+(fd2?dice[0]+' <b>'+v+'</b> · '+dice[1]+' <b>'+w+'</b>':'<b>'+v+'</b> expediente'+(v===1?'':'s'))+'" style="background:'+color(v)+';color:'+tinta(v)+'">'+texto(v,w)+'</td>'; }).join('')+(maxD?'':'<td class="tot">'+(fd2?texto(tot[k],tot2[k]||0):tot[k])+'</td>')+'</tr>'; }).join('')+
     '</tbody></table></div><div class="escala">menos '+['--h0'].concat(cols).map(function(c){return '<i style="background:var('+c+')"></i>';}).join('')+' más (máx. '+mx+' en un día)</div>';
   return h;
