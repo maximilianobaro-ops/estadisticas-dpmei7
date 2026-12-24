@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=78"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=79"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1726,7 +1726,7 @@ function parrafosModeloB(o) {
   return armarB(o.Texto, llenadoB[o.ID] || {}, sinCitaB[o.ID] || {}, citas);
 }
 function vistaTextoB(l) {
-  return l.map(function (q) { return '<p' + (q.sangria ? ' class="sangria"' : '') + '>' + q.p.map(function (y) { return y.tipo === 'nota' ? '<sup>1</sup>' : y.tipo ? '<span class="t-' + y.tipo + '">' + esc(y.t) + '</span>' : esc(y.t); }).join('') + '</p>'; }).join('');
+  return l.map(function (q) { return '<p' + (q.sangria ? ' class="sangria"' : '') + '>' + q.p.map(function (y) { return y.tipo === 'nota' ? '<sup>1</sup>' : y.tipo ? '<span class="t-' + y.tipo + '">' + esc(y.t) + '</span>' : conNormas(y.t); }).join('') + '</p>'; }).join('');
 }
 /** El modelo en pantalla: cada cita va en su lugar, en un recuadro con su tilde, su estado y su ficha. Al copiar, el texto sale corrido. */
 function vistaModeloB(o) {
@@ -1765,6 +1765,7 @@ function detalleB() {
   z.querySelectorAll('[data-estado]').forEach(function (b) { b.onclick = function () { estadoB(o, b.dataset.estado); }; });
   z.querySelectorAll('[data-ver]').forEach(function (b) { b.onclick = function () { abrirB(mod ? 'fallos' : 'modelos', b.dataset.ver); }; });
   if (!mod) {
+    traerNormas(z);
     $('copiarB').onclick = function () { copiarB(armarB(o['Párrafo para citar'].replace(/[{}]/g, ''), {}, {}, {}), 'Párrafo copiado' + (o['Verificó'] ? '.' : '. La cita está sin verificar.')); };
     if ($('verificarB')) $('verificarB').onclick = function () { cambiarB('bibliotecaVerificar', { hoja: 'fallos', id: o.ID, si: !o['Verificó'] }, o['Verificó'] ? 'Quedó sin verificar.' : 'Cita verificada.'); };
     return;
@@ -1774,6 +1775,7 @@ function detalleB() {
     $('faltaB').textContent = !camposB(o.Texto).length ? '' : n ? (n > 1 ? 'Faltan ' : 'Falta ') + cuantos(n, 'dato') + ', en amarillo.' : 'Datos completos.';
     $('textoB').querySelectorAll('[data-cita]').forEach(function (c) { c.onchange = function () { (sinCitaB[o.ID] = sinCitaB[o.ID] || {})[c.dataset.cita] = !c.checked; rehacer(); $('textoB').querySelector('[data-cita=' + c.dataset.cita + ']').focus(); }; });
     $('textoB').querySelectorAll('[data-ver]').forEach(function (c) { c.onclick = function () { abrirB('fallos', c.dataset.ver); }; });
+    traerNormas($('textoB'));
   }
   z.querySelectorAll('[data-campo]').forEach(function (c) { c.oninput = c.onchange = function () { (llenadoB[o.ID] = llenadoB[o.ID] || {})[c.dataset.campo] = c.value; rehacer(); }; });
   if ($('vaciarB')) $('vaciarB').onclick = function () { delete llenadoB[o.ID]; detalleB(); };
@@ -1850,6 +1852,85 @@ function ayudaB() {
   return '<div class="ancho ayuda-b"><p>Lo que cambia en cada caso va entre llaves: <code>{fojas}</code>. Para elegir entre opciones: <code>{actora/demandada}</code>. Con <code>&gt;&gt;</code> al empezar, el párrafo lleva sangría. No pongas nombres reales.</p>' +
     '<label class="c">Insertar una cita donde está el cursor<select id="ponerCitaB"><option value="">Elegí un fallo o una obra</option>' + datosB.fallos.filter(function (y) { return y.Estado !== 'Archivado'; }).map(function (y) { return '<option value="' + y.ID + '">' + esc(y.ID + ' · ' + [y['Tribunal o autor'], y['Título']].filter(Boolean).join(', ').slice(0, 90)) + '</option>'; }).join('') + '</select></label></div>';
 }
+
+/* ----- Normas citadas: el artículo, de InfoLEG, en una ventana flotante ----- */
+var artsN = {}, pidiendoN = {}, globoN = null, relojN = 0; // artsN['L26061|40'] = { renglones, enlace, leida } · { falta } · { error }
+function conNormas(t) {
+  var p = 0, r = '';
+  NORMAS.en(t).forEach(function (x) {
+    r += esc(t.slice(p, x.i)) + '<span class="norma" role="button" tabindex="0" data-norma="' + x.n + '|' + x.a + '" data-inc="' + esc(x.inc) + '">' + esc(t.slice(x.i, x.f)) + '</span>'; p = x.f;
+  });
+  return r + esc(t.slice(p));
+}
+/** Pide de una vez los artículos que aparecen en z, así la ventana abre al instante. */
+function traerNormas(z) {
+  var normas = {}, claves = [];
+  z.querySelectorAll('[data-norma]').forEach(function (e) {
+    var k = e.dataset.norma, c = k.split('|'), y = artsN[k];
+    if (y && !y.error || pidiendoN[k]) return;
+    pidiendoN[k] = true; claves.push(k); (normas[c[0]] = normas[c[0]] || []).push(c[1]);
+  });
+  if (!claves.length) return;
+  pedir('normas', { normas: normas }).then(function (d) {
+    claves.forEach(function (k) {
+      var c = k.split('|'), y = d.normas[c[0]] || { error: true };
+      artsN[k] = y.error ? { error: true } : y.falta ? { falta: true } : { renglones: y.arts[c[1]], enlace: y.enlace, leida: y.leida, falta: !y.arts[c[1]] };
+    });
+  }, function () { claves.forEach(function (k) { artsN[k] = { error: true }; }); }).then(function () {
+    claves.forEach(function (k) { delete pidiendoN[k]; }); if (globoN) llenarGlobo();
+  });
+}
+function cuerpoGlobo(e) {
+  var k = e.dataset.norma, y = artsN[k], inc = e.dataset.inc;
+  if (!y) return '<p class="gris">Buscando el artículo en InfoLEG…</p>';
+  if (y.error) return '<p>No se pudo leer InfoLEG.</p><p><button type="button" class="btn" data-otra>Probar de nuevo</button></p>';
+  if (!y.renglones) return '<p>' + (y.enlace ? 'No encontré ese artículo en el texto de InfoLEG. Revisá la cita.' : 'Esta norma no está en InfoLEG.') + '</p>';
+  var esInc = inc && new RegExp('^["“]?(?:inc(?:iso)?\\.?\\s*)?' + inc + '\\s*[°º]?\\s*[).\\-–—]', 'i'), ya = false;
+  return y.renglones.map(function (l) { var es = esInc && !ya && esInc.test(l); ya = ya || es; return '<p' + (es ? ' class="inciso"' : '') + '>' + esc(l) + '</p>'; }).join('');
+}
+function llenarGlobo() {
+  var g = globoN.caja, e = globoN.de, c = e.dataset.norma.split('|'), y = artsN[e.dataset.norma];
+  if (!e.isConnected) { cerrarGlobo(); return; }
+  g.innerHTML = '<div class="cab-n"><b>Artículo ' + esc(c[1]) + '</b><span>' + esc(NORMAS.nombre(c[0])) + '</span><button type="button" class="lnk" data-cerrar aria-label="Cerrar">✕</button></div><div class="txt-n" tabindex="0">' + cuerpoGlobo(e) + '</div>' +
+    (y && y.enlace ? '<div class="pie-n"><span>Texto leído el ' + dm(y.leida) + '</span><a href="' + esc(y.enlace) + '" target="_blank" rel="noopener noreferrer">Ver en InfoLEG</a></div>' : '');
+  g.querySelector('[data-cerrar]').onclick = function () { cerrarGlobo(true); };
+  var o = g.querySelector('[data-otra]'); if (o) o.onclick = function () { delete artsN[e.dataset.norma]; traerNormas({ querySelectorAll: function () { return [e]; } }); llenarGlobo(); };
+  var r = e.getClientRects()[0] || e.getBoundingClientRect(), an = g.offsetWidth, al = g.offsetHeight, alto = innerHeight, abajo = alto - r.bottom;
+  g.style.left = Math.max(8, Math.min(r.left, innerWidth - an - 8)) + 'px';
+  g.style.top = Math.max(8, abajo > al + 14 || abajo > r.top ? Math.min(r.bottom + 6, alto - al - 8) : r.top - al - 6) + 'px';
+  var i = g.querySelector('.inciso'); if (i) { var z = g.querySelector('.txt-n'); y = i.offsetTop - z.offsetTop; if (y + Math.min(i.offsetHeight, 90) > z.clientHeight) z.scrollTop = y - 30; }
+}
+function abrirGlobo(e, fijo) {
+  clearTimeout(relojN);
+  if (globoN && globoN.de === e) { globoN.fijo = globoN.fijo || fijo; return; }
+  cerrarGlobo();
+  var g = document.createElement('div'); g.className = 'globo-n'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-label', 'Texto del artículo');
+  document.body.appendChild(g); globoN = { caja: g, de: e, fijo: fijo }; e.classList.add('abierta');
+  g.onmouseenter = function () { clearTimeout(relojN); }; g.onmouseleave = irseGlobo;
+  if ((artsN[e.dataset.norma] || {}).error) delete artsN[e.dataset.norma];
+  traerNormas({ querySelectorAll: function () { return [e]; } }); llenarGlobo();
+}
+function irseGlobo() { clearTimeout(relojN); if (globoN && !globoN.fijo) relojN = setTimeout(cerrarGlobo, 300); }
+function cerrarGlobo(volver) {
+  clearTimeout(relojN); if (!globoN) return;
+  var e = globoN.de; globoN.caja.remove(); globoN = null; e.classList.remove('abierta'); if (volver === true && e.isConnected) e.focus();
+}
+/* Con el mouse encima se abre y al salir se cierra; con un clic (o Enter, o tocando en el celular) queda abierta. */
+document.addEventListener('pointerover', function (ev) {
+  var e = ev.pointerType === 'mouse' && ev.target.closest && ev.target.closest('.norma'); if (!e || globoN && globoN.fijo) return;
+  clearTimeout(relojN); relojN = setTimeout(function () { if (e.isConnected) abrirGlobo(e, false); }, 250);
+});
+document.addEventListener('pointerout', function (ev) { if (ev.target.closest && ev.target.closest('.norma')) { if (globoN) irseGlobo(); else clearTimeout(relojN); } });
+document.addEventListener('click', function (ev) {
+  var e = ev.target.closest && ev.target.closest('.norma');
+  if (e) abrirGlobo(e, true); else if (globoN && ev.target.isConnected && !globoN.caja.contains(ev.target)) cerrarGlobo();
+});
+document.addEventListener('keydown', function (ev) {
+  if (ev.key === 'Escape' && globoN) { cerrarGlobo(true); return; }
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('norma')) { ev.preventDefault(); abrirGlobo(ev.target, true); if (globoN) globoN.caja.querySelector('.txt-n').focus(); }
+});
+document.addEventListener('scroll', function (ev) { if (globoN && !globoN.caja.contains(ev.target)) cerrarGlobo(); }, true);
+window.addEventListener('hashchange', cerrarGlobo); window.addEventListener('resize', cerrarGlobo);
 
 /* ===== Arranque ===== */
 $('plegar').onclick = function () { guardado(CLAVE_PLEGADO, guardado(CLAVE_PLEGADO) === '1' ? '0' : '1'); dibujarMenu(); };
