@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=85"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=86"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1735,7 +1735,25 @@ function vistaTextoB(l) {
     if (y.tipo === 'cita') { var sig = partes[partes.indexOf(y) + 1]; return '<span class="t-cita" data-de="' + y.id + '">' + conNormas(y.t) + '</span>' + (sig && sig.tipo === 'cita' && sig.id === y.id ? '' : llamadaB(y.id)); }
     return y.tipo ? '<span class="t-' + y.tipo + '">' + esc(y.t) + '</span>' : conNormas(y.t);
   }
-  return l.map(function (q) { return '<p' + (q.sangria ? ' class="sangria"' : '') + '>' + q.p.map(parte).join('') + '</p>'; }).join('');
+  return cursivaB(l.map(function (q) { return '<p' + (q.sangria ? ' class="sangria"' : '') + '>' + q.p.map(parte).join('') + '</p>'; }).join(''));
+}
+/** Pone en cursiva lo que va entre comillas, sin tocar las etiquetas. Una comilla que no cierra se deja como está: no arrastra la cursiva al resto. */
+function cursivaB(html) {
+  var hondo = 0, recta = false; // hondo: comillas abiertas, por si hay unas dentro de otras
+  function resto(i) { return html.slice(i).replace(/<[^>]*>/g, function (e) { return e === '</p>' ? '\n' : ''; }); }
+  function son(t, re) { return (t.match(re) || []).length; }
+  return html.replace(/<[^>]*>|[“«]|[”»]|&quot;|[^<“”«»&]+|&/g, function (t, i) {
+    if (t.charAt(0) === '<') return t;
+    var antes = hondo > 0 || recta, r;
+    if (t === '&quot;') recta = !recta && resto(i + t.length).split('\n')[0].indexOf(t) >= 0;
+    else if (/[”»]/.test(t)) hondo = Math.max(0, hondo - 1);
+    else if (/[“«]/.test(t)) {
+      r = resto(i + t.length);
+      if (hondo) { r = r.split('\n')[0]; if (son(r, /[”»]/g) - son(r, /[“«]/g) > hondo) hondo++; }
+      else if (/^[^\n]*[”»]|^[^“«]*[”»]/.test(r)) hondo = 1;
+    }
+    return antes || hondo || recta ? '<i>' + t + '</i>' : t;
+  });
 }
 function llamadaB(id, hueco) {
   var f = falloB(id), de = f ? [f['Tribunal o autor'], f['Título']].filter(Boolean).join(', ') : id;
@@ -1793,7 +1811,7 @@ function cuerpoModeloB(o) {
     return '<label>' + esc(et) + (op.length > 1 ? '<select data-campo="' + esc(c) + '"><option value="">' + esc(op[0]) + '…</option>' + op.map(function (y) { return '<option' + (l[c] === y ? ' selected' : '') + '>' + esc(y) + '</option>'; }).join('') + '</select>' :
       '<input type="text" autocomplete="off" data-campo="' + esc(c) + '" value="' + esc(l[c] || '') + '">') + '</label>';
   }).join('') + '</div></div>' : '<span id="faltaB" hidden></span>') +
-    '<div class="texto-b" id="textoB"></div>' + (o['Nota al pie'] ? '<p class="nota-b"><sup>1</sup> ' + esc(o['Nota al pie']) + '</p>' : '');
+    '<div class="texto-b" id="textoB"></div>' + (o['Nota al pie'] ? '<p class="nota-b"><sup>1</sup> ' + cursivaB(esc(o['Nota al pie'])) + '</p>' : '');
 }
 function verificadoB(f) { return f['Verificó'] ? '<span class="pill good">Verificado</span>' : '<span class="pill warn">Sin verificar</span>'; }
 var ACEPTA_B = '.pdf,.doc,.docx,.odt';
