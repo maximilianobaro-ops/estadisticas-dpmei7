@@ -30,7 +30,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .marca{display:flex;align-items:center;gap:11px;padding:13px 15px;border-bottom:2px solid var(--gold);height:66px;overflow:hidden;white-space:nowrap}
 .marca-t b{display:block;font-size:15px}.marca-t span{font-size:12px;color:#c3cbe0}
 .lado nav{flex:1;overflow:auto;padding:10px 8px}
-.op{display:flex;align-items:center;gap:12px;width:100%;height:42px;padding:0 14px;margin-bottom:2px;border:0;border-radius:8px;background:none;color:#d7deea;text-decoration:none;white-space:nowrap;overflow:hidden}
+.op{display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:4px 14px;margin-bottom:2px;border:0;border-radius:8px;background:none;color:#d7deea;text-decoration:none;white-space:nowrap;overflow:hidden}
 .op:hover{background:rgba(255,255,255,.08);color:#fff}
 .op.on{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
 .op.on svg{color:var(--gold)}
@@ -237,7 +237,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 .abajo{display:none}
 .hoja{align-self:flex-end;background:var(--card);width:100%;border-radius:14px 14px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
 .hoja .op small,.abajo .op small{color:var(--warn-ink)}
-.hoja .op{color:var(--ink);height:48px}.hoja .op:hover,.hoja .op.on{background:var(--line2);color:var(--ink)}
+.hoja .op{color:var(--ink);min-height:48px}.hoja .op:hover,.hoja .op.on{background:var(--line2);color:var(--ink)}
 @media (max-width:1000px){.quien .cargo{display:none}}
 @media screen and (max-width:760px){
   .app{flex-direction:column}

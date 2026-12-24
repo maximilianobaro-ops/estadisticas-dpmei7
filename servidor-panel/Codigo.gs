@@ -551,11 +551,11 @@ function avisosDespacho_(ctx) {
   var h = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd').split('-'), dia = lectorDias_(Date.UTC(+h[0], h[1] - 1, +h[2])); // días desde hoy
   leerIngresos_(id, 'B2:K').forEach(function (f) {
     var ingreso = dia(f[0]); if (ingreso === null) return;
-    function sumar(a) { var v = dia(f[5], ingreso); a.total++; if (v !== null && v < 0) a.vencidos++; else if (v === 0) a.hoy++; }
+    function sumar(a, que) { var v = dia(f[5], ingreso); a[que || 'total']++; if (v !== null && v < 0) a.vencidos++; else if (v === 0) a.hoy++; }
     if (r.firma && firma && firmable_(ctx, f)) sumar(r.firma);
     if (!r.despacho || !nick || texto_(f[4]) !== nick || dia(f[9], ingreso) !== null) return;
     var pase = texto_(f[8]), enviado = dia(f[6], ingreso) !== null;
-    if (/^obs/i.test(pase) || !pase && enviado && !texto_(f[7])) r.despacho.corregir++; else if (!pase && !enviado) sumar(r.despacho);
+    if (/^obs/i.test(pase) || !pase && enviado && !texto_(f[7])) sumar(r.despacho, 'corregir'); else if (!pase && !enviado) sumar(r.despacho);
   });
   return r;
 }
