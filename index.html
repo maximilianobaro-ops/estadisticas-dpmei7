@@ -1337,7 +1337,7 @@ if (EN){
     if (local(CLAVE_PART)) st.vista='partido';
   }
   tabs.appendChild(document.querySelector('.actualizado'));
-  if (LISTA) botonFinal();
+  botonFinal(); // solo se ve donde hay un listado largo
 }
 
 /** Botón flotante de Despacho y de Firma y visado: lleva al final del listado (cargando lo que falte) y, estando ahí, vuelve arriba. */
