@@ -902,6 +902,21 @@ function vAudiencias(P){
   return h;
 }
 
+/* Ingresos por período: la semana, por día (los últimos 7); el mes, por semana de lunes a domingo; el semestre, por mes. Un rango libre se abre según cuánto abarca. Un solo día no lleva gráfico. */
+function ingresosPorPeriodo(R,P){
+  if(P.a>=P.b&&st.p!=='semana') return null;
+  var n=P.b-P.a+1, modo=st.p==='semana'?'dia':st.p==='mes'?'semana':st.p==='todo'?'mes':n<=10?'dia':n<=62?'semana':'mes';
+  var a=st.p==='semana'?P.b-6:P.a, l=[], d=a, f;
+  while(d<=P.b){
+    var x=dia2date(d);
+    f=modo==='dia'?d:modo==='semana'?d+(7-dow(d))%7:deIso(new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).toISOString().slice(0,10));
+    if(f>P.b) f=P.b;
+    var v=R.filter(function(r){ return r.ing>=d&&r.ing<=f; }).length, mes=MESES[x.getUTCMonth()], soloFinde=modo==='semana'&&!v&&(dow(d)+6)%7>4;
+    if(!soloFinde) l.push(modo==='dia'?{k:DIAS[dow(d)],k2:fmtc(d),v:v,t:DIAS[dow(d)]+' '+fmt(d),antes:d<P.a}:modo==='semana'?{k:fmtc(d),k2:d===f?'':'al '+fmtc(f),v:v,t:d===f?fmt(d):'Del '+fmt(d)+' al '+fmt(f)}:{k:mes.charAt(0).toUpperCase()+mes.slice(1),k2:String(x.getUTCFullYear()),v:v,t:mes+' '+x.getUTCFullYear()});
+    d=f+1;
+  }
+  return {items:l,nota:modo==='dia'?(st.p==='semana'?'Últimos 7 días, hasta el '+fmtc(P.b)+'.'+(a<P.a?' En claro, los días anteriores a esta semana: no están sumados en los totales de arriba.':''):'Por día.'):modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.'};
+}
 function vIngresos(R,P){
   var I=R.filter(function(r){return en(r.ing,P);});
   var h='<div class="kpis">'+kpi('Ingresos del período',nf(I.length),esc(P.t))+
@@ -911,6 +926,8 @@ function vIngresos(R,P){
     kpi('Cargados en Defensa.net',pc(I.filter(function(r){return r.dnet;}).length,I.length),nf(I.filter(function(r){return !r.dnet;}).length)+' sin cargar','gold')+
     '</div>';
   if(!I.length) return h+'<div class="card"><div class="vacio">Sin ingresos en el período con estos filtros.</div></div>';
+  var ip=ingresosPorPeriodo(R,P);
+  if(ip) h+='<div class="card" style="margin-bottom:14px"><h3>Ingresos por período</h3><div class="nota">'+ip.nota+'</div>'+slot(columnasPeriodo,ip)+'</div>';
   var colF={Familia:'var(--s1)',Patrimonial:'var(--s2)',Otros:'var(--s3)'};
   var pj=ordenar(cuenta(I.filter(function(r){return r.fuero!=='Otros';}),function(r){return r.juz;})).map(function(x){return {k:'Jdo. '+x.k,v:x.v,c:colF[fueroDe(x.k)],tip:fueroDe(x.k)};});
   var otros=ordenar(cuenta(I.filter(function(r){return r.fuero==='Otros';}),function(r){return r.juz;}));
@@ -1232,6 +1249,20 @@ function columnas(el,a){
     s+='<g class="hitg" data-tip="'+DIAS[dow(d)]+' '+fmt(d)+'<br><b>'+nf(a.v[i])+'</b> '+esc(a.n.toLowerCase())+'"><rect class="hit" x="'+(ml+i*pw)+'" y="'+mt+'" width="'+pw+'" height="'+(H-mb-mt)+'"></rect>'+
       (h>0?'<path class="bar" fill="var(--s1)" d="M'+x+','+(H-mb)+' v-'+Math.max(0,h-4)+' a4,4 0 0 1 4,-4 h'+(bw-8)+' a4,4 0 0 1 4,4 v'+Math.max(0,h-4)+' z"></path>':'')+'</g>';
     if(i%Math.max(1,Math.ceil(n/Math.max(2,Math.floor((W-ml)/46))))===0) s+='<text class="ax" x="'+(ml+i*pw+pw/2)+'" y="'+(H-mb+16)+'" text-anchor="middle">'+fmtc(d)+'</text>';
+  });
+  el.innerHTML=s+'</svg>';
+}
+
+/** Pocas columnas, anchas y con el número arriba. */
+function columnasPeriodo(el,a){
+  var it=a.items,n=it.length,W=el.clientWidth||600,H=230,ml=34,mb=42,mt=22,mx=nice(Math.max.apply(null,it.map(function(x){return x.v;}).concat([4])));
+  var pw=(W-ml-8)/n,bw=Math.max(6,Math.min(72,pw*.62)),s='<svg viewBox="0 0 '+W+' '+H+'" height="'+H+'" role="img" aria-label="'+esc(it.map(function(x){return x.t+': '+x.v;}).join('. '))+'">'+ejeY(W,H,ml,mb,mt,mx);
+  it.forEach(function(x,i){
+    var c=ml+i*pw+pw/2,h=Math.round(x.v/mx*(H-mb-mt)),y=H-mb-h,q=Math.min(4,h);
+    s+='<g class="hitg" data-tip="'+esc(x.t)+'<br><b>'+nf(x.v)+'</b> ingreso'+(x.v===1?'':'s')+'"><rect class="hit" x="'+(ml+i*pw)+'" y="0" width="'+pw+'" height="'+(H-mb)+'"></rect>'+
+      (h>0?'<path class="bar" fill="var(--s1)"'+(x.antes?' opacity=".4"':'')+' d="M'+(c-bw/2)+','+(H-mb)+' v-'+(h-q)+' a'+q+','+q+' 0 0 1 '+q+',-'+q+' h'+(bw-2*q)+' a'+q+','+q+' 0 0 1 '+q+','+q+' v'+(h-q)+' z"></path>':'')+
+      '<text class="lbl" x="'+c+'" y="'+(y-6)+'" text-anchor="middle" style="font-weight:700">'+nf(x.v)+'</text></g>'+
+      '<text class="lbl" x="'+c+'" y="'+(H-mb+16)+'" text-anchor="middle">'+esc(pw<66?x.k.slice(0,5).replace(/^(\D{3}).*/,'$1'):x.k)+'</text><text class="ax" x="'+c+'" y="'+(H-mb+31)+'" text-anchor="middle">'+esc(x.k2)+'</text>';
   });
   el.innerHTML=s+'</svg>';
 }
