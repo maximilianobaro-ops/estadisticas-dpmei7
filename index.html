@@ -123,6 +123,9 @@ select:focus,input:focus,button:focus-visible{outline:none;border-color:var(--na
 .ax{font-size:11px;fill:var(--ink2)}
 .ax-l{stroke:var(--grid);stroke-width:1}
 .lbl{font-size:11.5px;fill:var(--ink)}
+.lbl.sobre{font-weight:700;paint-order:stroke;stroke:var(--card);stroke-width:3.5px;stroke-linejoin:round}
+.tend-l{fill:none;stroke:var(--gold);stroke-width:2.5;stroke-dasharray:7 5;stroke-linecap:round;pointer-events:none}
+.tend{color:var(--ink);white-space:nowrap}.tend:before{content:'';display:inline-block;width:20px;border-top:2.5px dashed var(--gold);margin:0 5px 0 6px;vertical-align:middle}
 .lbl2{font-size:11.5px;fill:var(--ink2)}
 .leyenda{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink2);margin:0 0 8px}
 .leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
@@ -912,10 +915,23 @@ function ingresosPorPeriodo(R,P){
     f=modo==='dia'?d:modo==='semana'?d+(7-dow(d))%7:deIso(new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).toISOString().slice(0,10));
     if(f>P.b) f=P.b;
     var v=R.filter(function(r){ return r.ing>=d&&r.ing<=f; }).length, mes=MESES[x.getUTCMonth()], soloFinde=modo==='semana'&&!v&&(dow(d)+6)%7>4;
+    for(var dh=0,q=d;q<=f;q++) if(habil(q)) dh++;
     if(!soloFinde) l.push(modo==='dia'?{k:DIAS[dow(d)],k2:fmtc(d),v:v,t:DIAS[dow(d)]+' '+fmt(d)}:modo==='semana'?{k:fmtc(d),k2:d===f?'':'al '+fmtc(f),v:v,t:d===f?fmt(d):'Del '+fmt(d)+' al '+fmt(f)}:{k:mes.charAt(0).toUpperCase()+mes.slice(1),k2:String(x.getUTCFullYear()),v:v,t:mes+' '+x.getUTCFullYear()});
+    if(!soloFinde) l[l.length-1].dh=dh;
     d=f+1;
   }
-  return {items:l,nota:modo==='dia'?'Por día.':modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.'};
+  var t=tendencia(l);
+  return {items:l,linea:t,nota:(modo==='dia'?'Por día.':modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.')+(t?' <span class="tend">Tendencia</span>'+(modo==='dia'?', sin contar los días inhábiles.':', según los ingresos por día hábil.'):'')};
+}
+// Recta de tendencia sobre el ritmo por día hábil, para que un mes o una semana incompletos no parezcan una baja. Necesita tres puntos.
+function tendencia(l){
+  var p=[], w=0, x=0, y=0, a=0, b=0;
+  l.forEach(function(o,i){ if(o.dh) p.push({x:i,y:o.v/o.dh,w:o.dh}); });
+  if(p.length<3) return null;
+  p.forEach(function(o){ w+=o.w; x+=o.w*o.x; y+=o.w*o.y; }); x/=w; y/=w;
+  p.forEach(function(o){ a+=o.w*(o.x-x)*(o.y-y); b+=o.w*(o.x-x)*(o.x-x); });
+  var m=a/b, dias=p.map(function(o){return o.w;}).sort(function(c,d){return c-d;})[Math.floor(p.length/2)];
+  return [p[0].x,p[p.length-1].x].map(function(i){ return {i:i,v:Math.max(0,(y+m*(i-x))*dias)}; });
 }
 function vIngresos(R,P){
   var I=R.filter(function(r){return en(r.ing,P);});
@@ -942,10 +958,14 @@ function vIngresos(R,P){
     pj=fam.map(uno('Familia')).concat({k:'Patrimoniales',v:suma(pat),c:colF.Patrimonial,tip:detalle(pat)},{k:'Otros',v:suma(otros),c:colF.Otros,tip:detalle(otros)});
   }
   card('Por juzgado',abierto?'Detalle de lo elegido en los filtros.':'Otros: comerciales, laborales y demás ajenos a la competencia. Para ver el detalle, elegí el fuero en el filtro.',slot(barras,{items:pj,unidad:'ingresos',total:I.length,conPct:true,fila:pj.length<=6?32:26}));
-  card('Por objeto','Clasificación por palabras de la carátula.',slot(barras,{items:ordenar(cuenta(I,function(r){return r.obj;})),unidad:'ingresos',total:I.length}));
-  card('Por despachante asignado','',slot(barras,{items:ordenar(cuenta(I,function(r){return r.desp;})),unidad:'ingresos',total:I.length}));
-  var serie=serieDiaria(R,P);
-  card('Ingresos por día',serie.ext?'Últimos 15 días hábiles hasta el fin del período.':'Días hábiles del período.',slot(columnas,{dias:serie.dias,v:serie.ing,n:'Ingresos'}));
+  // "Por objeto" no pasa del largo de "Por despachante", que va al lado: los menos frecuentes se juntan al final.
+  var pd=ordenar(cuenta(I,function(r){return r.desp;})), po=ordenar(cuenta(I,function(r){return r.obj;})), tope=st.desp?8:Math.max(pd.length,3); // con un solo despachante elegido no hay contra qué emparejar
+  if(po.length>tope){ var resto=po.splice(tope-1); po.push({k:'Otros '+resto.length+' objetos',v:suma(resto),tip:detalle(resto)}); }
+  function porDia(){ var serie=serieDiaria(R,P); card('Ingresos por día',serie.ext?'Últimos 15 días hábiles hasta el fin del período.':'Días hábiles del período.',slot(columnas,{dias:serie.dias,v:serie.ing,n:'Ingresos'})); }
+  if(!ip) porDia();
+  card('Por objeto','Clasificación por palabras de la carátula.',slot(barras,{items:po,unidad:'ingresos',total:I.length}));
+  card('Por despachante asignado','Vistas asignadas a cada uno.',slot(barras,{items:pd,unidad:'ingresos',total:I.length}));
+  if(ip) porDia();
   h+='<div class="grid g2 cinco">'+cards.join('')+'</div>';
   return h;
 }
@@ -1263,16 +1283,18 @@ function columnas(el,a){
 
 /** Pocas columnas, anchas y con el número arriba. */
 function columnasPeriodo(el,a){
-  var it=a.items,n=it.length,W=el.clientWidth||600,H=230,ml=34,mb=42,mt=22,mx=nice(Math.max.apply(null,it.map(function(x){return x.v;}).concat([4])));
-  var pw=(W-ml-8)/n,bw=Math.max(6,Math.min(72,pw*.62)),s='<svg viewBox="0 0 '+W+' '+H+'" height="'+H+'" role="img" aria-label="'+esc(it.map(function(x){return x.t+': '+x.v;}).join('. '))+'">'+ejeY(W,H,ml,mb,mt,mx);
+  var it=a.items,n=it.length,W=el.clientWidth||600,H=230,ml=34,mb=42,mt=22,mx=nice(Math.max.apply(null,it.concat(a.linea||[]).map(function(x){return x.v;}).concat([4])));
+  var pw=(W-ml-8)/n, rot='',bw=Math.max(6,Math.min(72,pw*.62)),s='<svg viewBox="0 0 '+W+' '+H+'" height="'+H+'" role="img" aria-label="'+esc(it.map(function(x){return x.t+': '+x.v;}).join('. '))+'">'+ejeY(W,H,ml,mb,mt,mx);
   it.forEach(function(x,i){
     var c=ml+i*pw+pw/2,h=Math.round(x.v/mx*(H-mb-mt)),y=H-mb-h,q=Math.min(4,h);
     s+='<g class="hitg" data-tip="'+esc(x.t)+'<br><b>'+nf(x.v)+'</b> ingreso'+(x.v===1?'':'s')+'"><rect class="hit" x="'+(ml+i*pw)+'" y="0" width="'+pw+'" height="'+(H-mb)+'"></rect>'+
       (h>0?'<path class="bar" fill="var(--s1)" d="M'+(c-bw/2)+','+(H-mb)+' v-'+(h-q)+' a'+q+','+q+' 0 0 1 '+q+',-'+q+' h'+(bw-2*q)+' a'+q+','+q+' 0 0 1 '+q+','+q+' v'+(h-q)+' z"></path>':'')+
-      '<text class="lbl" x="'+c+'" y="'+(y-6)+'" text-anchor="middle" style="font-weight:700">'+nf(x.v)+'</text></g>'+
+      '</g>'+
       '<text class="lbl" x="'+c+'" y="'+(H-mb+16)+'" text-anchor="middle">'+esc(pw<66?x.k.slice(0,5).replace(/^(\D{3}).*/,'$1'):x.k)+'</text><text class="ax" x="'+c+'" y="'+(H-mb+31)+'" text-anchor="middle">'+esc(x.k2)+'</text>';
+    rot+='<text class="lbl sobre" x="'+c+'" y="'+(y-6)+'" text-anchor="middle">'+nf(x.v)+'</text>';
   });
-  el.innerHTML=s+'</svg>';
+  if(a.linea) s+='<path class="tend-l" d="'+a.linea.map(function(o,j){ return (j?'L':'M')+(ml+o.i*pw+pw/2)+','+(H-mb-o.v/mx*(H-mb-mt)); }).join(' ')+'"></path>';
+  el.innerHTML=s+rot+'</svg>';
 }
 
 function paso(v){ var r=v/4, p=Math.pow(10,Math.floor(Math.log10(r))), f=r/p; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p; }
