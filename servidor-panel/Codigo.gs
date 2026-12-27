@@ -625,8 +625,15 @@ function verDespacho_(ctx, b) {
   return {
     otras: otras, base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
     nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer,
-    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), enviar: enviar, dictamen: dictamen, retirar: retirar, enviarA: envia ? destinosPosibles_(id) : []
+    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), nicks: nicks_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, enviarA: envia ? destinosPosibles_(id) : []
   };
+}
+
+/** { nombre en "Destino": nombre en "Despacha" } de quienes figuran distinto en cada columna. */
+function nicks_(padron) {
+  var r = {};
+  padron.personas.forEach(function (p) { if (p['Nick Firma'] && p['Nick Despacho'] && p['Nick Firma'] !== p['Nick Despacho']) r[p['Nick Firma']] = p['Nick Despacho']; });
+  return r;
 }
 
 /**
