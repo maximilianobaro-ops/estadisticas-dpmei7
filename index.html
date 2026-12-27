@@ -94,7 +94,7 @@ select:focus,input:focus,button:focus-visible{outline:none;border-color:var(--na
 
 /* tarjetas */
 .grid{display:grid;gap:14px}
-.g2{grid-template-columns:1fr 1fr}
+.g2{grid-template-columns:1fr 1fr}.cinco>:last-child:nth-child(odd){grid-column:1/-1}
 .g3{grid-template-columns:2fr 1fr}
 @media (max-width:1000px){.g2,.g3{grid-template-columns:1fr}}
 .card{background:var(--card);border-radius:10px;box-shadow:0 1px 2px rgba(20,33,61,.08),0 1px 6px rgba(20,33,61,.06);padding:14px 16px;min-width:0}
@@ -926,19 +926,27 @@ function vIngresos(R,P){
     kpi('Cargados en Defensa.net',pc(I.filter(function(r){return r.dnet;}).length,I.length),nf(I.filter(function(r){return !r.dnet;}).length)+' sin cargar','gold')+
     '</div>';
   if(!I.length) return h+'<div class="card"><div class="vacio">Sin ingresos en el período con estos filtros.</div></div>';
+  var colF={Familia:'var(--s1)',Patrimonial:'var(--s2)',Otros:'var(--s3)'}, cards=[];
+  function card(t,nota,g){ cards.push('<div class="card"><h3>'+t+'</h3>'+(nota?'<div class="nota">'+nota+'</div>':'')+g+'</div>'); }
   var ip=ingresosPorPeriodo(R,P);
-  if(ip) h+='<div class="card" style="margin-bottom:14px"><h3>Ingresos por período</h3><div class="nota">'+ip.nota+'</div>'+slot(columnasPeriodo,ip)+'</div>';
-  var colF={Familia:'var(--s1)',Patrimonial:'var(--s2)',Otros:'var(--s3)'};
-  var pj=ordenar(cuenta(I.filter(function(r){return r.fuero!=='Otros';}),function(r){return r.juz;})).map(function(x){return {k:'Jdo. '+x.k,v:x.v,c:colF[fueroDe(x.k)],tip:fueroDe(x.k)};});
-  var otros=ordenar(cuenta(I.filter(function(r){return r.fuero==='Otros';}),function(r){return r.juz;}));
-  if(otros.length) pj.push({k:'Otros ('+otros.length+' juzg.)',v:otros.reduce(function(s,x){return s+x.v;},0),c:colF.Otros,tip:otros.slice(0,12).map(function(x){return x.k+': '+x.v;}).join(' · ')+(otros.length>12?' …':'')});
-  var po=ordenar(cuenta(I,function(r){return r.obj;})).map(function(x){return {k:x.k,v:x.v};});
-  var pd=ordenar(cuenta(I,function(r){return r.desp;})).map(function(x){return {k:x.k,v:x.v};});
+  if(ip) card('Ingresos por período',ip.nota,slot(columnasPeriodo,ip));
+  // Los de Familia, uno por uno y siempre los cuatro; los patrimoniales y los demás, juntos. Con el filtro de fuero o de juzgado se abre el detalle.
+  function delFuero(f){ return ordenar(cuenta(I.filter(function(r){return r.fuero===f;}),function(r){return r.juz;})); }
+  function suma(l){ return l.reduce(function(t,x){return t+x.v;},0); }
+  function detalle(l){ return l.slice(0,12).map(function(x){return x.k+': '+x.v;}).join(' · ')+(l.length>12?' …':''); }
+  function uno(f){ return function(x){ return {k:'Jdo. '+x.k,v:x.v,c:colF[f],tip:f}; }; }
+  var fam=delFuero('Familia'), pat=delFuero('Patrimonial'), otros=delFuero('Otros'), pj, abierto=st.fuero||st.juz;
+  if(abierto){ pj=fam.map(uno('Familia')).concat(pat.map(uno('Patrimonial')),otros.slice(0,15).map(uno('Otros'))); if(otros.length>15) pj.push({k:'Otros '+(otros.length-15)+' juzgados',v:suma(otros.slice(15)),c:colF.Otros}); }
+  else {
+    FAMILIA.forEach(function(k){ if(!fam.some(function(x){return x.k===k;})) fam.push({k:k,v:0}); });
+    pj=fam.map(uno('Familia')).concat({k:'Patrimoniales',v:suma(pat),c:colF.Patrimonial,tip:detalle(pat)},{k:'Otros',v:suma(otros),c:colF.Otros,tip:detalle(otros)});
+  }
+  card('Por juzgado',abierto?'Detalle de lo elegido en los filtros.':'Otros: comerciales, laborales y demás ajenos a la competencia. Para ver el detalle, elegí el fuero en el filtro.',slot(barras,{items:pj,unidad:'ingresos',total:I.length,conPct:true,fila:pj.length<=6?32:26}));
+  card('Por objeto','Clasificación por palabras de la carátula.',slot(barras,{items:ordenar(cuenta(I,function(r){return r.obj;})),unidad:'ingresos',total:I.length}));
+  card('Por despachante asignado','',slot(barras,{items:ordenar(cuenta(I,function(r){return r.desp;})),unidad:'ingresos',total:I.length}));
   var serie=serieDiaria(R,P);
-  h+='<div class="grid g2"><div class="card"><h3>Por juzgado</h3><div class="nota">Color según fuero. Los juzgados ajenos a la competencia (turnos, etc.) van agrupados; elegí uno en el filtro para verlo solo.</div><div class="leyenda"><span><i style="background:var(--s1)"></i>Familia</span><span><i style="background:var(--s2)"></i>Patrimonial</span><span><i style="background:var(--s3)"></i>Otros</span></div>'+slot(barras,{items:pj,unidad:'ingresos',total:I.length})+'</div>'+
-     '<div class="card"><h3>Por objeto</h3><div class="nota">Clasificación por palabras de la carátula.</div>'+slot(barras,{items:po,unidad:'ingresos',total:I.length})+'</div></div>';
-  h+='<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Por despachante asignado</h3>'+slot(barras,{items:pd,unidad:'ingresos',total:I.length})+'</div>'+
-     '<div class="card"><h3>Ingresos por día</h3><div class="nota">'+(serie.ext?'Últimos 15 días hábiles hasta el fin del período.':'Días hábiles del período.')+'</div>'+slot(columnas,{dias:serie.dias,v:serie.ing,n:'Ingresos'})+'</div></div>';
+  card('Ingresos por día',serie.ext?'Últimos 15 días hábiles hasta el fin del período.':'Días hábiles del período.',slot(columnas,{dias:serie.dias,v:serie.ing,n:'Ingresos'}));
+  h+='<div class="grid g2 cinco">'+cards.join('')+'</div>';
   return h;
 }
 
@@ -1222,7 +1230,7 @@ function tip(e,html){ var t=$('tip'); if(!html){ t.style.display='none'; return;
 function barras(el,a){
   var it=a.items.filter(function(x){return x.v>0||a.items.length<=6;});
   if(!it.length){ el.innerHTML='<div class="vacio">Sin datos.</div>'; return; }
-  var W=el.clientWidth||500, fila=26, lw=Math.min(170,Math.max(96,W*0.36)), rw=a.sub?70:44, H=it.length*fila+4;
+  var W=el.clientWidth||500, fila=a.fila||26, lw=Math.min(170,Math.max(96,W*0.36)), rw=a.conPct?104:a.sub?70:44, H=it.length*fila+4;
   var mx=Math.max.apply(null,it.map(function(x){return x.v;}).concat([1]));
   var bw=W-lw-rw;
   var s='<svg viewBox="0 0 '+W+' '+H+'" height="'+H+'" role="img">';
@@ -1232,7 +1240,7 @@ function barras(el,a){
     s+='<g class="hitg" data-tip="'+tt+'"><rect class="hit" x="0" y="'+(y-2)+'" width="'+W+'" height="'+fila+'"></rect>'+
        '<text class="lbl" x="'+(lw-10)+'" y="'+(y+13)+'" text-anchor="end">'+esc(x.k.length>26?x.k.slice(0,25)+'…':x.k)+'</text>'+
        (w?'<path class="bar" fill="'+(x.c||'var(--s1)')+'" d="M'+lw+','+(y+2)+' h'+(w-4>0?w-4:0)+' a4,4 0 0 1 4,4 v8 a4,4 0 0 1 -4,4 h-'+(w-4>0?w-4:0)+' z"></path>':'')+
-       '<text class="lbl" x="'+(lw+w+6)+'" y="'+(y+13)+'">'+nf(x.v)+(a.sub?'<tspan class="lbl2"> ('+nf(x.sub)+')</tspan>':'')+'</text></g>';
+       '<text class="lbl" x="'+(lw+w+6)+'" y="'+(y+13)+'">'+nf(x.v)+(a.sub?'<tspan class="lbl2"> ('+nf(x.sub)+')</tspan>':a.conPct&&a.total?'<tspan class="lbl2"> · '+pc(x.v,a.total)+'</tspan>':'')+'</text></g>';
   });
   s+='<line class="ax-l" x1="'+lw+'" x2="'+lw+'" y1="0" y2="'+H+'"></line></svg>';
   el.innerHTML=s;
