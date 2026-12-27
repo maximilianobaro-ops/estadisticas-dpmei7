@@ -53,7 +53,7 @@ var CLAVE_ESTADO = 'panelEstado:', recuerdo = null, estadoGuardado = '', relojE;
 function algunos(o, claves) { var r = {}; claves.forEach(function (k) { r[k] = o[k]; }); return r; }
 function primerDiaA() { var h = hoyIso(), s = new Date(h + 'T00:00:00Z').getUTCDay(); return s === 0 || s === 6 || new Date().getHours() >= 16 ? habilA(h, 1) : h; }
 function estadoSiempre() {
-  return { vistaU: vistaU, verBajas: verBajas, vistaH: vistaH, modoH: modoH, personaH: personaH, vistaL: vistaL, vistaA: vistaA, filtroA: filtroA, b: algunos(bib, ['solapa', 'estado', 'ramas']), m: algunos(m, ['filtro', 'juz', 'dias', 'solapa']), x: algunos(x, ['estado', 'juz']) };
+  return { vistaU: vistaU, verBajas: verBajas, vistaH: vistaH, modoH: modoH, personaH: personaH, vistaL: vistaL, vistaA: vistaA, enCompacta: enCompacta, filtroA: filtroA, b: algunos(bib, ['solapa', 'estado', 'ramas']), m: algunos(m, ['filtro', 'juz', 'dias', 'solapa']), x: algunos(x, ['estado', 'juz']) };
 }
 function estadoDelDia() {
   return { dia: hoyIso(), filtroU: filtroU, lunesH: lunesH === lunesDe(hoyIso()) ? null : lunesH, mesL: mesL, diaA: diaA === primerDiaA() ? null : diaA, b: algunos(bib, ['buscar', 'abierto']), m: algunos(m, ['buscar', 'correo', 'sinTildar']), x: algunos(x, ['buscar', 'abierto']) };
@@ -70,7 +70,7 @@ function recordarEstado() {
   recuerdo = recuerdo || {}; recuerdo.marco = recuerdo.marco || {};
   var f = JSON.parse(deFabrica), s = Object.assign(f[0], recuerdo.siempre), d = recuerdo.delDia && recuerdo.delDia.dia === hoyIso() ? recuerdo.delDia : f[1];
   x = nuevaX(); bib = nuevaB();
-  vistaU = s.vistaU; verBajas = s.verBajas; vistaH = s.vistaH; modoH = s.modoH; personaH = s.personaH; vistaL = s.vistaL; vistaA = s.vistaA; filtroA = s.filtroA; Object.assign(bib, s.b); Object.assign(m, s.m); Object.assign(x, s.x);
+  vistaU = s.vistaU; verBajas = s.verBajas; vistaH = s.vistaH; modoH = s.modoH; personaH = s.personaH; vistaL = s.vistaL; vistaA = s.vistaA; enCompacta = s.enCompacta; filtroA = s.filtroA; Object.assign(bib, s.b); Object.assign(m, s.m); Object.assign(x, s.x);
   filtroU = d.filtroU; lunesH = d.lunesH; mesL = d.mesL; diaA = d.diaA; Object.assign(bib, d.b); Object.assign(m, d.m); Object.assign(x, d.x);
 }
 ['click', 'change', 'input'].forEach(function (t) { document.addEventListener(t, function () { clearTimeout(relojE); relojE = setTimeout(guardarEstado, 400); }); });
@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=94"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=95"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1279,7 +1279,8 @@ function fichaLicencia(l) {
 }
 
 /* ===== Audiencias ===== */
-var datosA = null, vistaA = 'dia', diaA = null, filtroA = { persona: '', juz: '' }, ocupadoA = false, correoA = { texto: '', mal: false, corriendo: false };
+var datosA = null, vistaA = 'dia', enCompacta = true, // la primera vez, compacta; después, como la dejó la persona
+   diaA = null, filtroA = { persona: '', juz: '' }, ocupadoA = false, correoA = { texto: '', mal: false, corriendo: false };
 var EXT_AUD = '1.1.0'; // primera versión de la extensión que lee el mail de audiencias
 
 function editaA() { return permiso('audiencias').nivel === 'Ver y editar'; }
@@ -1360,7 +1361,7 @@ function filtradasA(l) {
   return l.filter(function (a) { return (!filtroA.persona || (filtroA.persona === 'sin' ? !a.asignado : a.asignado === filtroA.persona)) && (!filtroA.juz || a.Juzgado === filtroA.juz); });
 }
 function dibujarAudiencias() {
-  var sem = semanaA(), dia = vistaA === 'dia', compacta = guardado('audCompacta') === '1', hoy = hoyIso(), ed = editaA(), y = $('cuerpo').scrollTop;
+  var sem = semanaA(), dia = vistaA === 'dia', compacta = enCompacta, hoy = hoyIso(), ed = editaA(), y = $('cuerpo').scrollTop;
   var delDia = datosA.audiencias.filter(function (a) { return a.Fecha === diaA; }), base = dia ? delDia : datosA.audiencias, juz = {}, con = {};
   base.forEach(function (a) { if (a.Juzgado) juz[a.Juzgado] = 1; if (a.asignado) con[a.asignado] = a.quien; });
   if (filtroA.juz && !juz[filtroA.juz]) juz[filtroA.juz] = 1;
@@ -1379,7 +1380,7 @@ function dibujarAudiencias() {
   if (ed) { $('buscarA').onclick = buscarMailAud; $('pegarA').onclick = pegarMailA; $('nuevaA').onclick = function () { fichaA(null); }; }
   function mover(n) { irDiaA(dia ? habilA(diaA, n) : mas(sem.desde, 7 * n)); }
   $('antesA').onclick = function () { mover(-1); if ($('antesA')) $('antesA').focus(); }; $('sigA').onclick = function () { mover(1); if ($('sigA')) $('sigA').focus(); };
-  if ($('compactaA')) $('compactaA').onclick = function () { guardado('audCompacta', compacta ? null : '1'); dibujarAudiencias(); $('compactaA').focus(); };
+  if ($('compactaA')) $('compactaA').onclick = function () { enCompacta = !enCompacta; dibujarAudiencias(); $('compactaA').focus(); };
   $('fechaA').onclick = function () { try { this.showPicker(); } catch (e) { /* se abre solo o se escribe */ } };
   $('fechaA').onchange = function () { if (!/^20\d\d-/.test(this.value)) return; var d = new Date(this.value + 'T00:00:00Z').getUTCDay(); irDiaA(d === 0 || d === 6 ? habilA(this.value, 1) : this.value); };
   if ($('sinFiltroA')) $('sinFiltroA').onclick = function () { filtroA = { persona: '', juz: '' }; dibujarAudiencias(); };
@@ -1429,7 +1430,7 @@ function resumenA(l, n) {
   var d = datosA.dias[diaA] || {}, ed = editaA(), c = {}, van = l.filter(function (a) { return a.asignado !== 'NO'; }), sin = l.filter(function (a) { return !a.asignado; }).length, fichas = van.filter(function (a) { return a.Ficha === 'Pendiente'; }).length;
   van.forEach(function (a) { if (a.asignado) { c[a.asignado] = c[a.asignado] || { n: 0, quien: a.quien }; c[a.asignado].n++; } });
   return (d.turno ? '<div class="cartel turno"><b>Semana de turno</b></div>' : '') + (d.libre ? '<div class="cartel">No laborable: ' + esc(d.libre) + '</div>' : '') +
-    (d.avisos || []).filter(function (t) { return guardado('audCompacta') !== '1' || !/^les env[ií]o el listado de audiencias[^.]*:?\s*$/i.test(t); }).map(function (t) { return '<div class="cartel">' + esc(t) + '</div>'; }).join('') +
+    (d.avisos || []).filter(function (t) { return !enCompacta || !/^les env[ií]o el listado de audiencias[^.]*:?\s*$/i.test(t); }).map(function (t) { return '<div class="cartel">' + esc(t) + '</div>'; }).join('') +
     (ed && (d.sueltas || []).length ? '<div class="cartel aviso-a"><b>Fichas que no supe a qué audiencia corresponden:</b> ' + d.sueltas.map(function (x) { return enlaceA(x.enlace, x.nombre); }).join(', ') + '. Copiá el enlace y agregalo con ✎.</div>' : '') +
     (l.length ? '<div class="resumen-a"><span><b>' + cuantos(l.length, 'audiencia') + '</b></span>' + Object.keys(c).sort(function (a, b) { return c[b].n - c[a].n; }).map(function (k) { return '<button type="button" class="va chica ' + colorA(k) + '" data-per="' + esc(k) + '" aria-pressed="' + (filtroA.persona === k) + '" title="' + (filtroA.persona === k ? 'Ver todas' : 'Ver solo las de ' + esc(c[k].quien)) + '">' + avatarA(k, c[k].quien) + esc(c[k].quien) + ' <b>' + c[k].n + '</b></button>'; }).join('') +
       (sin ? '<span class="pill warn">' + sin + ' sin asignar</span>' : '') + (fichas ? '<span class="pill crit">' + (fichas === 1 ? 'Falta 1 ficha' : 'Faltan ' + fichas + ' fichas') + '</span>' : '') +
