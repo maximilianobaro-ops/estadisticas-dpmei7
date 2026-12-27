@@ -137,6 +137,8 @@ select:focus,input:focus,button:focus-visible{outline:none;border-color:var(--na
 .bar:hover,.hitg:hover .bar{opacity:.85}
 .vacio{color:var(--ink2);font-size:12.5px;padding:20px 0;text-align:center}
 
+.prod{table-layout:fixed}.prod th:first-child{width:18%}.prod th:last-child{width:120px}.prod td{padding:5px 10px}.prod .b{display:flex;align-items:center;gap:7px;padding-right:52px}.prod .b i{height:16px;border-radius:0 4px 4px 0;flex:none}.prod .b b{font-weight:600;margin-right:-52px}.prod .lic{color:var(--ink2);font-size:11px;margin-left:6px}.prod tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}.prod tfoot .lbl2{font-weight:400;color:var(--ink2)}
+@media (max-width:640px){.prod th:first-child{width:27%}.prod th:last-child{width:46px}.prod th{font-size:9.5px}.prod th,.prod td{padding:6px 4px}.prod th{white-space:normal;letter-spacing:0}.prod .b{gap:4px;padding-right:38px}.prod .b b{margin-right:-38px;font-size:12px}.prod .lic{display:block;margin:0;font-size:10px}.prod tfoot .lbl2{display:none}}
 .arm .tot td{font-weight:700;border-top:2px solid var(--line)}.arm th{cursor:default}
 
 /* tablas */
@@ -368,8 +370,8 @@ var PATRIMONIAL = ['13','17','39','44','54','58','59','60','96','97','101','107'
 /* ===== Estado ===== */
 var D = null;          // datos crudos
 var F = [];            // filas enriquecidas
-var HOY = 0, ULT = 0, ULTE = 0, FIN = 0, MIN = 0; // ULTE: último día con egresos. ULT: último día con ingresos. FIN: último día con cualquier movimiento (un asueto puede no tener ingresos y sí despachos o firmas)
-var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', eq:'', fuero:'', juz:'', vista:'resumen', estado:'vencidos', buscar:'', limite:200, ordP:{k:'vence',d:1}, ordD:{k:/[?&]panel=despacho/.test(location.search)?'pend':'asig',d:-1}, ordF:{k:'firma',d:-1}, gx:'desp', gy:'obj', gf:'barras' };
+var HOY = 0, ULT = 0, ULTE = 0, FIN = 0, MIN = 0; // ULTE: último día hábil con egresos. ULT: último día con ingresos. FIN: último día con cualquier movimiento (un asueto puede no tener ingresos y sí despachos o firmas)
+var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', eq:'', fuero:'', juz:'', vista:'resumen', estado:'vencidos', buscar:'', limite:200, ordP:{k:'vence',d:1}, ordD:{k:/[?&]panel=despacho/.test(location.search)?'pend':'asig',d:-1}, ordF:{k:'firma',d:-1}, ordE:{k:'n',d:-1}, gx:'desp', gy:'obj', gf:'barras' };
 
 /* ===== Dentro del panel =====
    El panel la abre en un marco con ?panel=<sección>: se ven solo las vistas de esa sección y los datos los trae el panel. */
@@ -617,6 +619,7 @@ function iniciar(datos, refresco){
   var porNro={}; F.forEach(function(r){ if(!r.pend) return; var k=claveNro(r.nro); if(k) (porNro[k]=porNro[k]||[]).push(r); });
   Object.keys(porNro).forEach(function(k){ if(porNro[k].length>1) porNro[k].forEach(function(r){ r.vistas=porNro[k]; }); });
   MOV={}; F.forEach(function(r){ MOV[r.ing]=(MOV[r.ing]||0)+1; if(r.pjn!=null) MOV[r.pjn]=(MOV[r.pjn]||0)+1; });
+  if(!habil(ULTE)) F.forEach(function(r){ if(r.pjn!=null&&r.pjn<=HOY&&habil(r.pjn)&&(!habil(ULTE)||r.pjn>ULTE)) ULTE=r.pjn; }); // el último día hábil, no un sábado con dos egresos sueltos
   if(EN&&LISTA) armarHist();
   $('fuente').textContent = ' · '+D.fuente;
   $('usuario').textContent = D.usuario || 'Vista previa';
@@ -634,7 +637,7 @@ function iniciar(datos, refresco){
 }
 
 /* En el panel, cada sección vuelve a como la dejó la persona. La búsqueda se recuerda solo por el día. */
-var RECUERDA=['p','rev','eq','desp','fuero','juz','vista','estado','ordP','ordD','ordF','gx','gy','gf'];
+var RECUERDA=['p','rev','eq','desp','fuero','juz','vista','estado','ordP','ordD','ordF','ordE','gx','gy','gf'];
 function recordar(){
   var g=EN&&parent.panelEstado&&parent.panelEstado(SECC); if(!g) return;
   RECUERDA.forEach(function(k){ if(g[k]!==undefined) st[k]=g[k]; });
@@ -989,7 +992,33 @@ function vEgresos(R,P){
   var uno=P.a>=P.b, ep=ingresosPorPeriodo(R,uno?{a:Math.max(MIN,P.b-6),b:P.b}:P);
   if(ep){ ep.egr=true; ep.linea=null; h+='<div class="card"><h3>Egresos por período</h3><div class="nota">'+(uno?'Los 7 días hasta el elegido.':ep.modo==='dia'?'Por día.':ep.modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.')+' Egreso: fecha de salida al PJN.</div>'+
     '<div class="leyenda"><span><i style="background:var(--s2)"></i>Egresos</span><span><i class="raya" style="background:var(--s1)"></i>Ingresos</span></div>'+slot(columnasPeriodo,ep)+'</div>'; }
-  return h;
+  return h+produccionDespacho(R,P);
+}
+/** Días hábiles del período que trabajó cada despachante: desde su primer movimiento del semestre y sin las licencias cargadas en el panel. */
+function diasTrabajados(P){
+  var hab=[], ini={}, ult={}, au=D.ausencias||{}, r={}; for(var d=P.a;d<=P.b;d++) if(habil(d)) hab.push(d);
+  F.forEach(function(x){ if(!x.desp) return; [x.ing,x.afirmar].forEach(function(f){ if(f==null||f>HOY||f<MIN) return; if(!(ini[x.desp]<=f)) ini[x.desp]=f; if(!(ult[x.desp]>=f)) ult[x.desp]=f; }); });
+  Object.keys(ini).forEach(function(n){
+    // Quien ya no está en el panel cuenta hasta su último movimiento.
+    var l=(au[n]||[]).map(function(x){ return [deIso(x[0]),x[1]?deIso(x[1]):1e9]; }), suyos=hab.filter(function(d){ return d>=ini[n]&&(!D.ausencias||au[n]||d<=ult[n]); });
+    var t=suyos.filter(function(d){ return !l.some(function(x){ return d>=x[0]&&d<=x[1]; }); });
+    r[n]={dias:t.length,lic:suyos.length-t.length};
+  });
+  return r;
+}
+function produccionDespacho(R,P){
+  var dt=diasTrabajados(P), n=cuenta(R.filter(function(r){ return en(r.afirmar,P); }),function(r){ return r.desp; }), as=cuenta(R.filter(function(r){ return en(r.ing,P); }),function(r){ return r.desp; }), o=st.ordE;
+  var l=Object.keys(Object.assign({},n,as)).map(function(k){ var t=dt[k]||{dias:0,lic:0}; return {k:k,n:n[k]||0,dias:t.dias,lic:t.lic,m:t.dias?(n[k]||0)/t.dias:null}; });
+  if(!l.length) return '';
+  l.sort(function(a,b){ return o.k==='k'?o.d*a.k.localeCompare(b.k,'es'):(o.d*((a[o.k]==null?-1:a[o.k])-(b[o.k]==null?-1:b[o.k]))||b.n-a.n); });
+  var mn=Math.max.apply(null,l.map(function(x){ return x.n; }).concat([1])), mm=Math.max.apply(null,l.map(function(x){ return x.m||0; }).concat([.1])), tn=0, td=0; l.forEach(function(x){ tn+=x.n; td+=x.dias; });
+  function dec(v){ return v==null?'—':(Math.round(v*10)/10).toFixed(1).replace('.',','); }
+  function th(k,t,c){ return '<th data-ord="E:'+k+'" class="'+(c||'izq')+'">'+t+(o.k===k?' <span class="ord">'+(o.d>0?'▲':'▼')+'</span>':'')+'</th>'; }
+  function barra(v,mx,t,c){ return '<td class="izq cb"><div class="b"><i style="width:'+(v?Math.max(1,v/mx*100):0)+'%;background:'+c+'"></i><b>'+t+'</b></div></td>'; }
+  return '<div class="card" style="margin-top:14px"><h3>Producción por despachante</h3><div class="nota">Despachados: pasados a la firma en el período. Días trabajados: los hábiles '+(D.ausencias?'menos las licencias cargadas en el panel':'(no se pudieron descontar las licencias)')+'. Tocá un título para ordenar.</div>'+
+    '<div class="tabla-wrap"><table class="prod"><thead><tr>'+th('k','Despachante')+th('n','Despachados')+th('m','Por día trabajado')+th('dias','Días','d')+'</tr></thead><tbody>'+
+    l.map(function(x){ return '<tr data-tip="'+esc('<b>'+esc(x.k)+'</b><br>'+nf(x.n)+' despachados · '+pc(x.n,tn)+' del total<br>'+x.dias+' día'+(x.dias===1?' trabajado':'s trabajados')+(x.lic?'<br>'+x.lic+' de licencia':''))+'"><td>'+esc(x.k)+'</td>'+barra(x.n,mn,nf(x.n),'var(--s1)')+barra(x.m,mm,dec(x.m),'var(--s3)')+'<td>'+x.dias+(x.lic?'<span class="lic">−'+x.lic+' lic.</span>':'')+'</td></tr>'; }).join('')+
+    '</tbody><tfoot><tr><td>Total</td><td class="izq">'+nf(tn)+'</td><td class="izq">'+dec(td?tn/td:null)+' <span class="lbl2">en promedio</span></td><td></td></tr></tfoot></table></div></div>';
 }
 
 function vDespacho(R,P,an){
@@ -1491,7 +1520,7 @@ $('cuerpo').addEventListener('click',function(e){
   var k=e.target.closest('[data-ir]');
   if(k){ var v=k.dataset.ir.split(':'); if(EN && !EN.vistas[v[0]]){ parent.panelIr(v[0]); return; } st.vista=v[0]; if(v[1]) st.estado=v[1]; st.limite=200; render(); scrollTo(0,0); return; }
   var c=e.target.closest('[data-estado]'); if(c){ st.estado=c.dataset.estado; st.limite=200; render(); return; }
-  var t=e.target.closest('[data-ord]'); if(t){ var p=t.dataset.ord.split(':'); var o=p[0]==='P'?st.ordP:p[0]==='D'?st.ordD:st.ordF; if(o.k===p[1]) o.d=-o.d; else { o.k=p[1]; o.d=(p[1]==='k'||p[0]==='P')?1:-1; } render(); return; }
+  var t=e.target.closest('[data-ord]'); if(t){ var p=t.dataset.ord.split(':'); var o=p[0]==='P'?st.ordP:p[0]==='D'?st.ordD:p[0]==='E'?st.ordE:st.ordF; if(o.k===p[1]) o.d=-o.d; else { o.k=p[1]; o.d=(p[1]==='k'||p[0]==='P')?1:-1; } render(); return; }
   if(e.target.id==='mas'){ st.limite+=300; render(); return; }
   if(e.target.id==='csv'){ descargarCSV(); }
 });

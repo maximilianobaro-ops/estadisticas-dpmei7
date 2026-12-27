@@ -625,8 +625,23 @@ function verDespacho_(ctx, b) {
   return {
     otras: otras, base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
     nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer,
-    revisores: revisores_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, enviarA: envia ? destinosPosibles_(id) : []
+    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), enviar: enviar, dictamen: dictamen, retirar: retirar, enviarA: envia ? destinosPosibles_(id) : []
   };
+}
+
+/**
+ * Para calcular los días trabajados: { nick de despacho: [[desde, hasta]] } de cada persona activa. Solo las fechas de las licencias
+ * (hasta vacío = hasta nuevo aviso); sin "Ver todo", solo las propias. Si no se pueden leer, null: la página avisa que no las descuenta.
+ */
+function ausencias_(ctx, todo) {
+  try {
+    var l = leerLicencias_(), r = {};
+    ctx.padron.personas.forEach(function (p) {
+      if (!p['Nick Despacho'] || p.Estado !== 'Activo' || !todo && p.ID !== ctx.persona.ID) return;
+      r[p['Nick Despacho']] = l.filter(function (x) { return x.idPersona === p.ID; }).map(function (x) { return [x.Desde, x.Hasta || '']; });
+    });
+    return r;
+  } catch (err) { console.error(err.stack || err); return null; }
 }
 
 /* ===== A firmar, Firmado y Observado: lo único que el panel escribe en Ingresos y Egresos ===== */
