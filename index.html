@@ -1025,14 +1025,14 @@ function produccionFirma(R,P){
   var g={}, tn=0, tv=0, td=0; function q(k){ return g[k]=g[k]||{k:k,n:0,v:0,pr:0}; }
   R.forEach(function(r){ if(!r.destino||r.pase==null||r.pase<0||!en(r.pase,P)) return; var c=r.destino.split(' → '), f=c.pop(), x=q(f);
     x.n++; if(r.desp===nickDespacho(f)) x.pr++; c.forEach(function(k){ q(k).v++; }); });
-  var dt=diasTrabajados(P,true), l=Object.keys(g).map(function(k){ var x=g[k], t=dt[k]||{dias:0,lic:0}; x.dias=t.dias; x.lic=t.lic; x.m=t.dias?x.n/t.dias:null; tn+=x.n; tv+=x.v; td+=t.dias; return x; });
+  var dt=diasTrabajados(P,true), l=Object.keys(g).map(function(k){ var x=g[k], t=dt[k]||{dias:0,lic:0}; x.dias=t.dias; x.lic=t.lic; x.m=t.dias?(x.n+x.v)/t.dias:null; tn+=x.n; tv+=x.v; td+=t.dias; return x; });
   if(!l.length) return '';
   var mn=mayor(l,'n'), mm=mayor(l,'m');
-  return tablaBarras({t:'Producción de la firma',nota:'Firmados: con pase a mesa en el período. Visados: los revisó y los firmó otra persona. Días trabajados: los hábiles '+(D.ausencias?'menos las licencias cargadas en el panel':'(no se pudieron descontar las licencias)')+'.',
+  return tablaBarras({t:'Producción de la firma',nota:'Firmados: con pase a mesa en el período. Visados: los revisó y los firmó otra persona. Por día trabajado: firmados más visados. Días trabajados: los hábiles '+(D.ausencias?'menos las licencias cargadas en el panel':'(no se pudieron descontar las licencias)')+'.',
     e:'S',o:st.ordS,l:l,cab:[['k','Firma'],['n','Firmados'],['m','Por día trabajado'],['v','Visados','d fp'],['dias','Días','d']],
     fila:function(x){ return celdaBarra(x.n/mn,nf(x.n),'var(--s1)')+celdaBarra(x.m/mm,dec1(x.m),'var(--s3)')+'<td class="fp">'+(x.v?nf(x.v):'—')+'</td><td>'+x.dias+(x.lic?'<span class="lic">−'+x.lic+' lic.</span>':'')+'</td>'; },
     tip:function(x){ return nf(x.n)+' firmados · '+pc(x.n,tn)+' del total'+(x.pr?'<br>'+nf(x.pr)+' de su propio despacho':'')+(x.v?'<br>'+nf(x.v)+(x.v===1?' visado':' visados')+' para otra firma':'')+'<br>'+x.dias+' día'+(x.dias===1?' trabajado':'s trabajados')+(x.lic?'<br>'+x.lic+' de licencia':''); },
-    pie:'<td class="izq">'+nf(tn)+'</td><td class="izq">'+dec1(td?tn/td:null)+' <span class="lbl2">en promedio</span></td><td class="fp">'+(tv?nf(tv):'—')+'</td><td></td>'});
+    pie:'<td class="izq">'+nf(tn)+'</td><td class="izq">'+dec1(td?(tn+tv)/td:null)+' <span class="lbl2">en promedio</span></td><td class="fp">'+(tv?nf(tv):'—')+'</td><td></td>'});
 }
 /** Sobre lo despachado en el período: qué parte salió antes de vencer y cuántos días corridos pasaron desde el ingreso. */
 function rendimientoDespacho(R,P){
