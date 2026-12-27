@@ -137,8 +137,8 @@ select:focus,input:focus,button:focus-visible{outline:none;border-color:var(--na
 .bar:hover,.hitg:hover .bar{opacity:.85}
 .vacio{color:var(--ink2);font-size:12.5px;padding:20px 0;text-align:center}
 
-.prod{table-layout:fixed}.prod th:first-child{width:18%}.prod th:last-child{width:130px}.prod td{padding:5px 10px}.prod .b{display:flex;align-items:center;gap:7px;padding-right:52px}.prod .b i{height:16px;border-radius:0 4px 4px 0;flex:none}.prod .b b{font-weight:600;margin-right:-52px}.prod .lic{color:var(--ink2);font-size:11px;margin-left:6px}.prod tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}.prod tfoot .lbl2{font-weight:400;color:var(--ink2)}
-@media (max-width:640px){.prod th:first-child{width:27%}.prod th:last-child{width:52px}.prod th{font-size:9.5px}.prod th,.prod td{padding:6px 4px}.prod th{white-space:normal;letter-spacing:0}.prod .b{gap:4px;padding-right:38px}.prod .b b{margin-right:-38px;font-size:12px}.prod .lic{display:block;margin:0;font-size:10px}.prod tfoot .lbl2{display:none}}
+.prod{table-layout:fixed}.prod th:first-child{width:18%}.prod th.d{width:120px}.enlace{border:0;background:none;padding:0;font:inherit;color:var(--s1);text-decoration:underline;cursor:pointer}.ver-rep{display:block;margin:12px auto 0}.solo-rep{font-size:12.5px;margin-bottom:8px}.lr th{cursor:default}.pend-r{color:var(--crit-ink)}.prod td{padding:5px 10px}.prod .b{display:flex;align-items:center;gap:7px;padding-right:52px}.prod .b i{height:16px;border-radius:0 4px 4px 0;flex:none}.prod .b b{font-weight:600;margin-right:-52px}.prod .lic{color:var(--ink2);font-size:11px;margin-left:6px}.prod tfoot td{font-weight:700;border-top:2px solid var(--line);border-bottom:0}.prod tfoot .lbl2{font-weight:400;color:var(--ink2)}
+@media (max-width:640px){.prod th:first-child{width:27%}.prod th.d{width:70px}.prod .fp{display:none}.prod th{font-size:9.5px}.prod th,.prod td{padding:6px 4px}.prod th{white-space:normal;letter-spacing:0}.prod .b{gap:4px;padding-right:38px}.prod .b b{margin-right:-38px;font-size:12px}.prod .lic{display:block;margin:0;font-size:10px}.prod tfoot .lbl2{display:none}}
 .arm .tot td{font-weight:700;border-top:2px solid var(--line)}.arm th{cursor:default}
 
 /* tablas */
@@ -1019,18 +1019,46 @@ function produccionDespacho(R,P){
 }
 /** Sobre lo despachado en el período: qué parte salió antes de vencer y cuántos días corridos pasaron desde el ingreso. */
 function rendimientoDespacho(R,P){
-  var g={}, tot={n:0,cv:0,pl:0,dem:[]};
+  var g={}, tot={n:0,cv:0,pl:0,dem:[]}, re=reiteradas(R,P), nre={}; re.forEach(function(x){ nre[x.q.desp]=(nre[x.q.desp]||0)+1; });
   R.forEach(function(r){ if(!r.desp||!en(r.afirmar,P)) return; var dm=r.afirmar-r.ing;
     [g[r.desp]=g[r.desp]||{k:r.desp,n:0,cv:0,pl:0,dem:[]},tot].forEach(function(x){ x.n++; if(r.vence!=null){ x.cv++; if(r.afirmar<=r.vence) x.pl++; } if(dm>=0&&dm<200) x.dem.push(dm); }); });
-  var l=Object.keys(g).map(function(k){ var x=g[k]; x.pp=x.cv?x.pl/x.cv:null; x.f=x.cv-x.pl; x.dm=media(x.dem); return x; });
+  Object.keys(nre).forEach(function(k){ g[k]=g[k]||{k:k,n:0,cv:0,pl:0,dem:[]}; });
+  var l=Object.keys(g).map(function(k){ var x=g[k]; x.re=nre[k]||0; x.pp=x.cv?x.pl/x.cv:null; x.f=x.cv-x.pl; x.dm=media(x.dem); return x; });
   if(!l.length) return '';
   var md=mayor(l,'dm');
-  return tablaBarras({t:'Rendimiento por despachante',nota:'En plazo: despachados hasta el día del vencimiento. Demora: días corridos desde el ingreso hasta pasarlo a la firma, en promedio.',
-    e:'R',o:st.ordR,l:l,cab:[['k','Despachante'],['pp','En plazo'],['dm','Demora (días)'],['f','Fuera de plazo','d']],
-    fila:function(x){ return celdaBarra(x.pp,pc(x.pl,x.cv),'var(--s1)')+celdaBarra(x.dm/md,dec1(x.dm),'var(--s4)')+'<td>'+nf(x.f)+'</td>'; },
-    tip:function(x){ var d=x.dem.slice().sort(function(a,b){ return a-b; }); return nf(x.pl)+' de '+nf(x.cv)+' en plazo'+(x.n>x.cv?' ('+nf(x.n-x.cv)+' sin fecha de vencimiento)':'')+(d.length?'<br>La mitad salió en '+d[Math.ceil(d.length/2)-1]+' días o menos<br>El que más tardó: '+d[d.length-1]+' días':''); },
-    pie:'<td class="izq">'+pc(tot.pl,tot.cv)+'</td><td class="izq">'+dec1(media(tot.dem))+' <span class="lbl2">en promedio</span></td><td>'+nf(tot.cv-tot.pl)+'</td>'});
+  return tablaBarras({t:'Rendimiento por despachante',nota:'En plazo: despachados hasta el día del vencimiento. Demora: días corridos desde el ingreso hasta pasarlo a la firma, en promedio. Reiteradas: volvieron a entrar con la anterior vencida y sin despachar.',
+    e:'R',o:st.ordR,l:l,cab:[['k','Despachante'],['pp','En plazo'],['dm','Demora (días)'],['f','Fuera de plazo','d fp'],['re','Reiteradas','d']],
+    fila:function(x){ return celdaBarra(x.pp,pc(x.pl,x.cv),'var(--s1)')+celdaBarra(x.dm/md,dec1(x.dm),'var(--s4)')+'<td class="fp">'+nf(x.f)+'</td><td>'+(x.re?'<button type="button" class="enlace" data-rep="'+esc(x.k)+'" title="Ver cuáles">'+nf(x.re)+'</button>':'0')+'</td>'; },
+    tip:function(x){ var d=x.dem.slice().sort(function(a,b){ return a-b; }); return nf(x.pl)+' de '+nf(x.cv)+' en plazo'+(x.re?'<br>'+nf(x.re)+(x.re===1?' vista reiterada':' vistas reiteradas'):'')+(x.n>x.cv?' ('+nf(x.n-x.cv)+' sin fecha de vencimiento)':'')+(d.length?'<br>La mitad salió en '+d[Math.ceil(d.length/2)-1]+' días o menos<br>El que más tardó: '+d[d.length-1]+' días':''); },
+    pie:'<td class="izq">'+pc(tot.pl,tot.cv)+'</td><td class="izq">'+dec1(media(tot.dem))+' <span class="lbl2">en promedio</span></td><td class="fp">'+nf(tot.cv-tot.pl)+'</td><td>'+nf(re.length)+'</td>'})+listaReiteradas(re);
 }
+/**
+ * Vistas del período que volvieron a entrar cuando otra del mismo expediente ya estaba vencida y sin despachar. Cada una se cuenta una vez
+ * y se anota a quien tenía la anterior (la más vieja). No cambia el cómputo del plazo. Si la anterior se despachó ese mismo día, no cuenta.
+ */
+function reiteradas(R,P){
+  var m={}, l=[]; R.forEach(function(r){ var k=claveNro(r.nro); if(k) (m[k]=m[k]||[]).push(r); });
+  Object.keys(m).forEach(function(k){ m[k].forEach(function(r){
+    if(!en(r.ing,P)) return;
+    var q=m[k].filter(function(x){ return x.desp&&x.ing<r.ing&&x.vence!=null&&x.vence<r.ing&&(x.afirmar==null||x.afirmar>r.ing)&&(x.pjn==null||x.pjn>r.ing); }).sort(function(a,b){ return a.ing-b.ing; })[0];
+    if(q) l.push({r:r,q:q,atraso:r.ing-q.vence});
+  }); });
+  return l.sort(function(a,b){ return b.r.ing-a.r.ing||b.atraso-a.atraso; });
+}
+var REP={de:'',todas:false};
+function listaReiteradas(re){
+  var de=re.some(function(x){ return x.q.desp===REP.de; })?REP.de:'', l=de?re.filter(function(x){ return x.q.desp===de; }):re, v=REP.todas?l:l.slice(0,10);
+  return '<div class="card" id="reiteradas" style="margin-top:14px"><h3>Vistas reiteradas</h3><div class="nota">Volvieron a entrar cuando la anterior ya estaba vencida y sin despachar. Se anotan al despachante que tenía la anterior.</div>'+
+    (de?'<div class="solo-rep">Solo <b>'+esc(de)+'</b>: '+nf(l.length)+' <button type="button" class="enlace" data-rep="">Ver las de todos</button></div>':'')+
+    (l.length?'<div class="tabla-wrap"><table class="lr"><thead><tr><th>Expediente</th><th class="izq">Juz.</th><th class="izq">Despachante</th><th>Ingresó</th><th>Venció</th><th>Reiterada</th><th>Atraso al reiterar</th><th>Despachada</th></tr></thead><tbody>'+
+    v.map(function(x){ return '<tr><td>'+esc(x.q.nro)+'</td><td class="izq">'+esc(x.q.juz)+'</td><td class="izq">'+esc(x.q.desp)+'</td><td>'+fmtc(x.q.ing)+'</td><td>'+fmtc(x.q.vence)+'</td><td>'+fmtc(x.r.ing)+'</td><td>'+nf(x.atraso)+(x.atraso===1?' día':' días')+'</td><td>'+(x.q.afirmar==null?'<b class="pend-r">Pendiente</b>':fmtc(x.q.afirmar))+'</td></tr>'; }).join('')+'</tbody></table></div>'+
+    (l.length>10?'<button type="button" class="enlace ver-rep" data-rep-todas="1">'+(REP.todas?'Ver menos':'Ver las '+nf(l.length))+'</button>':''):'<div class="vacio">Ninguna en el período.</div>')+'</div>';
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-rep],[data-rep-todas]'); if(!b) return;
+  if(b.dataset.repTodas) REP.todas=!REP.todas; else { REP.de=b.dataset.rep; REP.todas=false; }
+  render(); if(b.dataset.rep){ var c=$('reiteradas'); if(c) c.scrollIntoView({block:'center'}); }
+});
 /* Tabla de personas con barras: Producción y Rendimiento. */
 function mayor(l,k){ return Math.max.apply(null,l.map(function(x){ return x[k]||0; }).concat([.1])); }
 function dec1(v){ return v==null?'—':(Math.round(v*10)/10).toFixed(1).replace('.',','); }
