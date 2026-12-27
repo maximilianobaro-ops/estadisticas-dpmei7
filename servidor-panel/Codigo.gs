@@ -570,7 +570,8 @@ function lectorDias_(baseMs) {
 }
 /**
  * b: { seccion }. Lee la planilla de Ingresos y Egresos (propiedad "ingresosId"), sin modificarla, con el mismo formato
- * que usa la página de Estadísticas. Con "Lo propio", cada uno recibe lo que despacha o, en Firma y visado, lo que tiene como destino.
+ * que usa la página de Estadísticas. Con "Lo propio", cada uno recibe lo que despacha o, en Firma y visado, lo que tiene como destino;
+ * aparte, en "otras", las vistas ajenas de los expedientes que tiene pendientes, solo para mostrar el historial.
  */
 function verDespacho_(ctx, b) {
   var seccion = texto_(b.seccion), id = PropertiesService.getScriptProperties().getProperty('ingresosId'), TZ = 'America/Argentina/Buenos_Aires';
@@ -592,12 +593,15 @@ function verDespacho_(ctx, b) {
     return -1;
   }
   function idx(l, v) { var i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }
+  // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
+  function paseDe(f, ingreso) { var t = texto_(f[8]), d = !t ? null : /^obs/i.test(t) ? -1 : dia(t, ingreso); return t && d === null ? -2 : d; }
+  var ajenas = [], propios = {}, conHistorial = !todo && seccion !== 'Estadísticas';
   var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, dictamen = {}, firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
   (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f, n) {
-    var ingreso = dia(f[0]); if (ingreso === null || !mia(f)) return;
-    // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
-    var pase = texto_(f[8]), p = !pase ? null : /^obs/i.test(pase) ? -1 : dia(pase, ingreso), pjn = dia(f[9], ingreso);
-    if (pase && p === null) p = -2;
+    var ingreso = dia(f[0]); if (ingreso === null) return;
+    if (!mia(f)) { if (conHistorial) ajenas.push([f, ingreso, filas.length]); return; }
+    var pase = texto_(f[8]), p = paseDe(f, ingreso), pjn = dia(f[9], ingreso);
+    if (conHistorial && pjn === null) propios[claveNro_(f[2])] = 1;
     if (firma && firmable_(ctx, f)) firmar[filas.length] = [n + 2, claveFila_(f)]; // fila de la planilla y contenido, para reencontrarla
     if (envia && enviable_(ctx, f)) enviar[filas.length] = [n + 2, claveFila_(f)];
     else if (envia && dictaminable_(ctx, f)) dictamen[filas.length] = [n + 2, claveFila_(f)];
@@ -612,8 +616,14 @@ function verDespacho_(ctx, b) {
     if (pjn === null) caratulas[filas.length] = texto_(f[3]).slice(0, 140);
     filas.push([ingreso, texto_(f[1]), texto_(f[2]), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), p, pjn, texto_(f[10]) ? 1 : 0, objeto(f[3])]);
   });
+  delete propios[''];
+  // El último dato es cuántas filas propias había antes: sirve para ordenar las que ingresaron el mismo día.
+  var otras = ajenas.filter(function (x) { return propios[claveNro_(x[0][2])]; }).map(function (x) {
+    var f = x[0], ingreso = x[1];
+    return [ingreso, texto_(f[1]), texto_(f[2]), texto_(f[4]), dia(f[6], ingreso), texto_(f[7]), paseDe(f, ingreso), dia(f[9], ingreso), objeto(f[3]), x[2]];
+  });
   return {
-    base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
+    otras: otras, base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
     nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer,
     revisores: revisores_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, enviarA: envia ? destinosPosibles_(id) : []
   };

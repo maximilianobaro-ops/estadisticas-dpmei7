@@ -157,6 +157,9 @@ td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align
 @media screen and (max-width:879px){.tab-ic{display:none}}
 .hm th.finde{color:var(--gold)}.hm .par{opacity:.75;font-weight:400}.hm td{white-space:nowrap}
 .vistas{border:0;border-radius:12px;padding:1px 9px;margin-left:4px;font:inherit;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;background:var(--rep-ink);color:var(--card)}.vistas:hover{opacity:.85}
+/* Historial: reloj con la cantidad de vistas anteriores, que se despliegan debajo del renglón */
+.historia{display:inline-flex;align-items:center;gap:3px;border:1px solid var(--line);border-radius:12px;padding:0 7px 0 5px;margin-left:4px;background:var(--card);color:var(--ink2);font:inherit;font-size:11px;font-weight:700;line-height:17px;vertical-align:middle;cursor:pointer}.historia:hover{color:var(--s1);border-color:var(--s1)}.historia[aria-expanded=true]{background:var(--s1);border-color:var(--s1);color:var(--card)}
+tr.hist td,tr.hist:hover td{background:var(--line2);text-align:left;white-space:normal;padding:8px 10px 10px}.hist-t{display:grid;grid-template-columns:repeat(7,auto);justify-content:start;font-size:12px}.hc,.hf{display:contents}.hist-t i{display:none}.hc span{font-size:10.5px;color:var(--ink2);padding:0 14px 3px 8px}.hf>span{padding:4px 14px 4px 8px;border-top:1px solid var(--line)}.mio>span{background:var(--sel);font-weight:600}.mio>span:first-child{box-shadow:inset 3px 0 0 var(--gold)}.hist p{margin:6px 0 0;font-size:11px;color:var(--ink2)}
 tr.rep td{background:var(--rep-bg)}tr.rep td:first-child{box-shadow:inset 4px 0 0 var(--rep-ink)}
 .tab-ic{padding:7px 12px 5px;line-height:0}
 .nomrev{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:3px}tr[data-rev]{cursor:pointer}tr[data-rev]:hover .nomrev{text-decoration:underline}
@@ -256,6 +259,7 @@ html,body{overflow-x:hidden}
   table.lp td.c-ven::before{content:"Vence "}
   table.lp td.c-rev{grid-column:3;grid-row:4;justify-self:end;color:var(--ink2);font-size:12px}
   table.lp td.c-ing{display:none}
+  table.lp tr.hist{display:block;padding:0 0 10px}table.lp tr.hist td{padding:4px 10px 8px;border-radius:8px}.hist-t{display:block}.hc{display:none}.hf{display:flex;flex-wrap:wrap;gap:3px 12px;padding:8px 0;border-top:1px solid var(--line)}.hf:nth-child(2){border:0}.hf>span,.mio>span{padding:0;border:0;background:none;box-shadow:none!important}.hist-t i{display:inline;font-style:normal;font-weight:400;color:var(--ink2);margin-right:4px}.mio{box-shadow:inset 3px 0 0 var(--gold);padding-left:9px}.historia{padding:4px 10px 4px 8px}
 }
 .cargando{padding:80px;text-align:center;color:var(--ink2);font-size:14px}
 .girando{opacity:.6;pointer-events:none}
@@ -495,6 +499,42 @@ function marcaVistas(r){
   var t='Este expediente tiene '+r.vistas.length+' vistas pendientes:\n'+r.vistas.map(function(x){ return '• Ingreso '+fmt(x.ing)+' · '+x.estado+(x.destino?' ('+x.destino+')':'')+' · '+x.desp; }).join('\n')+'\nTocá para verlas juntas.';
   return ' <button type="button" class="vistas" data-vistas="'+esc(claveNro(r.nro).match(/^\d+/)[0])+'/" title="'+esc(t)+'">'+r.vistas.length+' vistas</button>';
 }
+/* Historial: las vistas del mismo expediente que ingresaron antes, de la más nueva a la más vieja. */
+function claveHist(r){ return [r.nro,r.ing,r.desp].join('|'); }
+function marcaHist(r){
+  if(!r.antes) return '';
+  var n=r.antes.length, ab=!!HIST[claveHist(r)], t=(n===1?'1 vista anterior':n+' vistas anteriores');
+  return ' <button type="button" class="historia" data-hist="'+r.i+'" aria-expanded="'+ab+'" title="'+(ab?'Cerrar el historial':t)+'" aria-label="'+t+' de '+esc(r.nro)+'">'+IC_HIST+n+'</button>';
+}
+function filaHist(r,cols,corto){
+  if(!r.antes||!HIST[claveHist(r)]) return '';
+  var fe=corto?fmtc:fmt, mios=r.antes.filter(function(x){ return x.desp===r.desp; }).length;
+  function c(rot,v){ return '<span><i>'+rot+'</i>'+v+'</span>'; }
+  function f(d){ return d==null||d<0?'—':'<span title="'+fmt(d)+'">'+fe(d)+'</span>'; }
+  return '<tr class="hist"><td colspan="'+cols+'"><div class="hist-t"><div class="hc"><span>Ingreso</span><span>Juz.</span><span>Objeto</span><span>Despachó</span><span>Firma</span><span>Egreso</span><span>Estado</span></div>'+
+    r.antes.map(function(x){
+      return '<div class="hf'+(x.desp===r.desp&&mios<r.antes.length?' mio':'')+'">'+c('Ingreso',f(x.ing))+c('Juz.',esc(x.juz))+c('Objeto',x.obj==='Otros / sin clasificar'?'—':esc(x.obj))+c('Despachó',esc(x.desp||'—'))+c('Firma',esc(x.destino||'—'))+c('Egreso',f(x.pjn))+'<span><b class="pill '+(CLASE[x.estado]||'p-good')+'">'+esc(x.estado||'Egresado')+'</b></span></div>';
+    }).join('')+'</div>'+(mios&&mios<r.antes.length?'<p>Resaltadas, las que despachó '+esc(r.desp)+'.</p>':'')+'</td></tr>';
+}
+function armarHist(){
+  var m={}, todas=F.concat((D.otras||[]).map(function(x){
+    var o={i:x[9]-.5,ing:x[0],juz:x[1],nro:x[2],desp:x[3],destino:normRev(x[5]),pjn:x[7],obj:x[8]>=0?D.objetos[x[8]]:'Otros / sin clasificar'};
+    o.estado=estadoDe(x[7],x[6],x[4],o.destino); return o; }));
+  todas.forEach(function(r){ var k=claveNro(r.nro); if(k) (m[k]=m[k]||[]).push(r); });
+  F.forEach(function(r){ if(!r.pend) return;
+    var l=(m[claveNro(r.nro)]||[]).filter(function(x){ return x.ing<r.ing||x.ing===r.ing&&x.i<r.i; });
+    if(l.length) r.antes=l.sort(function(a,b){ return b.ing-a.ing||b.i-a.i; });
+  });
+}
+function estadoDe(pjn,pase,afirmar,destino){
+  if(pjn!=null) return '';
+  if(pase===-1) return 'Observado';
+  if(pase!=null) return 'Pase a mesa'; // fecha, o texto sin fecha (-2)
+  if(afirmar!=null) return destino ? 'A la firma' : 'Falta destino'; // sin Destino no se envió: es del despachante, no de quien visa o firma
+  return 'Sin despacho';
+}
+var HIST={}, CLASE={ 'Sin despacho':'p-gris','Falta destino':'p-crit','A la firma':'p-info','Observado':'p-warn','Pase a mesa':'p-good' },
+    IC_HIST='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v5h5"></path><path d="M3.6 10A9 9 0 1 1 3 13"></path><path d="M12 8v4.5l3 2"></path></svg>';
 function revisorDe(desp,nro,destino){
   if (destino) return normRev(destino).split(' → ')[0];
   return porEquipo(desp,nro,'m') || 'Sin revisor fijo';
@@ -549,10 +589,7 @@ function iniciar(datos, refresco){
     o.pend = o.pjn==null;
     o.obs = o.pase===-1;
     if (o.pend){
-      if (o.obs) o.estado='Observado';
-      else if (o.pase!=null) o.estado='Pase a mesa'; // fecha, o texto sin fecha (-2)
-      else if (o.afirmar!=null) o.estado = o.destino ? 'A la firma' : 'Falta destino'; // sin Destino no se envió: es del despachante, no de quien visa o firma
-      else o.estado='Sin despacho';
+      o.estado=estadoDe(null,o.pase,o.afirmar,o.destino);
       o.venc = o.vence!=null && o.vence<HOY;
       o.atraso = o.venc ? HOY-o.vence : 0;
       o.espera = o.estado==='A la firma' ? HOY-o.afirmar : null;
@@ -572,6 +609,7 @@ function iniciar(datos, refresco){
   var porNro={}; F.forEach(function(r){ if(!r.pend) return; var k=claveNro(r.nro); if(k) (porNro[k]=porNro[k]||[]).push(r); });
   Object.keys(porNro).forEach(function(k){ if(porNro[k].length>1) porNro[k].forEach(function(r){ r.vistas=porNro[k]; }); });
   MOV={}; F.forEach(function(r){ MOV[r.ing]=(MOV[r.ing]||0)+1; if(r.pjn!=null) MOV[r.pjn]=(MOV[r.pjn]||0)+1; });
+  if(EN&&LISTA) armarHist();
   $('fuente').textContent = ' · '+D.fuente;
   $('usuario').textContent = D.usuario || 'Vista previa';
   if (D.cargo){ var c=document.createElement('span'); c.className='cargo'; c.textContent=D.cargo; $('usuario').appendChild(c); }
@@ -1143,17 +1181,18 @@ function vPendientes(R,P,an){
     '<div class="nota">Situación al '+fmt(HOY)+'. No depende del período. '+nf(L.length)+' expediente'+(L.length===1?'':'s')+'.</div>';
   if(!L.length) return h+'<div class="vacio">No hay expedientes con estos filtros.</div></div>';
   var ch=an&&an<1000, uno=['vencidos','todos'].indexOf(fsel[0])<0, vIng=!ch, vEst=!ch||!uno, vEsp=espera&&(!ch||uno&&an>=680), fe=ch?fmtc:fmt;
+  var cols=7+(util?1:0)+(vIng?1:0)+(vEst?1:0)+(espera?1:0)+(vEsp?1:0);
   function fecha(d,cls){ return '<td class="'+cls+'"'+(ch&&d!=null?' title="'+fmt(d)+'"':'')+'>'+(d==null?'—':fe(d))+'</td>'; }
   h+='<div class="tabla-wrap"><table class="lp'+(util?' lf':'')+(ch?' lc':'')+'"><thead><tr>'+(util?'<th class="c-pjn" title="Abrir en el PJN"></th>':'')+(vIng?th('ing','Ingreso',1):'')+th('juz','Juz.',1)+th('nro','Nro.',1)+th('car','Carátula',1)+th('desp','Despacha',1)+th('vence','Vence')+th('atraso','Atraso')+(vEst?th('estado','Estado',1):'')+th('rev','Revisor',1)+(espera?th('afirmar','A la firma'):'')+(vEsp?th('espera','Espera'):'')+'</tr></thead><tbody>'+
     L.slice(0,st.limite).map(function(r){
-      var cls={ 'Sin despacho':'p-gris','Falta destino':'p-crit','A la firma':'p-info','Observado':'p-warn','Pase a mesa':'p-good' }[r.estado];
+      var cls=CLASE[r.estado];
       return '<tr'+(util&&r.vistas?' class="rep"':'')+(ch?' title="Ingreso '+fmt(r.ing)+'"':'')+'>'+(util?'<td class="c-pjn">'+enlacePJN(r)+'</td>':'')+(vIng?'<td class="c-ing">'+fmt(r.ing)+'</td>':'')+'<td class="izq c-juz">'+esc(r.juz)+'</td>'+
         '<td class="izq c-nro">'+esc(r.nro)+(util?'<button type="button" class="copiar" data-copiar="'+esc(r.nro.replace(/\s+/g,''))+'" title="Copiar el número" aria-label="Copiar '+esc(r.nro)+'">'+IC_COPIAR+'</button>':'')+'</td>'+
-        '<td class="car">'+esc(r.car)+(util?marcaVistas(r):'')+'</td><td class="izq c-des">'+(espera?conBoton(esc(r.desp),botonFirma(r,'observado')):esc(r.desp))+'</td>'+fecha(r.vence,'c-ven')+
+        '<td class="car">'+esc(r.car)+(util?marcaVistas(r)+marcaHist(r):'')+'</td><td class="izq c-des">'+(espera?conBoton(esc(r.desp),botonFirma(r,'observado')):esc(r.desp))+'</td>'+fecha(r.vence,'c-ven')+
         '<td class="c-atr">'+(r.venc?'<span class="pill p-crit">! '+r.atraso+' d</span>':'<span class="pill p-good">en plazo</span>')+'</td>'+
         (vEst?'<td class="izq c-est"><span class="pill '+cls+'">'+esc(r.estado)+'</span></td>':'')+
         '<td class="izq c-rev">'+conBoton(esc(r.destino||r.rev)+(r.revPrevisto&&r.rev?' <span style="color:var(--ink3)">(previsto)</span>':''),espera?botonFirma(r,'firmado'):juntos(botonDictamen(r,ch),botonEnviar(r)))+'</td>'+
-        (espera?fecha(r.afirmar,'c-afi'):'')+(vEsp?'<td class="c-ing">'+(r.espera==null?'—':r.espera+' d')+'</td>':'')+'</tr>';
+        (espera?fecha(r.afirmar,'c-afi'):'')+(vEsp?'<td class="c-ing">'+(r.espera==null?'—':r.espera+' d')+'</td>':'')+'</tr>'+(util?filaHist(r,cols,ch):'');
     }).join('')+'</tbody></table></div>';
   if(L.length>st.limite) h+='<button class="btn mas" id="mas" type="button">Mostrar más ('+nf(L.length-st.limite)+' restantes)</button>';
   return h+'</div>';
@@ -1251,6 +1290,7 @@ $('btnFiltros').addEventListener('click',function(){ document.querySelector('.fi
 document.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(!b) return; st.vista=b.dataset.v; st.limite=200; if(LISTA&&EN) local(CLAVE_PART,st.vista==='partido'?'1':null); render(); });
 $('cuerpo').addEventListener('click',function(e){
   var bv=e.target.closest('[data-vistas]'); if(bv){ st.buscar=st.buscar===bv.dataset.vistas?'':bv.dataset.vistas; st.estado=st.buscar?'todos':EN.estado; st.limite=200; render(); return; }
+  var bh=e.target.closest('[data-hist]'); if(bh){ var ih=bh.dataset.hist, kh=claveHist(F[ih]); if(HIST[kh]) delete HIST[kh]; else HIST[kh]=1; render(); (document.querySelector('[data-hist="'+ih+'"]')||document.body).focus({preventScroll:true}); return; }
   var bf=e.target.closest('[data-firmar]'); if(bf){ pedirFirma(+bf.dataset.firmar,bf.dataset.marca); return; }
   var be=e.target.closest('[data-enviar]'); if(be){ pedirEnvio(+be.dataset.enviar); return; }
   var bd=e.target.closest('[data-dictamen]'); if(bd){ crearDictamen(+bd.dataset.dictamen); return; }
