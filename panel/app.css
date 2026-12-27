@@ -336,6 +336,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 }
 @page{margin:10mm}
 @media screen and (max-width:760px){#imprimir{display:none}}
+.al-final{position:fixed;z-index:15;width:34px;height:34px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid var(--gold);background:var(--navy);color:#fff;cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.3)}.al-final[hidden]{display:none}.al-final:hover{filter:brightness(1.25)}.al-final:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.al-final.sube svg{transform:rotate(180deg)}@media print{.al-final{display:none!important}}
 @media print{.elegir b{border:0}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   html,body,.app,main,.pag-m{height:auto;min-height:0;overflow:visible}body{background:#fff;font-size:12px}

@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=97"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=98"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -652,6 +652,7 @@ function pedirX(callado) {
   });
 }
 /** Número sin ceros a la izquierda ni espacios y con el año completo, para juntar los ingresos de un mismo expediente. Los incidentes (/1, /CA001) son aparte. */
+var totalX = 0; // cuántos hay con los filtros puestos, dibujados o no
 function partesNro(n) {
   var p = String(n || '').toUpperCase().replace(/\s+/g, '').match(/^0*(\d+)\/(\d{4}|\d{2})(\/.*)?$/);
   return p ? { num: p[1], anio: p[2].length === 2 ? (+p[2] > 40 ? '19' : '20') + p[2] : p[2], resto: p[3] || '' } : null;
@@ -720,6 +721,7 @@ function listaX() {
   l.forEach(function (f) { n[f.estado] = (n[f.estado] || 0) + 1; }); n[''] = l.length;
   $('chipsX').innerHTML = ESTADOS_X.map(function (e) { return '<button type="button" data-e="' + e[0] + '" aria-pressed="' + (e[0] === x.estado) + '">' + e[1] + ' <span>' + (n[e[0]] || 0).toLocaleString('es-AR') + '</span></button>'; }).join('');
   if (x.estado) l = l.filter(function (f) { return f.estado === x.estado; });
+  totalX = l.length;
   if (!l.length) { $('listaX').innerHTML = '<div class="vacio"><b>No hay expedientes con esa búsqueda</b><p>Probá con el número sin el año, o con un apellido.</p></div>'; return; }
   function fecha(f) { return f ? dm(f) + '/' + f.slice(0, 4) : '–'; }
   $('listaX').innerHTML = '<div class="caja-x"><table class="reg-x"><thead><tr><th></th><th>Ingreso</th><th>Juz.</th><th>Nro.</th><th>Carátula</th><th>Despacha</th><th>Vence</th><th>Estado</th></tr></thead><tbody>' + l.slice(0, x.limite).map(function (f) {
@@ -733,6 +735,25 @@ function listaX() {
       }).join('') + '</tbody></table></div></td></tr>' : '');
   }).join('') + '</tbody></table></div>' + (l.length > x.limite ? '<button type="button" class="btn" id="masX">Mostrar más (' + (l.length - x.limite).toLocaleString('es-AR') + ' restantes)</button>' : '');
 }
+/* Botón flotante de Expedientes: baja al final del listado y, estando abajo, vuelve arriba. Igual que en Despacho y en Firma y visado. */
+var TOPE_X = 1000; // con más que esto no se dibuja todo de una vez: baja hasta "Mostrar más"
+(function () {
+  var b = document.createElement('button'), m = $('cuerpo'); b.type = 'button'; b.id = 'alFinalX'; b.className = 'al-final'; b.hidden = true;
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M6 21h12"/></svg>';
+  document.body.appendChild(b);
+  function ver() {
+    var alto = m.scrollHeight - m.clientHeight; b.hidden = !m.querySelector('.reg-x') || alto < 200; if (b.hidden) return;
+    var fin = m.scrollTop >= alto - 4, r = m.getBoundingClientRect(), t = fin ? 'Volver arriba' : 'Ir al final del listado';
+    b.classList.toggle('sube', fin); b.title = t; b.setAttribute('aria-label', t); b.style.bottom = (innerHeight - r.bottom + 18) + 'px'; b.style.right = (innerWidth - r.left - m.clientWidth + 18) + 'px';
+  }
+  b.onclick = function () {
+    var como = matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth';
+    if (b.classList.contains('sube')) { m.scrollTo({ top: 0, behavior: como }); return; }
+    if ($('masX') && totalX <= TOPE_X) { x.limite = totalX; listaX(); }
+    m.scrollTo({ top: m.scrollHeight, behavior: como });
+  };
+  m.addEventListener('scroll', ver, { passive: true }); window.addEventListener('resize', ver); new MutationObserver(ver).observe(m, { childList: true, subtree: true });
+})();
 /** Editar un registro. Primero se trae como está ahora en la planilla; antes de guardar se muestra qué cambia. */
 var CAMPOS_X = ['Ingreso', 'Juzgado', 'Número', 'Carátula', 'Despacha', 'Vence', 'A firmar', 'Destino', 'Pase a Mesa', 'PJN'];
 function editarX(f, boton) {
