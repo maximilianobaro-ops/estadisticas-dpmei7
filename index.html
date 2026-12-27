@@ -129,6 +129,7 @@ select:focus,input:focus,button:focus-visible{outline:none;border-color:var(--na
 .lbl2{font-size:11.5px;fill:var(--ink2)}
 .armar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin:10px 0 12px}.armar label{display:inline-flex;align-items:center;gap:8px}
 .leyenda{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink2);margin:0 0 8px}
+.leyenda i.raya{width:18px!important;height:3px!important;vertical-align:3px!important}
 .leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .tip{position:fixed;pointer-events:none;z-index:50;background:#14213d;color:#fff;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;max-width:280px}
 .tip b{color:var(--gold-soft)}
@@ -319,6 +320,7 @@ html,body{overflow-x:hidden}
 <nav class="tabs" role="tablist">
   <button class="tab on" data-v="resumen" role="tab">Resumen</button>
   <button class="tab" data-v="ingresos" role="tab">Ingresos</button>
+  <button class="tab" data-v="egresos" role="tab">Egresos</button>
   <button class="tab" data-v="despacho" role="tab">Despacho</button>
   <button class="tab" data-v="firma" role="tab">Revisión y firma</button>
   <button class="tab" data-v="pendientes" role="tab">Pendientes y vencidos</button>
@@ -366,7 +368,7 @@ var PATRIMONIAL = ['13','17','39','44','54','58','59','60','96','97','101','107'
 /* ===== Estado ===== */
 var D = null;          // datos crudos
 var F = [];            // filas enriquecidas
-var HOY = 0, ULT = 0, FIN = 0, MIN = 0; // ULT: último día con ingresos. FIN: último día con cualquier movimiento (un asueto puede no tener ingresos y sí despachos o firmas)
+var HOY = 0, ULT = 0, ULTE = 0, FIN = 0, MIN = 0; // ULTE: último día con egresos. ULT: último día con ingresos. FIN: último día con cualquier movimiento (un asueto puede no tener ingresos y sí despachos o firmas)
 var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', eq:'', fuero:'', juz:'', vista:'resumen', estado:'vencidos', buscar:'', limite:200, ordP:{k:'vence',d:1}, ordD:{k:/[?&]panel=despacho/.test(location.search)?'pend':'asig',d:-1}, ordF:{k:'firma',d:-1}, gx:'desp', gy:'obj', gf:'barras' };
 
 /* ===== Dentro del panel =====
@@ -374,7 +376,7 @@ var st = { p:'mes', desde:null, hasta:null, rev:'', desp:'', eq:'', fuero:'', ju
 var PANELES = {
   despacho: { vistas:{ pendientes:'Expedientes', despacho:'Rendimiento' }, estado:'Sin despacho', estados:['Sin despacho','Falta destino','Observado'] },
   firma: { vistas:{ pendientes:'Expedientes', firma:'Rendimiento' }, estado:'A la firma', estados:['A la firma','Observado','Pase a mesa'] },
-  estadisticas: { vistas:{ resumen:'Resumen', ingresos:'Ingresos', pendientes:'Pendientes y vencidos', audiencias:'Audiencias' }, estado:'vencidos' }
+  estadisticas: { vistas:{ resumen:'Resumen', ingresos:'Ingresos', egresos:'Egresos', pendientes:'Pendientes y vencidos', audiencias:'Audiencias' }, estado:'vencidos' }
 };
 var SECC = (/[?&]panel=(\w+)/.exec(location.search)||[])[1], EN = null,
     LISTA = SECC==='despacho' || SECC==='firma'; // listas de trabajo, con vista partida
@@ -582,7 +584,7 @@ function iniciar(datos, refresco){
   D=datos; D._leido=Date.now();
   var b=D.base.split('-'); BASE_MS=Date.UTC(+b[0],+b[1]-1,+b[2]);
   HOY=deIso(D.hoy);
-  MIN=1e9; ULT=0; FIN=0;
+  MIN=1e9; ULT=0; ULTE=0; FIN=0;
   armarCabezas();
   F = D.filas.map(function(r,i){
     var o = { i:i, ing:r[0], juz:r[1], nro:r[2], desp:D.despachantes[r[3]]||'', vence:r[4], afirmar:r[5],
@@ -600,7 +602,7 @@ function iniciar(datos, refresco){
       o.atraso = o.venc ? HOY-o.vence : 0;
       o.espera = o.estado==='A la firma' ? HOY-o.afirmar : null;
     }
-    if (o.ing<MIN) MIN=o.ing; if (o.ing>ULT && o.ing<=HOY) ULT=o.ing;
+    if (o.ing<MIN) MIN=o.ing; if (o.ing>ULT && o.ing<=HOY) ULT=o.ing; if (o.pjn!=null && o.pjn>ULTE && o.pjn<=HOY) ULTE=o.pjn;
     [o.ing,o.afirmar,o.pase,o.pjn].forEach(function(d){ if(d!=null && d>FIN && d<=HOY) FIN=d; });
     return o;
   });
@@ -666,7 +668,7 @@ function armarFiltros(){
 /* ===== Período ===== */
 function periodo(){
   var a,b=FIN,t;
-  if (st.p==='dia'){ a=b=SECC==='despacho'||SECC==='firma'?FIN:ULT; t=DIAS[dow(a)]+' '+fmt(a); }
+  if (st.p==='dia'){ a=b=SECC==='despacho'||SECC==='firma'?FIN:st.vista==='egresos'&&ULTE||ULT; t=DIAS[dow(a)]+' '+fmt(a); }
   else if (st.p==='semana'){ a=FIN-6; t='Últimos 7 días, del '+fmtc(a)+' al '+fmtc(b); }
   else if (st.p==='mes'){ var d=dia2date(FIN); a=deIso(d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-01'); t=MESES[d.getUTCMonth()]+' '+d.getUTCFullYear(); t=t.charAt(0).toUpperCase()+t.slice(1); }
   else if (st.p==='todo'){ a=MIN; t='Semestre completo'; }
@@ -713,6 +715,7 @@ function render(){
   if (vistaActual()==='partido'){ vPartido(R,P); repartirFiltros(); if(foco&&FILTROS.some(function(n){return n.contains(foco);})) foco.focus(); $('cuerpo').querySelector('.part-r').scrollTop=yr; return; }
   if (st.vista==='resumen') h=vResumen(R,P);
   else if (st.vista==='ingresos') h=vIngresos(R,P);
+  else if (st.vista==='egresos') h=vEgresos(R,P);
   else if (st.vista==='despacho') h=vDespacho(R,P);
   else if (st.vista==='firma') h=vFirma(R,P);
   else if (st.vista==='audiencias') h=vAudiencias(P);
@@ -775,7 +778,7 @@ function vResumen(R,P){
      kpi('Ingresos',nf(ing),dias.length>1?nf(Math.round(ing/dias.length))+' por día':'', '', 'ingresos')+
      kpi('Despachados',nf(des),'pasados a la firma','', 'despacho')+
      kpi('Firmados',nf(fir),'pase a mesa','gold','firma')+
-     kpi('Egresos PJN',nf(egr),ing?('balance '+(egr-ing>=0?'+':'')+nf(egr-ing)):'', egr>=ing?'good':'')+
+     kpi('Egresos PJN',nf(egr),ing?('balance '+(egr-ing>=0?'+':'')+nf(egr-ing)):'', egr>=ing?'good':'','egresos')+
      '</div>';
   h+='<div class="seccion">Situación actual <span>· al '+fmt(HOY)+', no depende del período</span></div>';
   h+='<div class="kpis">'+
@@ -909,6 +912,7 @@ function vAudiencias(P){
 }
 
 /* Ingresos por período: la semana, por día (los últimos 7); el mes, por semana de lunes a domingo; el semestre, por mes. Un rango libre se abre según cuánto abarca. Un solo día no lleva gráfico. */
+/** Ingresos (v) y egresos (e) de cada día, semana o mes del período. */
 function ingresosPorPeriodo(R,P){
   if(P.a>=P.b) return null;
   var n=P.b-P.a+1, modo=st.p==='semana'?'dia':st.p==='mes'?'semana':st.p==='todo'?'mes':n<=10?'dia':n<=62?'semana':'mes';
@@ -917,14 +921,14 @@ function ingresosPorPeriodo(R,P){
     var x=dia2date(d);
     f=modo==='dia'?d:modo==='semana'?d+(7-dow(d))%7:deIso(new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).toISOString().slice(0,10));
     if(f>P.b) f=P.b;
-    var v=R.filter(function(r){ return r.ing>=d&&r.ing<=f; }).length, mes=MESES[x.getUTCMonth()], soloFinde=modo==='semana'&&!v&&(dow(d)+6)%7>4;
+    var v=R.filter(function(r){ return r.ing>=d&&r.ing<=f; }).length, e=R.filter(function(r){ return r.pjn!=null&&r.pjn>=d&&r.pjn<=f; }).length, mes=MESES[x.getUTCMonth()], soloFinde=modo==='semana'&&!v&&!e&&(dow(d)+6)%7>4;
     for(var dh=0,q=d;q<=f;q++) if(habil(q)) dh++;
     if(!soloFinde) l.push(modo==='dia'?{k:DIAS[dow(d)],k2:fmtc(d),v:v,t:DIAS[dow(d)]+' '+fmt(d)}:modo==='semana'?{k:fmtc(d),k2:d===f?'':'al '+fmtc(f),v:v,t:d===f?fmt(d):'Del '+fmt(d)+' al '+fmt(f)}:{k:mes.charAt(0).toUpperCase()+mes.slice(1),k2:String(x.getUTCFullYear()),v:v,t:mes+' '+x.getUTCFullYear()});
-    if(!soloFinde) l[l.length-1].dh=dh;
+    if(!soloFinde){ l[l.length-1].dh=dh; l[l.length-1].e=e; }
     d=f+1;
   }
   var t=tendencia(l);
-  return {items:l,linea:t,nota:(modo==='dia'?'Por día.':modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.')+(t?' <span class="tend">Tendencia</span>'+(modo==='dia'?', sin contar los días inhábiles.':', según los ingresos por día hábil.'):'')};
+  return {items:l,modo:modo,linea:t,nota:(modo==='dia'?'Por día.':modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.')+(t?' <span class="tend">Tendencia</span>'+(modo==='dia'?', sin contar los días inhábiles.':', según los ingresos por día hábil.'):'')};
 }
 // Recta de tendencia sobre el ritmo por día hábil, para que un mes o una semana incompletos no parezcan una baja. Necesita tres puntos.
 function tendencia(l){
@@ -970,6 +974,21 @@ function vIngresos(R,P){
   card('Por despachante asignado','Vistas asignadas a cada uno.',slot(barras,{items:pd,unidad:'ingresos',total:I.length}));
   if(ip) porDia();
   h+='<div class="grid g2 cinco">'+cards.join('')+'</div>'+tarjetaArmar(I,P);
+  return h;
+}
+
+function vEgresos(R,P){
+  var E=R.filter(function(r){ return en(r.pjn,P); }), ing=R.filter(function(r){ return en(r.ing,P); }).length, bal=E.length-ing;
+  var dias=diasActivos(P).length, dem=E.map(function(r){ return r.pjn-r.ing; }).filter(function(d){ return d>=0&&d<200; }), md=media(dem), pend=R.filter(function(r){ return r.pend; }).length;
+  var h='<div class="kpis">'+kpi('Egresos del período',nf(E.length),esc(P.t))+
+    kpi('Egresos por día',dias?nf(Math.round(E.length/dias)):'—',dias+(dias===1?' día hábil':' días hábiles'))+
+    kpi('Balance',(bal>0?'+':'')+nf(bal),bal<0?'salieron menos de los que entraron ('+nf(ing)+')':bal?'salieron más de los que entraron ('+nf(ing)+')':'salieron tantos como entraron',bal<0?'warn':'good')+
+    kpi('Demora total',(md==null?'—':String(md).replace('.',','))+' d','del ingreso a la salida, en promedio')+
+    kpi('Pendientes',nf(pend),'sin salir, a la fecha','gold')+'</div>';
+  // Con un solo día no hay qué comparar: se muestran los últimos siete.
+  var uno=P.a>=P.b, ep=ingresosPorPeriodo(R,uno?{a:Math.max(MIN,P.b-6),b:P.b}:P);
+  if(ep){ ep.egr=true; ep.linea=null; h+='<div class="card"><h3>Egresos por período</h3><div class="nota">'+(uno?'Los 7 días hasta el elegido.':ep.modo==='dia'?'Por día.':ep.modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.')+' Egreso: fecha de salida al PJN.</div>'+
+    '<div class="leyenda"><span><i style="background:var(--s2)"></i>Egresos</span><span><i class="raya" style="background:var(--s1)"></i>Ingresos</span></div>'+slot(columnasPeriodo,ep)+'</div>'; }
   return h;
 }
 
@@ -1286,17 +1305,20 @@ function columnas(el,a){
 
 /** Pocas columnas, anchas y con el número arriba. */
 function columnasPeriodo(el,a){
-  var it=a.items,n=it.length,W=el.clientWidth||600,H=230,ml=34,mb=42,mt=22,mx=nice(Math.max.apply(null,it.concat(a.linea||[]).map(function(x){return x.v;}).concat([4])));
-  var pw=(W-ml-8)/n, rot='',bw=Math.max(6,Math.min(72,pw*.62)),s='<svg viewBox="0 0 '+W+' '+H+'" height="'+H+'" role="img" aria-label="'+esc(it.map(function(x){return x.t+': '+x.v;}).join('. '))+'">'+ejeY(W,H,ml,mb,mt,mx);
+  var it=a.egr?a.items.map(function(x){ return Object.assign({},x,{v:x.e,i:x.v}); }):a.items,n=it.length,W=el.clientWidth||600,H=230,ml=34,mb=42,mt=22,mx=nice(Math.max.apply(null,it.concat(a.linea||[]).map(function(x){return Math.max(x.v,x.i&&a.egr?x.i:0);}).concat([4])));
+  var pw=(W-ml-8)/n, rot='',bw=Math.max(6,Math.min(72,pw*.62)),s='<svg viewBox="0 0 '+W+' '+H+'" height="'+H+'" role="img" aria-label="'+esc(it.map(function(x){return x.t+': '+x.v+(a.egr?' egresos y '+x.i+' ingresos':'');}).join('. '))+'">'+ejeY(W,H,ml,mb,mt,mx);
   it.forEach(function(x,i){
     var c=ml+i*pw+pw/2,h=Math.round(x.v/mx*(H-mb-mt)),y=H-mb-h,q=Math.min(4,h);
-    s+='<g class="hitg" data-tip="'+esc(x.t)+'<br><b>'+nf(x.v)+'</b> ingreso'+(x.v===1?'':'s')+'"><rect class="hit" x="'+(ml+i*pw)+'" y="0" width="'+pw+'" height="'+(H-mb)+'"></rect>'+
-      (h>0?'<path class="bar" fill="var(--s1)" d="M'+(c-bw/2)+','+(H-mb)+' v-'+(h-q)+' a'+q+','+q+' 0 0 1 '+q+',-'+q+' h'+(bw-2*q)+' a'+q+','+q+' 0 0 1 '+q+','+q+' v'+(h-q)+' z"></path>':'')+
+    s+='<g class="hitg" data-tip="'+esc(x.t)+'<br><b>'+nf(x.v)+'</b> '+(a.egr?'egreso':'ingreso')+(x.v===1?'':'s')+(a.egr?'<br><b>'+nf(x.i)+'</b> ingreso'+(x.i===1?'':'s')+'<br>Balance: <b>'+(x.v>x.i?'+':'')+nf(x.v-x.i)+'</b>':'')+'"><rect class="hit" x="'+(ml+i*pw)+'" y="0" width="'+pw+'" height="'+(H-mb)+'"></rect>'+
+      (h>0?'<path class="bar" fill="var(--s'+(a.egr?2:1)+')" d="M'+(c-bw/2)+','+(H-mb)+' v-'+(h-q)+' a'+q+','+q+' 0 0 1 '+q+',-'+q+' h'+(bw-2*q)+' a'+q+','+q+' 0 0 1 '+q+','+q+' v'+(h-q)+' z"></path>':'')+
       '</g>'+
       '<text class="lbl" x="'+c+'" y="'+(H-mb+16)+'" text-anchor="middle">'+esc(pw<66?x.k.slice(0,5).replace(/^(\D{3}).*/,'$1'):x.k)+'</text><text class="ax" x="'+c+'" y="'+(H-mb+31)+'" text-anchor="middle">'+esc(x.k2)+'</text>';
-    rot+='<text class="lbl sobre" x="'+c+'" y="'+(y-6)+'" text-anchor="middle">'+nf(x.v)+'</text>';
+    // En Egresos el número va al pie de la barra: arriba lo taparía la línea de ingresos.
+    rot+=a.egr&&h>26&&bw>=28?'<text class="lbl" style="font-weight:700;fill:#202124" pointer-events="none" x="'+c+'" y="'+(H-mb-8)+'" text-anchor="middle">'+nf(x.v)+'</text>':'<text class="lbl sobre" pointer-events="none" x="'+c+'" y="'+(y-6)+'" text-anchor="middle">'+nf(x.v)+'</text>';
   });
   if(a.linea) s+='<path class="tend-l" d="'+a.linea.map(function(o,j){ return (j?'L':'M')+(ml+o.i*pw+pw/2)+','+(H-mb-o.v/mx*(H-mb-mt)); }).join(' ')+'"></path>';
+  if(a.egr){ var yi=function(x){ return H-mb-x.i/mx*(H-mb-mt); }, xi=function(i){ return ml+i*pw+pw/2; };
+    s+='<g pointer-events="none"><path fill="none" stroke="var(--s1)" stroke-width="2.5" stroke-linejoin="round" d="'+it.map(function(x,i){ return (i?'L':'M')+xi(i)+','+yi(x); }).join(' ')+'"></path>'+it.map(function(x,i){ return '<circle cx="'+xi(i)+'" cy="'+yi(x)+'" r="4" fill="var(--s1)" stroke="var(--card)" stroke-width="2"></circle>'; }).join('')+'</g>'; }
   el.innerHTML=s+rot+'</svg>';
 }
 
