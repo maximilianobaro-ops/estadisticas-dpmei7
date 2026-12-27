@@ -661,7 +661,7 @@ function armarFiltros(){
 function periodo(){
   var a,b=FIN,t;
   if (st.p==='dia'){ a=b=SECC==='despacho'||SECC==='firma'?FIN:ULT; t=DIAS[dow(a)]+' '+fmt(a); }
-  else if (st.p==='semana'){ a=FIN-((dow(FIN)+6)%7); t='Semana del '+fmtc(a)+' al '+fmtc(b); }
+  else if (st.p==='semana'){ a=FIN-6; t='Últimos 7 días, del '+fmtc(a)+' al '+fmtc(b); }
   else if (st.p==='mes'){ var d=dia2date(FIN); a=deIso(d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-01'); t=MESES[d.getUTCMonth()]+' '+d.getUTCFullYear(); t=t.charAt(0).toUpperCase()+t.slice(1); }
   else if (st.p==='todo'){ a=MIN; t='Semestre completo'; }
   else { a=deIso($('desde').value)||MIN; b=deIso($('hasta').value)||FIN; t='Del '+fmt(a)+' al '+fmt(b); }
@@ -904,18 +904,18 @@ function vAudiencias(P){
 
 /* Ingresos por período: la semana, por día (los últimos 7); el mes, por semana de lunes a domingo; el semestre, por mes. Un rango libre se abre según cuánto abarca. Un solo día no lleva gráfico. */
 function ingresosPorPeriodo(R,P){
-  if(P.a>=P.b&&st.p!=='semana') return null;
+  if(P.a>=P.b) return null;
   var n=P.b-P.a+1, modo=st.p==='semana'?'dia':st.p==='mes'?'semana':st.p==='todo'?'mes':n<=10?'dia':n<=62?'semana':'mes';
-  var a=st.p==='semana'?P.b-6:P.a, l=[], d=a, f;
+  var l=[], d=P.a, f;
   while(d<=P.b){
     var x=dia2date(d);
     f=modo==='dia'?d:modo==='semana'?d+(7-dow(d))%7:deIso(new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).toISOString().slice(0,10));
     if(f>P.b) f=P.b;
     var v=R.filter(function(r){ return r.ing>=d&&r.ing<=f; }).length, mes=MESES[x.getUTCMonth()], soloFinde=modo==='semana'&&!v&&(dow(d)+6)%7>4;
-    if(!soloFinde) l.push(modo==='dia'?{k:DIAS[dow(d)],k2:fmtc(d),v:v,t:DIAS[dow(d)]+' '+fmt(d),antes:d<P.a}:modo==='semana'?{k:fmtc(d),k2:d===f?'':'al '+fmtc(f),v:v,t:d===f?fmt(d):'Del '+fmt(d)+' al '+fmt(f)}:{k:mes.charAt(0).toUpperCase()+mes.slice(1),k2:String(x.getUTCFullYear()),v:v,t:mes+' '+x.getUTCFullYear()});
+    if(!soloFinde) l.push(modo==='dia'?{k:DIAS[dow(d)],k2:fmtc(d),v:v,t:DIAS[dow(d)]+' '+fmt(d)}:modo==='semana'?{k:fmtc(d),k2:d===f?'':'al '+fmtc(f),v:v,t:d===f?fmt(d):'Del '+fmt(d)+' al '+fmt(f)}:{k:mes.charAt(0).toUpperCase()+mes.slice(1),k2:String(x.getUTCFullYear()),v:v,t:mes+' '+x.getUTCFullYear()});
     d=f+1;
   }
-  return {items:l,nota:modo==='dia'?(st.p==='semana'?'Últimos 7 días, hasta el '+fmtc(P.b)+'.'+(a<P.a?' En claro, los días anteriores a esta semana: no están sumados en los totales de arriba.':''):'Por día.'):modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.'};
+  return {items:l,nota:modo==='dia'?'Por día.':modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.'};
 }
 function vIngresos(R,P){
   var I=R.filter(function(r){return en(r.ing,P);});
@@ -1260,7 +1260,7 @@ function columnasPeriodo(el,a){
   it.forEach(function(x,i){
     var c=ml+i*pw+pw/2,h=Math.round(x.v/mx*(H-mb-mt)),y=H-mb-h,q=Math.min(4,h);
     s+='<g class="hitg" data-tip="'+esc(x.t)+'<br><b>'+nf(x.v)+'</b> ingreso'+(x.v===1?'':'s')+'"><rect class="hit" x="'+(ml+i*pw)+'" y="0" width="'+pw+'" height="'+(H-mb)+'"></rect>'+
-      (h>0?'<path class="bar" fill="var(--s1)"'+(x.antes?' opacity=".4"':'')+' d="M'+(c-bw/2)+','+(H-mb)+' v-'+(h-q)+' a'+q+','+q+' 0 0 1 '+q+',-'+q+' h'+(bw-2*q)+' a'+q+','+q+' 0 0 1 '+q+','+q+' v'+(h-q)+' z"></path>':'')+
+      (h>0?'<path class="bar" fill="var(--s1)" d="M'+(c-bw/2)+','+(H-mb)+' v-'+(h-q)+' a'+q+','+q+' 0 0 1 '+q+',-'+q+' h'+(bw-2*q)+' a'+q+','+q+' 0 0 1 '+q+','+q+' v'+(h-q)+' z"></path>':'')+
       '<text class="lbl" x="'+c+'" y="'+(y-6)+'" text-anchor="middle" style="font-weight:700">'+nf(x.v)+'</text></g>'+
       '<text class="lbl" x="'+c+'" y="'+(H-mb+16)+'" text-anchor="middle">'+esc(pw<66?x.k.slice(0,5).replace(/^(\D{3}).*/,'$1'):x.k)+'</text><text class="ax" x="'+c+'" y="'+(H-mb+31)+'" text-anchor="middle">'+esc(x.k2)+'</text>';
   });
