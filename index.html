@@ -1048,8 +1048,8 @@ function reiteradas(R,P){
 /* Tabla de personas con barras: Producción y Rendimiento. */
 function mayor(l,k){ return Math.max.apply(null,l.map(function(x){ return x[k]||0; }).concat([.1])); }
 function dec1(v){ return v==null?'—':(Math.round(v*10)/10).toFixed(1).replace('.',','); }
-/** Cantidad y porcentaje, siempre juntos. */
-function dosDatos(n,t){ return '<span class="dd">'+nf(n)+' <small>'+pc(n,t)+'</small></span>'; }
+/** Porcentaje y cantidad, siempre juntos y en ese orden. */
+function dosDatos(n,t){ return '<span class="dd">'+pc(n,t)+' <small>'+nf(n)+'</small></span>'; }
 function celdaBarra(f,t,c,k){ return '<td class="izq cb"><div class="b'+(k?' '+k:'')+'"><i style="width:'+(f>0?Math.max(1,f*100):0)+'%;background:'+c+'"></i><b>'+t+'</b></div></td>'; }
 function tablaBarras(a){
   var o=a.o; a.l.sort(function(x,y){ return o.k==='k'?o.d*x.k.localeCompare(y.k,'es'):(o.d*((x[o.k]==null?-1:x[o.k])-(y[o.k]==null?-1:y[o.k]))||y.n-x.n); });
