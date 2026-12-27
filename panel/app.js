@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=93"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=94"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -312,7 +312,14 @@ function inicio() {
     (secs.length ? '<div class="accesos">' + secs.map(function (s) {
       var a = avisoDe(s.id);
       return '<a class="acceso" href="#' + s.id + '"><span class="ic">' + icono(s.id) + punto(a) + luz(s.id) + '</span><span><b>' + esc(s.nombre) + '</b><span class="d">' + esc(s.desc) + '</span>' + (a ? '<span class="pill ' + (a.clase === 'ya' ? 'fuerte' : 'warn') + '">' + esc(a.texto) + '</span>' : s.lista ? '' : '<span class="pill">En preparación</span>') + '</span></a>';
-    }).join('') + '</div>' : '<div class="vacio"><b>Todavía no tenés secciones asignadas</b><p>Pedile al administrador del panel que te asigne un rol.</p></div>');
+    }).join('') + '</div>' : '<div class="vacio"><b>Todavía no tenés secciones asignadas</b><p>Pedile al administrador del panel que te asigne un rol.</p></div>') + respaldo();
+}
+/** Solo llega a quien administra: fecha de la última copia automática de las planillas. */
+function respaldo() {
+  var r = perfil.respaldo; if (!r) return '';
+  var u = r.ultima ? r.ultima.slice(8, 10) + '/' + r.ultima.slice(5, 7) + ' a las ' + r.ultima.slice(11) : '';
+  if (r.error || r.atrasada) return '<p class="aviso-v chico respaldo">La copia de respaldo ' + (r.error ? 'falló el ' + r.error.slice(8, 10) + '/' + r.error.slice(5, 7) : 'está atrasada') + '. ' + (u ? 'La última completa es del ' + esc(u) + '.' : 'Todavía no hay ninguna completa.') + '</p>';
+  return '<p class="gris chico respaldo">Última copia de respaldo: ' + esc(u) + '.</p>';
 }
 
 /* ===== Ventanas ===== */

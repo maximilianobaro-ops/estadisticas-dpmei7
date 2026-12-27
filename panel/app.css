@@ -389,3 +389,4 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .barra-b select{flex:1 1 40%;min-width:0}#buscarB{flex-basis:100%;max-width:none}.acc-b .btn{min-height:40px}
 }
 @media print{.globo-n{display:none}.norma{text-decoration:none}.biblio{display:block}.llamada-b,.lista-b,.barra-b,.caja-b,.acc-b,.pie-b,.cartel-b,.ver-b button,.arch-b{display:none!important}.detalle-b{border:0;max-height:none;overflow:visible;padding:0}.texto-b{border:0;padding:0;max-width:none}}
+.respaldo{margin-top:22px}
