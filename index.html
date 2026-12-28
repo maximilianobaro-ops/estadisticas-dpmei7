@@ -129,6 +129,7 @@ select:focus,input:focus,button:focus-visible{outline:none;border-color:var(--na
 .lbl2{font-size:11.5px;fill:var(--ink2)}
 .armar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin:10px 0 12px}.armar label{display:inline-flex;align-items:center;gap:8px}
 .leyenda{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink2);margin:0 0 8px}
+.tr-l b{color:var(--ink)}.tramos{display:grid;gap:7px}.tr{display:grid;grid-template-columns:108px 1fr 58px;align-items:center;gap:10px;font-size:13px}.tr-k{white-space:nowrap}.tr-k small{color:var(--ink2)}.tr-b{display:flex;gap:2px;height:24px;min-width:0}.tr-b i{font-style:normal;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;min-width:2px;overflow:hidden}.tr-b i:last-child{border-radius:0 4px 4px 0}.tr-t{text-align:right}@media (max-width:640px){.tr{grid-template-columns:78px 1fr 46px;gap:7px;font-size:12px}.tr-k small{display:block;font-size:10.5px}}
 .leyenda i.raya{width:18px!important;height:3px!important;vertical-align:3px!important}
 .leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .tip{position:fixed;pointer-events:none;z-index:50;background:#14213d;color:#fff;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.45;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none;max-width:280px}
@@ -975,7 +976,7 @@ function ingresosPorPeriodo(R,P){
     var v=R.filter(function(r){ return r.ing>=d&&r.ing<=f; }).length, e=R.filter(function(r){ return r.pjn!=null&&r.pjn>=d&&r.pjn<=f; }).length, mes=MESES[x.getUTCMonth()], soloFinde=modo==='semana'&&!v&&!e&&(dow(d)+6)%7>4;
     for(var dh=0,q=d;q<=f;q++) if(habil(q)) dh++;
     if(!soloFinde) l.push(modo==='dia'?{k:DIAS[dow(d)],k2:fmtc(d),v:v,t:DIAS[dow(d)]+' '+fmt(d)}:modo==='semana'?{k:fmtc(d),k2:d===f?'':'al '+fmtc(f),v:v,t:d===f?fmt(d):'Del '+fmt(d)+' al '+fmt(f)}:{k:mes.charAt(0).toUpperCase()+mes.slice(1),k2:String(x.getUTCFullYear()),v:v,t:mes+' '+x.getUTCFullYear()});
-    if(!soloFinde){ l[l.length-1].dh=dh; l[l.length-1].e=e; }
+    if(!soloFinde){ l[l.length-1].dh=dh; l[l.length-1].e=e; l[l.length-1].a=d; l[l.length-1].b=f; }
     d=f+1;
   }
   var t=tendencia(l);
@@ -1040,7 +1041,7 @@ function vEgresos(R,P){
   var uno=P.a>=P.b, ep=ingresosPorPeriodo(R,uno?{a:Math.max(MIN,P.b-6),b:P.b}:P);
   if(ep){ ep.egr=true; ep.linea=null; h+='<div class="card"><h3>Egresos por período</h3><div class="nota">'+(uno?'Los 7 días hasta el elegido.':ep.modo==='dia'?'Por día.':ep.modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.')+' Egreso: fecha de salida al PJN.</div>'+
     '<div class="leyenda"><span><i style="background:var(--s2)"></i>Egresos</span><span><i class="raya" style="background:var(--s1)"></i>Ingresos</span></div>'+slot(columnasPeriodo,ep)+'</div>'; }
-  return h+produccionDespacho(R,P)+rendimientoDespacho(R,P)+produccionFirma(R,P)+rendimientoFirma(R,P);
+  return h+produccionDespacho(R,P)+rendimientoDespacho(R,P)+produccionFirma(R,P)+rendimientoFirma(R,P)+tramos(R,ep,uno);
 }
 /** Días hábiles del período que trabajó cada despachante (o, con firma, cada firmante): desde su primer movimiento del semestre y sin las licencias cargadas en el panel. */
 function diasTrabajados(P,firma){
@@ -1099,6 +1100,27 @@ function rendimientoFirma(R,P){
     fila:function(x){ return celdaBarra(x.pd,dosDatos(x.d0,x.n),'var(--s1)','dos')+celdaBarra(x.dm/md,dec1(x.dm),'var(--s4)')+'<td>'+dosDatos(x.ve,x.ep)+'</td>'; },
     tip:function(x){ var d=x.dem.slice().sort(function(a,b){ return a-b; }), m=d[Math.ceil(d.length/2)-1]; return nf(x.d0)+' de '+nf(x.n)+' firmados en el día<br>La mitad salió '+(m?'en '+m+(m===1?' día':' días')+' o menos':'el mismo día')+'<br>El que más esperó: '+d[d.length-1]+(d[d.length-1]===1?' día':' días')+'<br>'+nf(x.ve)+' de '+nf(x.ep)+' que llegaron en plazo se vencieron esperando'; },
     pie:'<td class="izq">'+dosDatos(tot.d0,tot.n)+'</td><td class="izq">'+dec1(media(tot.dem))+' <span class="lbl2">en promedio</span></td><td>'+dosDatos(tot.ve,tot.ep)+'</td>'});
+}
+/**
+ * Dónde se va el tiempo: de lo que salió en cada día, semana o mes, cuántos días corridos pasó en promedio en despacho (ingreso → a firmar),
+ * en la firma (→ pase a mesa) y en la salida (→ PJN). Solo los que tienen las cuatro fechas y en orden.
+ */
+var TRAMOS=[['En despacho','var(--s1)','#fff'],['En la firma','var(--s5)','#1c1c1c'],['En la salida','var(--s3)','#1c1c1c']];
+function tramos(R,ep,uno){
+  if(!ep) return '';
+  var fuera=0, tot={n:0,d:[0,0,0]}, l=ep.items.map(function(x){ return {k:x.k,k2:x.k2,t:x.t,a:x.a,b:x.b,n:0,d:[0,0,0]}; });
+  R.forEach(function(r){ if(r.pjn==null) return; var x=l.filter(function(o){ return r.pjn>=o.a&&r.pjn<=o.b; })[0]; if(!x) return;
+    var f=[r.ing,r.afirmar,r.pase,r.pjn], mal=f.some(function(v,i){ return v==null||v<0||i&&v<f[i-1]; }); if(mal||r.pjn-r.ing>=200){ fuera++; return; }
+    [x,tot].forEach(function(o){ o.n++; for(var i=0;i<3;i++) o.d[i]+=f[i+1]-f[i]; }); });
+  l=l.filter(function(x){ return x.n; }); if(!l.length) return '';
+  function suma(x){ return (x.d[0]+x.d[1]+x.d[2])/x.n; }
+  var mx=Math.max.apply(null,l.map(suma).concat([.1])), desde=ep.modo==='mes'&&!uno&&l[0].a<=MIN;
+  return '<div class="card" style="margin-top:14px"><h3>Dónde se va el tiempo</h3><div class="nota">Días corridos que pasó en cada etapa, en promedio, lo que salió '+(uno?'en los 7 días hasta el elegido':ep.modo==='dia'?'cada día':ep.modo==='semana'?'cada semana':'cada mes')+'. En despacho: del ingreso a la firma. En la firma: hasta el pase a mesa. En la salida: hasta el egreso al PJN.'+
+    (desde?' La planilla empieza el '+fmtc(MIN)+' y no incluye lo que venía de antes: por eso los primeros meses dan más bajo.':'')+(fuera?' No incluye '+nf(fuera)+' con alguna fecha que falta o no cierra.':'')+'</div>'+
+    '<div class="leyenda tr-l">'+TRAMOS.map(function(t,i){ return '<span><i style="background:'+t[1]+'"></i>'+t[0]+' <b>'+pc(tot.d[i],tot.d[0]+tot.d[1]+tot.d[2])+'</b> '+dec1(tot.d[i]/tot.n)+' d</span>'; }).join('')+'</div>'+
+    '<div class="tramos">'+l.map(function(x){ var s=suma(x);
+      return '<div class="tr" data-tip="'+esc('<b>'+esc(x.t.charAt(0).toUpperCase()+x.t.slice(1))+'</b><br>'+TRAMOS.map(function(t,i){ return t[0]+': '+dec1(x.d[i]/x.n)+' días · '+(s?pc(x.d[i]/x.n,s):'—'); }).join('<br>')+'<br>'+nf(x.n)+(x.n===1?' egreso':' egresos'))+'"><span class="tr-k">'+esc(x.k)+(ep.modo==='mes'||!x.k2?'':' <small>'+esc(x.k2)+'</small>')+'</span><div class="tr-b">'+
+        TRAMOS.map(function(t,i){ var w=x.d[i]/x.n/mx*100; return w>0?'<i style="width:'+w.toFixed(2)+'%;background:'+t[1]+';color:'+t[2]+'">'+(w>=(innerWidth<641?14:7)?dec1(x.d[i]/x.n):'')+'</i>':''; }).join('')+'</div><b class="tr-t">'+dec1(s)+' d</b></div>'; }).join('')+'</div></div>';
 }
 /** Sobre lo despachado en el período: qué parte salió antes de vencer y cuántos días corridos pasaron desde el ingreso. */
 function rendimientoDespacho(R,P){
