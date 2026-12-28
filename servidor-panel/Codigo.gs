@@ -669,20 +669,28 @@ function puedeFirmar_(ctx) {
 function firmable_(ctx, f) {
   return !!texto_(f[6]) && !texto_(f[8]) && !texto_(f[9]) && texto_(f[7]).split(/\s*(?:->|→)\s*/).pop() === ctx.persona['Nick Firma'];
 }
-/** Para las alertas del menú, solo de quien pregunta. Firma: lo que tiene a la firma. Despacho: lo que tiene sin despachar y, en "corregir", lo observado o sin destino. */
+/** Para las alertas del menú, solo de quien pregunta. Firma: lo que tiene a la firma. Despacho: lo que tiene sin despachar en "corregir", lo observado o sin destino y, en "subir", lo propio ya firmado. Mesa: lo que ve en "Para subir". */
 function avisosDespacho_(ctx) {
   function ve(x) { return ctx.perfil.secciones.some(function (s) { return s.seccion === x; }); }
   var id = PropertiesService.getScriptProperties().getProperty('ingresosId'), nick = ctx.persona['Nick Despacho'], firma = ctx.persona['Nick Firma'], r = {};
   if (ve('Firma y visado')) r.firma = { total: 0, vencidos: 0, hoy: 0 };
-  if (ve('Despacho')) r.despacho = { total: 0, vencidos: 0, hoy: 0, corregir: 0 };
-  if (!r.firma && !r.despacho) throw aviso_('No tenés permiso para esta sección.');
+  if (ve('Despacho')) r.despacho = { total: 0, vencidos: 0, hoy: 0, corregir: 0, subir: 0 };
+  var sube = nivelSubir_(ctx), mesa = (ctx.perfil.secciones.filter(function (s) { return s.seccion === SECCION_MESA; })[0] || {}).nivel;
+  var todos = sube === 'Ver y editar' && NIVELES.indexOf(mesa) >= NIVELES.indexOf('Ver todo');
+  if (sube && mesa) r.mesa = { subir: 0 };
+  if (!r.firma && !r.despacho && !r.mesa) throw aviso_('No tenés permiso para esta sección.');
   try { r.biblioteca = pendientesBib_(ctx); } catch (e) { console.warn('Avisos de la Biblioteca: ' + e.message); }
-  if (!id || !(r.firma && firma) && !(r.despacho && nick)) return r;
+  if (!id || !(r.firma && firma) && !(r.despacho && nick) && !(r.mesa && (todos || nick))) return r;
   var h = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd').split('-'), dia = lectorDias_(Date.UTC(+h[0], h[1] - 1, +h[2])); // días desde hoy
   leerIngresos_(id, 'B2:K').forEach(function (f) {
     var ingreso = dia(f[0]); if (ingreso === null) return;
     function sumar(a, que) { var v = dia(f[5], ingreso); a[que || 'total']++; if (v !== null && v < 0) a.vencidos++; else if (v === 0) a.hoy++; }
     if (r.firma && firma && firmable_(ctx, f)) sumar(r.firma);
+    if (sube && subible_(f)) {
+      var propio = !!nick && texto_(f[4]) === nick;
+      if (r.despacho && propio) r.despacho.subir++;
+      if (r.mesa && (todos || propio)) r.mesa.subir++;
+    }
     if (!r.despacho || !nick || texto_(f[4]) !== nick || dia(f[9], ingreso) !== null) return;
     var pase = texto_(f[8]), enviado = dia(f[6], ingreso) !== null;
     if (/^obs/i.test(pase) || !pase && enviado && !texto_(f[7])) sumar(r.despacho, 'corregir'); else if (!pase && !enviado) sumar(r.despacho);

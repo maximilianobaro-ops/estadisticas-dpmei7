@@ -629,7 +629,7 @@ function iniciar(datos, refresco){
   if(EN && parent.panelAvisos){ var av={};
     if(D.firmar && (D.todo || SECC==='firma')){ var mias=F.filter(function(r){ return D.firmar[r.i]; }); av.firma={total:mias.length, vencidos:mias.filter(function(r){ return r.venc; }).length, hoy:mias.filter(function(r){ return r.vence===HOY; }).length}; }
     if(D.nick!=null && (D.todo || SECC==='despacho')){ var des=F.filter(function(r){ return D.nick && r.pend && r.desp===D.nick; }), co=des.filter(function(r){ return r.estado==='Observado'||r.estado==='Falta destino'; }), sd=des.filter(function(r){ return r.estado==='Sin despacho'; }), suyos=sd.concat(co);
-      av.despacho={total:sd.length, vencidos:suyos.filter(function(r){ return r.venc; }).length, hoy:suyos.filter(function(r){ return r.vence===HOY; }).length, corregir:co.length}; }
+      av.despacho={total:sd.length, vencidos:suyos.filter(function(r){ return r.venc; }).length, hoy:suyos.filter(function(r){ return r.vence===HOY; }).length, corregir:co.length, subir:Object.keys(D.subir||{}).length}; }
     parent.panelAvisos(av);
   }
   // Vistas del mismo expediente que siguen pendientes. El número se compara sin ceros a la izquierda, sin espacios y con el año completo; los incidentes (/1, /CA001) son aparte.

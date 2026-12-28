@@ -186,30 +186,35 @@ function avisoLicencias() {
   if (!l.length) return null;
   return { clase: l.some(function (x) { return x.f === hoy; }) ? 'ya' : 'prox', texto: l.length > 1 ? l.length + ' novedades en 7 días' : l[0].t + (+l[0].f.slice(8)) + '/' + (+l[0].f.slice(5, 7)) };
 }
-/** Aviso de Mesa de Entradas: lo que falta aprobar. Lleno si hay algo urgente. */
+/** Aviso de Mesa de Entradas: lo que falta aprobar y lo que falta subir al PJN, según el permiso. Lleno si hay algo urgente. */
 function avisoMesa() {
-  if (!permiso('mesa') || !datosM) return null;
-  var p = datosM.filas.filter(function (f) { return f.pendiente; }), u = p.filter(urgenteM).length;
-  return p.length ? { clase: u ? 'ya' : 'prox', texto: cuantos(p.length, 'pendiente') + (u ? ', ' + cuantos(u, 'urgente') : '') } : null;
+  if (!permiso('mesa')) return null;
+  var p = datosM ? datosM.filas.filter(function (f) { return f.pendiente; }) : [], u = p.filter(urgenteM).length, s = nivelSubir() && leidoD.mesa ? leidoD.mesa.subir : 0;
+  return p.length || s ? { clase: u ? 'ya' : 'prox', texto: [p.length ? cuantos(p.length, 'pendiente') : '', u ? cuantos(u, 'urgente') : '', s ? s + ' para subir' : ''].filter(Boolean).join(', ') } : null;
 }
 /** Aviso de Firma y visado: lo que tiene a la firma quien ingresó. Lleno si algo venció o vence hoy. */
-var leidoD = {}, pedidoD = 0, pantallaD = 0;
+var leidoD = {}, pedidoD = 0, pantallaD = 0, pantallaS = 0, relojD;
 function avisoFirma() {
   var a = leidoD.firma; if (!permiso('firma') || !a || !a.total) return null;
   return { clase: a.vencidos || a.hoy ? 'ya' : 'prox', texto: a.total + ' a tu firma' + (a.vencidos ? ', ' + cuantos(a.vencidos, 'vencido') : a.hoy ? ', ' + cuantos(a.hoy, 'vence hoy', 'vencen hoy') : '') };
 }
-/** Aviso de Despacho: lo pendiente de quien ingresó (sin despachar, observados y sin destino), cuánto de eso es para corregir y cuánto venció. Lleno si algo venció, vence hoy o hay que corregirlo. */
+/** Aviso de Despacho: lo pendiente de quien ingresó (sin despachar, observados y sin destino), cuánto de eso es para corregir, cuánto venció y, aparte, lo que falta subir al PJN. Lleno si algo venció, vence hoy o hay que corregirlo. */
 function avisoDespacho() {
-  var a = leidoD.despacho; if (!permiso('despacho') || !a || !a.total && !a.corregir) return null;
-  return { clase: a.vencidos || a.hoy || a.corregir ? 'ya' : 'prox', texto: [cuantos(a.total + a.corregir, 'pendiente'), a.corregir ? a.corregir + ' a corregir' : '', a.vencidos ? cuantos(a.vencidos, 'vencido') : a.hoy ? cuantos(a.hoy, 'vence hoy', 'vencen hoy') : ''].filter(Boolean).join(', ') };
+  var a = leidoD.despacho; if (!permiso('despacho') || !a || !a.total && !a.corregir && !a.subir) return null;
+  return { clase: a.vencidos || a.hoy || a.corregir ? 'ya' : 'prox', texto: [a.total + a.corregir ? cuantos(a.total + a.corregir, 'pendiente') : '', a.corregir ? a.corregir + ' a corregir' : '', a.vencidos ? cuantos(a.vencidos, 'vencido') : a.hoy ? cuantos(a.hoy, 'vence hoy', 'vencen hoy') : '', a.subir ? a.subir + ' para subir' : ''].filter(Boolean).join(', ') };
 }
 /** La llama la página del marco cada vez que lee la lista o se marca algo: así las alertas no esperan. a: { firma, despacho }, solo lo que esa página conoce completo. */
-window.panelAvisos = function (a) { if (perfil) { pantallaD = Date.now(); Object.keys(a).forEach(function (k) { leidoD[k] = a[k]; }); if (a.firma && a.despacho) pedidoD = pantallaD; avisos(); } };
+window.panelAvisos = function (a) { if (perfil) { pantallaD = Date.now(); Object.keys(a).forEach(function (k) { leidoD[k] = a[k]; }); if (a.firma && a.despacho && !(permiso('mesa') && nivelSubir())) pedidoD = pantallaD; avisos(); } };
 /** Sin una lista abierta se consulta cada 5 minutos. Si mientras tanto la página del marco informó algo, vale lo suyo. */
 function vigilarFirma() {
-  if (!perfil || !permiso('firma') && !permiso('despacho') || document.hidden || Date.now() - pedidoD < 290000) return;
+  if (!perfil || !permiso('firma') && !permiso('despacho') && !(permiso('mesa') && nivelSubir()) || document.hidden || Date.now() - pedidoD < 290000) return;
   var u = perfil.usuario.id, desde = pedidoD = Date.now();
-  pedir('avisosDespacho').then(function (r) { if (perfil && perfil.usuario.id === u && pantallaD < desde) { leidoD = r; avisos(); } }).catch(function () {});
+  pedir('avisosDespacho').then(function (r) {
+    if (!perfil || perfil.usuario.id !== u) return;
+    if (pantallaD >= desde) ['firma', 'despacho'].forEach(function (k) { r[k] = leidoD[k]; });
+    if (pantallaS >= desde) r.mesa = leidoD.mesa;
+    leidoD = r; avisos();
+  }).catch(function () {});
 }
 function avisoDe(id) { return id === 'firma' ? avisoFirma() : id === 'despacho' ? avisoDespacho() : id === 'audiencias' ? avisoAudiencias() : id === 'homeoffice' ? avisoTurno() : id === 'licencias' ? avisoLicencias() : id === 'mesa' ? avisoMesa() : id === 'biblioteca' ? avisoBiblioteca() : null; }
 /** Vuelve a dibujar los avisos del menú y de Inicio si cambiaron. */
@@ -275,7 +280,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=124"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=125"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -288,7 +293,9 @@ window.panelAudiencias = function () { return pedir('audienciasNumeros', {}); };
 /** Lo que se marca en una sección cambia las otras: las que guardan su propia copia vuelven a leer la planilla al abrirlas. */
 function marcada(p) {
   tocado = null; var aca = actual();
-  return p().then(function (r) { Object.keys(datosD).forEach(function (k) { if (aca === 'mesa' || k !== 'todo' && k !== aca) delete datosD[k]; }); if (aca !== 'mesa') leidaX = 0; return r; });
+  // Las alertas de las otras secciones se vuelven a contar; si se marcan varios seguidos, una sola vez al terminar.
+  clearTimeout(relojD);
+  return p().then(function (r) { clearTimeout(relojD); relojD = setTimeout(function () { pedidoD = 0; vigilarFirma(); }, 3000); Object.keys(datosD).forEach(function (k) { if (aca === 'mesa' || k !== 'todo' && k !== aca) delete datosD[k]; }); if (aca !== 'mesa') leidaX = 0; return r; });
 }
 /** Marca un expediente como firmado u observado, o lo deshace. */
 window.panelFirmar = function (x, texto) { return marcada(function () { return pedir('firmar', x, texto); }); };
@@ -687,6 +694,7 @@ function prepararX(d) {
   function nuevos(a, b) { return b.ing - a.ing || b.i - a.i; }
   l.sort(nuevos); Object.keys(grupos).forEach(function (k) { grupos[k].sort(nuevos); });
   datosX = { filas: l, grupos: grupos, juz: Object.keys(juz).filter(Boolean).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, '') || (a < b ? -1 : 1); }), hoy: d.hoy, hora: d.hora, todos: d.todos, editar: d.editar };
+  contarS();
 }
 /** Cada palabra tiene que estar. "1234/26" y "001234/2026" son lo mismo; solo dígitos busca por el comienzo del número; "jdo 83" busca ese juzgado. */
 function buscadorX(q) {
@@ -756,6 +764,8 @@ function grupoS(ver) {
   var todos = nivelSubir() === 'Ver y editar'; // si no, solo lo propio
   return datosX.filas.filter(function (f) { return !todos && !f.subir && !f.desubir ? false : ver === 'subir' ? f.estado === 'mesa' : f.fPjn === datosX.hoy; }).sort(function (a, b) { return (a.vence === null ? 1e9 : a.vence) - (b.vence === null ? 1e9 : b.vence) || a.ing - b.ing || a.i - b.i; });
 }
+/** La lista a la vista manda sobre lo último que se leyó para la alerta. */
+function contarS() { if (!nivelSubir()) return; pantallaS = Date.now(); leidoD.mesa = { subir: grupoS('subir').length }; avisos(); }
 function dibujarS() {
   $('cuerpo').innerHTML = '<div class="pag-x">' + solapasM() + '<div class="barra-x"><input type="search" id="buscarS" placeholder="Buscar por número, carátula o despachante" aria-label="Buscar expediente" autocomplete="off" value="' + esc(x.buscarS) + '">' +
     '<select id="juzS" aria-label="Juzgado"></select><span class="der gris chico" id="datosS"></span><button type="button" class="btn mini" id="actS">↻ Actualizar</button></div><div class="chips-x" id="chipsS" role="group" aria-label="Mostrar"></div><div id="listaS"></div></div>';
@@ -797,7 +807,7 @@ function marcarS(f, des) {
     subiendo = false; if (!perfil) return;
     f.fila = r.fila; f.subir = des ? r.clave : undefined; f.desubir = des ? undefined : [r.clave, r.deshacer]; f.fPjn = des ? '' : r.hoy; f.estado = des ? 'mesa' : 'egr';
     f.pjn = des ? null : Math.round((Date.parse(r.hoy) - Date.parse(f.fIng)) / 86400000) + f.ing; f.vencido = f.pjn === null && f.fVence !== '' && f.fVence < datosX.hoy;
-    if ($('listaS')) { cabeceraS(); listaS(); }
+    contarS(); if ($('listaS')) { cabeceraS(); listaS(); }
     if (des) avisar(f.nro + ' volvió a Para subir.'); else avisarCon(f.nro + ' subido. PJN: ' + dm(r.hoy) + '.', 'Deshacer', function () { marcarS(f, true); });
   }).catch(function (e) { subiendo = false; if (e.reingresar) return; avisar(e.message); if ($('listaS')) listaS(); if (e.conflicto) pedirX(true); });
 }
