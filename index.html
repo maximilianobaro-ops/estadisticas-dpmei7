@@ -1508,12 +1508,12 @@ function vPendientes(R,P,an){
   function fecha(d,cls){ return '<td class="'+cls+'"'+(ch&&d!=null?' title="'+fmt(d)+'"':'')+'>'+(d==null?'—':fe(d))+'</td>'; }
   h+='<div class="tabla-wrap"><table class="lp'+(acc?' lf':'')+(ch?' lc':'')+'"><thead><tr>'+(acc?'<th class="c-pjn" title="Abrir en el PJN"></th>':'')+(vIng?th('ing','Ingreso',1):'')+th('juz','Juz.',1)+th('nro','Nro.',1)+th('car','Carátula',1)+th('desp','Despacha',1)+th('vence','Vence')+th('atraso','Atraso')+(vEst?th('estado','Estado',1):'')+th('rev','Revisor',1)+(espera?th('afirmar','A la firma'):'')+(vEsp?th('espera','Espera'):'')+'</tr></thead><tbody>'+
     L.slice(0,st.limite).map(function(r){
-      var cls=r.pend?CLASE[r.estado]:'p-good';
+      var cls=!r.pend?'p-good':fsel[0]==='subir'&&!(r.pase>=0)?'p-warn':CLASE[r.estado];
       return '<tr'+(util&&r.vistas?' class="rep"':'')+(ch?' title="Ingreso '+fmt(r.ing)+'"':'')+'>'+(acc?'<td class="c-pjn">'+enlacePJN(r)+'</td>':'')+(vIng?'<td class="c-ing">'+fmt(r.ing)+'</td>':'')+'<td class="izq c-juz">'+esc(r.juz)+'</td>'+
         '<td class="izq c-nro">'+esc(r.nro)+(acc?'<button type="button" class="copiar" data-copiar="'+esc(r.nro.replace(/\s+/g,''))+'" title="Copiar el número" aria-label="Copiar '+esc(r.nro)+'">'+IC_COPIAR+'</button>':'')+'</td>'+
         '<td class="car">'+esc(r.car)+(util?marcaVistas(r)+marcaHist(r):'')+'</td><td class="izq c-des">'+(espera?conBoton(esc(r.desp),botonFirma(r,'observado')):esc(r.desp))+'</td>'+fecha(r.vence,'c-ven')+
         '<td class="c-atr">'+(!r.pend?'—':r.venc?'<span class="pill p-crit">! '+r.atraso+' d</span>':LISTA?'<span class="pill p-good">en plazo</span>':r.vence==null?'<span class="pill p-gris">sin fecha</span>':'<span class="pill '+(porVencer(r,lim)?'p-warn':'p-good')+'">'+(r.vence===HOY?'vence hoy':r.vence===HOY+1?'vence mañana':'en '+(r.vence-HOY)+' días')+'</span>')+'</td>'+
-        (vEst?'<td class="izq c-est"><span class="pill '+cls+'">'+(fsel[0]==='subir'?'Firmado'+(r.pase>=0?' '+fmtc(r.pase):''):fsel[0]==='subidos'?'Subido hoy':esc(r.estado))+'</span></td>':'')+
+        (vEst?'<td class="izq c-est"><span class="pill '+cls+'">'+(fsel[0]==='subir'?(r.pase>=0?'Firmado '+fmtc(r.pase):esc((D.notas||{})[r.i]||'Sin fecha')):fsel[0]==='subidos'?'Subido hoy':esc(r.estado))+'</span></td>':'')+
         '<td class="izq c-rev">'+conBoton(esc(r.destino||r.rev)+(r.revPrevisto&&r.rev?' <span style="color:var(--ink3)">(previsto)</span>':''),espera?botonFirma(r,'firmado'):botonSubir(r)||juntos(botonDictamen(r,ch),botonEnviar(r)))+'</td>'+
         (espera?fecha(r.afirmar,'c-afi'):'')+(vEsp?'<td class="c-ing">'+(r.espera==null?'—':r.espera+' d')+'</td>':'')+'</tr>'+(util?filaHist(r,cols,ch):'');
     }).join('')+'</tbody></table></div>';
