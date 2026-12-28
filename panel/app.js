@@ -294,7 +294,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=131"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=132"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -848,7 +848,7 @@ function listaX() {
     v.sort(function (a, b) { return a.o === b.o ? a.i - b.i : a.o === null ? 1 : b.o === null ? -1 : (a.o < b.o ? -1 : 1) * x.orden.d; }); l = v.map(function (y) { return y.f; });
   }
   totalX = l.length;
-  function cel(k, v, clase, f, i) { return '<td class="p-' + k + (clase ? ' ' + clase : '') + '">' + (v || (f && f.textos[i] ? '<span class="txt-x" title="La planilla dice esto en lugar de una fecha">' + esc(f.textos[i]) + '</span>' : '')) + '</td>'; }
+  function cel(k, v, clase, f, i) { return '<td class="p-' + k + (clase ? ' ' + clase : '') + '">' + (v || (f && f.textos[i] ? '<span class="txt-x" title="' + esc('La planilla dice "' + f.textos[i] + '" en lugar de una fecha') + '">' + esc(f.textos[i]) + '</span>' : '')) + '</td>'; }
   $('listaX').innerHTML = '<div class="caja-x plan-x"><table class="reg-x"><thead><tr><th class="x-pjn"></th>' + COLS_X.map(function (y) {
     var on = (x.cols[y.k] || []).length, or = x.orden.k === y.k;
     return '<th class="p-' + y.k + (on ? ' con' : '') + '"' + (or ? ' aria-sort="' + (x.orden.d > 0 ? 'ascending' : 'descending') + '"' : '') + '><button type="button" data-col="' + y.k + '" title="Ordenar' + (y.v ? ' y filtrar' : '') + '">' + y.t + '<i>' + (or ? (x.orden.d > 0 ? '↑' : '↓') : '') + (on ? '●' : '▾') + '</i></button></th>';
@@ -869,7 +869,7 @@ function pasosX(f) {
   function tardo(n) { if (n === null) return ''; var d = n - previo; previo = n; return d < 0 ? '' : d === 0 ? 'el mismo día' : dias(d) + ' después'; }
   l.push({ t: 'Ingresó', f: cortaX(f.fIng), s: f.desp ? 'Despacha ' + f.desp : 'Sin despachante', e: 'hecho' });
   l.push(f.firma !== null ? { t: 'A la firma', f: cortaX(f.fFirma), s: [f.destino || (fin ? '' : 'Falta el destino'), tardo(f.firma)].filter(Boolean).join(' · '), e: 'hecho' } : { t: 'A la firma', f: f.textos[6] || '', s: fin || paso ? 'Sin fecha' : '', e: fin || paso ? 'salto' : 'falta' });
-  l.push(obs ? { t: 'Observado', f: '', s: 'Volvió a ' + (f.desp || 'despacho') + ' para corregir', e: 'obs' } : paso ? { t: 'Firmado', f: f.fPase ? cortaX(f.fPase) : f.textos[8] || '', s: f.pase >= 0 ? tardo(f.pase) : 'Sin fecha', e: 'hecho' } : { t: 'Firmado', f: '', s: fin ? 'Sin fecha' : '', e: fin ? 'salto' : 'falta' });
+  l.push(obs ? { t: 'Observado', f: '', s: 'Volvió a ' + (f.desp || 'despacho') + ' para corregir', e: 'vuelve' } : paso ? { t: 'Firmado', f: f.fPase ? cortaX(f.fPase) : f.textos[8] || '', s: f.pase >= 0 ? tardo(f.pase) : 'Sin fecha', e: 'hecho' } : { t: 'Firmado', f: '', s: fin ? 'Sin fecha' : '', e: fin ? 'salto' : 'falta' });
   l.push(fin ? { t: 'PJN', f: cortaX(f.fPjn), s: tardo(f.pjn), e: 'hecho' } : { t: 'PJN', f: f.textos[9] || '', s: '', e: 'falta' });
   if (!fin && !obs) { // dónde está ahora: el último paso cumplido
     var n = paso ? 2 : f.firma !== null ? 1 : 0, desde = [f.ing, f.firma, f.pase >= 0 ? f.pase : null][n]; l[n].e = 'aca'; if (desde !== null && desde <= datosX.nHoy) l[n].h = haceX(desde);
