@@ -633,7 +633,7 @@ function iniciar(datos, refresco){
   if(EN && parent.panelAvisos){ var av={};
     if(D.firmar && (D.todo || SECC==='firma')){ var mias=F.filter(function(r){ return D.firmar[r.i]; }); av.firma={total:mias.length, vencidos:mias.filter(function(r){ return r.venc; }).length, hoy:mias.filter(function(r){ return r.vence===HOY; }).length}; }
     if(D.nick!=null && (D.todo || SECC==='despacho')){ var des=F.filter(function(r){ return D.nick && r.pend && r.desp===D.nick; }), co=des.filter(function(r){ return r.estado==='Observado'||r.estado==='Falta destino'; }), sd=des.filter(function(r){ return r.estado==='Sin despacho'; }), suyos=sd.concat(co);
-      av.despacho={total:sd.length, vencidos:suyos.filter(function(r){ return r.venc; }).length, hoy:suyos.filter(function(r){ return r.vence===HOY; }).length, corregir:co.length, subir:Object.keys(D.subir||{}).length}; }
+      av.despacho={total:sd.length, vencidos:suyos.filter(function(r){ return r.venc; }).length, hoy:suyos.filter(function(r){ return r.vence===HOY; }).length, corregir:co.length, subir:Object.keys(D.subir||{}).filter(function(i){ return D.nick&&F[i].desp===D.nick; }).length}; }
     parent.panelAvisos(av);
   }
   // Vistas del mismo expediente que siguen pendientes. El número se compara sin ceros a la izquierda, sin espacios y con el año completo; los incidentes (/1, /CA001) son aparte.
@@ -1445,7 +1445,7 @@ function marcarFirma(is,m){
       if(des){ D.filas[i][7]=null; delete D.deshacer[i]; D.firmar[i]=[y.fila,y.clave]; ['subir','enviar','dictamen'].forEach(function(k){ if(D[k]) delete D[k][i]; }); reponer('retirar',i); }
       else { D.filas[i][7]=m==='observado'?-1:deIso(y.hoy); delete D.firmar[i]; D.deshacer[i]=[y.fila,y.clave,y.deshacer]; apartar('retirar',i);
         if(m==='observado'&&(D.enviarA||[]).length){ var k=D.nick&&q.r.desp===D.nick?'enviar':D.todo?'dictamen':''; if(k){ D[k]=D[k]||{}; D[k][i]=[y.fila,y.clave]; } } // vuelve al despachante
-        if(y.subir&&D.subir&&q.r.desp===D.nick&&D.sube) D.subir[i]=[y.fila,y.clave]; }
+        if(y.subir&&D.subir&&(q.r.desp===D.nick||D.subeTodos)&&D.sube) D.subir[i]=[y.fila,y.clave]; }
     });
     var leido=D._leido; iniciar(D,true); D._leido=leido;
     var k=bien.length, v=k>1, t=!k?'':des?(v?': '+k+' vistas volvieron a la firma.':' volvió a la firma.'):m==='observado'?(v?': '+k+' vistas observadas. Vuelven al despachante.':' observado. Vuelve al despachante.'):(v?': '+k+' vistas firmadas':' firmado')+'. Pase a Mesa: '+fmt(deIso(rs.filter(function(y){ return y&&y.hoy; })[0].hoy))+'.';
@@ -1517,8 +1517,8 @@ function vPendientes(R,P,an){
   // En Despacho, lo que cada uno pasó hoy a la firma desde el panel queda a mano para deshacerlo. No cuenta en Todos ni en Vencidos: ya no es del despachante.
   var env=SECC==='despacho'&&EN ? R.filter(function(r){ return r.pend&&(D.retirar||{})[r.i]; }) : [];
   if(env.length) est.push(['enviados','Enviados hoy',function(){return true;}]);
-  // Lo suyo ya firmado, para subir al PJN, y lo que marcó hoy como subido. Tampoco cuentan en Todos.
-  var misas=SECC==='despacho'&&EN&&D.nick&&D.sube;
+  // Lo ya firmado, para subir al PJN (lo propio o lo de toda la oficina, según el permiso "Subir al PJN"), y lo que marcó hoy como subido. Tampoco cuentan en Todos.
+  var misas=SECC==='despacho'&&EN&&D.sube&&(D.nick||D.subeTodos);
   if(misas){
     var psub=R.filter(function(r){ return (D.subir||{})[r.i]; }), shoy=R.filter(function(r){ return (D.desubir||{})[r.i]; });
     est.push(['subir','Para subir',function(){return true;}]); if(shoy.length) est.push(['subidos','Subidos hoy',function(){return true;}]);
@@ -1540,7 +1540,7 @@ function vPendientes(R,P,an){
   var h=cuadro+'<div class="card"><div class="chips">'+est.map(function(e){ return '<button class="chip'+(e[0]===fsel[0]?' on':'')+(e[0]==='subir'?avisoSubir(psub.length):'')+'" data-estado="'+esc(e[0])+'">'+e[1]+'<span>'+nf(de(e).filter(e[2]).length)+'</span></button>'; }).join('')+
     '<span class="busca"><input type="search" id="buscar" placeholder="'+(LISTA&&!salidos?'Buscar número, carátula, despachante…':'Buscar nro., carátula…')+'" value="'+esc(st.buscar)+'" style="width:'+(LISTA&&!salidos?280:190)+'px">'+
     '<button class="btn" id="csv" type="button" title="Descargar CSV">'+(salidos?'CSV':'Descargar CSV')+'</button></span></div>'+
-    '<div class="nota">'+(mira?'Pasados a la firma: '+esc(P.t.charAt(0).toLowerCase()+P.t.slice(1))+'. ':'Situación al '+fmt(HOY)+'. '+(LISTA?'No depende del período. ':''))+nf(L.length)+' expediente'+(L.length===1?'':'s')+(fsel[0]==='porvencer'?' que '+(L.length===1?'vence':'vencen')+' hasta el '+DIAS_L[dow(lim)]+' '+fmtc(lim):'')+'.'+(fsel[0]==='subir'?' Son los tuyos ya firmados: al subir el dictamen al PJN, tocá Subido.':'')+(!LISTA&&st.quien?' Solo lo que tiene <b>'+esc(st.quien)+'</b>. <button type="button" class="nomrev" data-quien="'+esc(st.quien)+'" style="color:var(--s1);text-decoration:underline">Ver lo de todos</button>':'')+'</div>';
+    '<div class="nota">'+(mira?'Pasados a la firma: '+esc(P.t.charAt(0).toLowerCase()+P.t.slice(1))+'. ':'Situación al '+fmt(HOY)+'. '+(LISTA?'No depende del período. ':''))+nf(L.length)+' expediente'+(L.length===1?'':'s')+(fsel[0]==='porvencer'?' que '+(L.length===1?'vence':'vencen')+' hasta el '+DIAS_L[dow(lim)]+' '+fmtc(lim):'')+'.'+(fsel[0]==='subir'?(D.subeTodos?' Ya están firmados':' Son los tuyos ya firmados')+': al subir el dictamen al PJN, tocá Subido.':'')+(!LISTA&&st.quien?' Solo lo que tiene <b>'+esc(st.quien)+'</b>. <button type="button" class="nomrev" data-quien="'+esc(st.quien)+'" style="color:var(--s1);text-decoration:underline">Ver lo de todos</button>':'')+'</div>';
   if(!L.length) return h+'<div class="vacio">'+(fsel[0]==='subir'&&!Object.keys(D.subir||{}).length?'No te queda nada para subir.':'No hay expedientes con estos filtros.')+'</div></div>';
   var ch=an&&an<1000, uno=['vencidos','todos','despachados'].indexOf(fsel[0])<0, vIng=!ch, vEst=!ch||!uno, vEsp=espera&&(!ch||uno&&an>=680), fe=ch?fmtc:fmt;
   var cols=7+(acc?1:0)+(vIng?1:0)+(vEst?1:0)+(espera?1:0)+(vEsp?1:0);

@@ -598,7 +598,7 @@ function verDespacho_(ctx, b) {
   // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
   function paseDe(f, ingreso) { var t = texto_(f[8]), d = !t ? null : /^obs/i.test(t) ? -1 : dia(t, ingreso); return t && d === null ? -2 : d; }
   var ajenas = [], propios = {}, conHistorial = !todo && seccion !== 'Estadísticas';
-  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, dictamen = {}, subir = {}, desubir = {}, notas = {}, sube = !!nivelSubir_(ctx) && !!ctx.persona['Nick Despacho'], firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
+  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, dictamen = {}, subir = {}, desubir = {}, notas = {}, subeTodos = nivelSubir_(ctx) === 'Ver y editar', sube = subeTodos || !!nivelSubir_(ctx) && !!ctx.persona['Nick Despacho'], firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
   (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f, n) {
     var ingreso = dia(f[0]); if (ingreso === null) return;
     if (!mia(f)) { if (conHistorial) ajenas.push([f, ingreso, filas.length]); return; }
@@ -615,7 +615,7 @@ function verDespacho_(ctx, b) {
       var c = claveFila_(f), t = comprobante_(ctx, p === -1 ? 'observado' : 'firmado', hoy, c);
       if (marcas.indexOf(t.slice(0, 12)) >= 0) deshacer[filas.length] = [n + 2, c, t];
     }
-    if (envia && sube && texto_(f[4]) === ctx.persona['Nick Despacho']) {
+    if (envia && sube && puedeSubir_(ctx, f)) { // de lo que ve en Despacho, lo que su permiso le deja marcar: lo propio o todo
       var ds = subidoHoy_(ctx, f, hoy, marcas);
       if (subible_(f)) { subir[filas.length] = [n + 2, claveFila_(f)]; if (p === -2) notas[filas.length] = pase.slice(0, 40); } else if (ds) desubir[filas.length] = [n + 2, claveFila_(f), ds];
     }
@@ -631,7 +631,7 @@ function verDespacho_(ctx, b) {
   return {
     otras: otras, base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
     nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer,
-    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), nicks: nicks_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, subir: subir, desubir: desubir, notas: notas, sube: sube, enviarA: envia ? destinosPosibles_(id) : []
+    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), nicks: nicks_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, subir: subir, desubir: desubir, notas: notas, sube: sube, subeTodos: subeTodos, enviarA: envia ? destinosPosibles_(id) : []
   };
 }
 
@@ -789,7 +789,7 @@ function firmarEn_(ctx, id, b, marca) {
 }
 
 /* Subido: el dictamen ya firmado se subió al PJN. Pone la fecha del día en "PJN" (columna K). Es una sola lista, "Para subir",
- * que se ve en Despacho (cada uno, lo suyo) y en Mesa de Entradas (toda la oficina). Quién la marca sale de la tabla de permisos. */
+ * que se ve en Despacho y en Mesa de Entradas. Si cada uno ve lo suyo o lo de toda la oficina, y quién la marca, sale de la tabla de permisos. */
 var SECCION_SUBIR = 'Subir al PJN';
 /** Permiso de la columna "Subir al PJN": con "Ver y editar", los de toda la oficina; con otro acceso, solo lo propio; sin acceso, ''. */
 function nivelSubir_(ctx) { var s = ctx.perfil.secciones.filter(function (x) { return x.seccion === SECCION_SUBIR; })[0]; return s ? s.nivel : ''; }
