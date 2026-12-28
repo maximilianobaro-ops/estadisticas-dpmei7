@@ -278,6 +278,7 @@ html,body{overflow-x:hidden}
   table.lp td.c-ing{display:none}
   table.lp tr.hist{display:block;padding:0 0 10px}table.lp tr.hist td{padding:4px 10px 8px;border-radius:8px}.hist-t{display:block}.hc{display:none}.hf{display:flex;flex-wrap:wrap;gap:3px 12px;padding:8px 0;border-top:1px solid var(--line)}.hf:nth-child(2){border:0}.hf>span,.mio>span{padding:0;border:0;background:none;box-shadow:none!important}.hist-t i{display:inline;font-style:normal;font-weight:400;color:var(--ink2);margin-right:4px}.mio{box-shadow:inset 3px 0 0 var(--gold);padding-left:9px}.historia{padding:4px 10px 4px 8px}
 }
+.sin-periodo #periodo,.sin-periodo #rangoInputs{display:none!important}
 .cargando{padding:80px;text-align:center;color:var(--ink2);font-size:14px}
 .girando{opacity:.6;pointer-events:none}
 .cuenta{margin-left:8px;font-variant-numeric:tabular-nums;color:#c3cbe0}
@@ -761,6 +762,7 @@ function repartirFiltros(){
 function render(){
   if (!D) return;
   document.body.classList.toggle('en-audiencias',st.vista==='audiencias');
+  var sinP=!LISTA&&vistaActual()==='pendientes'; document.body.classList.toggle('sin-periodo',sinP); // el listado es la situación al momento
   var foco=document.activeElement; devolverFiltros();
   var P=st.vista==='audiencias'?periodoAud():periodo();
   var R=filtrar();
@@ -768,7 +770,7 @@ function render(){
   pintarMulti();
   $('btnFiltros').textContent='Filtros'+(filtros.length?' ('+filtros.length+')':'');
   $('periodo').title=P.t;
-  $('rangoTxt').innerHTML='<b>'+esc(P.t)+'</b>'+(filtros.length?' · '+esc(filtros.join(' · ')):'');
+  $('rangoTxt').innerHTML=(sinP?'':'<b>'+esc(P.t)+'</b>')+(filtros.length?(sinP?'':' · ')+esc(filtros.join(' · ')):'');
   document.querySelectorAll('.tab').forEach(function(b){ b.classList.toggle('on', b.dataset.v===vistaActual()); });
   document.body.classList.toggle('partida',vistaActual()==='partido');
   var h='', dv=document.querySelector('.part-r'), yr=dv?dv.scrollTop:0;
@@ -1423,9 +1425,14 @@ function copiar(b){
   if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ listo(true); },viejo); else viejo();
 }
 /** an: ancho disponible en la vista partida. Si no entra todo, abrevia las fechas y saca lo que se deduce de lo demás. */
+/** Por vencer: hoy o hasta el próximo día hábil, así el viernes ya se ve lo del lunes. */
+var DIAS_L=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+function proximoHabil(){ var d=HOY+1; while(dow(d)===0||dow(d)===6) d++; return d; }
+function porVencer(r,lim){ return !r.venc&&r.vence!=null&&r.vence<=lim; }
 function vPendientes(R,P,an){
-  var pend=R.filter(function(r){return r.pend && (!EN || !EN.estados || EN.estados.indexOf(r.estado)>=0);}), espera=SECC==='firma' && EN, util=EN && LISTA; // util: accesos al PJN, copiar y vistas repetidas
+  var pend=R.filter(function(r){return r.pend && (!EN || !EN.estados || EN.estados.indexOf(r.estado)>=0);}), espera=SECC==='firma' && EN, util=EN && LISTA, acc=util||!LISTA, lim=proximoHabil(); // util: vistas repetidas e historial; acc: accesos al PJN y copiar
   var est=[['todos','Todos',function(){return true;}],['vencidos','Vencidos',function(r){return r.venc;}],['Sin despacho','Sin despacho',function(r){return r.estado==='Sin despacho';}],['Falta destino','Falta destino',function(r){return r.estado==='Falta destino';}],['A la firma','A la firma',function(r){return r.estado==='A la firma';}],['Observado','Observados',function(r){return r.estado==='Observado';}],['Pase a mesa','Pase a mesa',function(r){return r.estado==='Pase a mesa';}]];
+  if(!LISTA) est.splice(2,0,['porvencer','Por vencer',function(r){return porVencer(r,lim);}]);
   if(EN && EN.estados) est=['todos'].concat(EN.estados,'vencidos').map(function(k){ return est.filter(function(e){return e[0]===k;})[0]; });
   // En Despacho, lo que cada uno pasó hoy a la firma desde el panel queda a mano para deshacerlo. No cuenta en Todos ni en Vencidos: ya no es del despachante.
   var env=SECC==='despacho'&&EN ? R.filter(function(r){ return r.pend&&(D.retirar||{})[r.i]; }) : [];
@@ -1442,18 +1449,18 @@ function vPendientes(R,P,an){
   var h='<div class="card"><div class="chips">'+est.map(function(e){ return '<button class="chip'+(e[0]===fsel[0]?' on':'')+'" data-estado="'+esc(e[0])+'">'+e[1]+'<span>'+nf(de(e).filter(e[2]).length)+'</span></button>'; }).join('')+
     '<input type="search" id="buscar" placeholder="Buscar número, carátula, despachante…" value="'+esc(st.buscar)+'" style="margin-left:auto;width:280px">'+
     '<button class="btn" id="csv" type="button">Descargar CSV</button></div>'+
-    '<div class="nota">Situación al '+fmt(HOY)+'. No depende del período. '+nf(L.length)+' expediente'+(L.length===1?'':'s')+'.</div>';
+    '<div class="nota">Situación al '+fmt(HOY)+'. '+(LISTA?'No depende del período. ':'')+nf(L.length)+' expediente'+(L.length===1?'':'s')+(fsel[0]==='porvencer'?' que '+(L.length===1?'vence':'vencen')+' hasta el '+DIAS_L[dow(lim)]+' '+fmtc(lim):'')+'.</div>';
   if(!L.length) return h+'<div class="vacio">No hay expedientes con estos filtros.</div></div>';
   var ch=an&&an<1000, uno=['vencidos','todos'].indexOf(fsel[0])<0, vIng=!ch, vEst=!ch||!uno, vEsp=espera&&(!ch||uno&&an>=680), fe=ch?fmtc:fmt;
-  var cols=7+(util?1:0)+(vIng?1:0)+(vEst?1:0)+(espera?1:0)+(vEsp?1:0);
+  var cols=7+(acc?1:0)+(vIng?1:0)+(vEst?1:0)+(espera?1:0)+(vEsp?1:0);
   function fecha(d,cls){ return '<td class="'+cls+'"'+(ch&&d!=null?' title="'+fmt(d)+'"':'')+'>'+(d==null?'—':fe(d))+'</td>'; }
-  h+='<div class="tabla-wrap"><table class="lp'+(util?' lf':'')+(ch?' lc':'')+'"><thead><tr>'+(util?'<th class="c-pjn" title="Abrir en el PJN"></th>':'')+(vIng?th('ing','Ingreso',1):'')+th('juz','Juz.',1)+th('nro','Nro.',1)+th('car','Carátula',1)+th('desp','Despacha',1)+th('vence','Vence')+th('atraso','Atraso')+(vEst?th('estado','Estado',1):'')+th('rev','Revisor',1)+(espera?th('afirmar','A la firma'):'')+(vEsp?th('espera','Espera'):'')+'</tr></thead><tbody>'+
+  h+='<div class="tabla-wrap"><table class="lp'+(acc?' lf':'')+(ch?' lc':'')+'"><thead><tr>'+(acc?'<th class="c-pjn" title="Abrir en el PJN"></th>':'')+(vIng?th('ing','Ingreso',1):'')+th('juz','Juz.',1)+th('nro','Nro.',1)+th('car','Carátula',1)+th('desp','Despacha',1)+th('vence','Vence')+th('atraso','Atraso')+(vEst?th('estado','Estado',1):'')+th('rev','Revisor',1)+(espera?th('afirmar','A la firma'):'')+(vEsp?th('espera','Espera'):'')+'</tr></thead><tbody>'+
     L.slice(0,st.limite).map(function(r){
       var cls=CLASE[r.estado];
-      return '<tr'+(util&&r.vistas?' class="rep"':'')+(ch?' title="Ingreso '+fmt(r.ing)+'"':'')+'>'+(util?'<td class="c-pjn">'+enlacePJN(r)+'</td>':'')+(vIng?'<td class="c-ing">'+fmt(r.ing)+'</td>':'')+'<td class="izq c-juz">'+esc(r.juz)+'</td>'+
-        '<td class="izq c-nro">'+esc(r.nro)+(util?'<button type="button" class="copiar" data-copiar="'+esc(r.nro.replace(/\s+/g,''))+'" title="Copiar el número" aria-label="Copiar '+esc(r.nro)+'">'+IC_COPIAR+'</button>':'')+'</td>'+
+      return '<tr'+(util&&r.vistas?' class="rep"':'')+(ch?' title="Ingreso '+fmt(r.ing)+'"':'')+'>'+(acc?'<td class="c-pjn">'+enlacePJN(r)+'</td>':'')+(vIng?'<td class="c-ing">'+fmt(r.ing)+'</td>':'')+'<td class="izq c-juz">'+esc(r.juz)+'</td>'+
+        '<td class="izq c-nro">'+esc(r.nro)+(acc?'<button type="button" class="copiar" data-copiar="'+esc(r.nro.replace(/\s+/g,''))+'" title="Copiar el número" aria-label="Copiar '+esc(r.nro)+'">'+IC_COPIAR+'</button>':'')+'</td>'+
         '<td class="car">'+esc(r.car)+(util?marcaVistas(r)+marcaHist(r):'')+'</td><td class="izq c-des">'+(espera?conBoton(esc(r.desp),botonFirma(r,'observado')):esc(r.desp))+'</td>'+fecha(r.vence,'c-ven')+
-        '<td class="c-atr">'+(r.venc?'<span class="pill p-crit">! '+r.atraso+' d</span>':'<span class="pill p-good">en plazo</span>')+'</td>'+
+        '<td class="c-atr">'+(r.venc?'<span class="pill p-crit">! '+r.atraso+' d</span>':LISTA?'<span class="pill p-good">en plazo</span>':r.vence==null?'<span class="pill p-gris">sin fecha</span>':'<span class="pill '+(porVencer(r,lim)?'p-warn':'p-good')+'">'+(r.vence===HOY?'vence hoy':r.vence===HOY+1?'vence mañana':'en '+(r.vence-HOY)+' días')+'</span>')+'</td>'+
         (vEst?'<td class="izq c-est"><span class="pill '+cls+'">'+esc(r.estado)+'</span></td>':'')+
         '<td class="izq c-rev">'+conBoton(esc(r.destino||r.rev)+(r.revPrevisto&&r.rev?' <span style="color:var(--ink3)">(previsto)</span>':''),espera?botonFirma(r,'firmado'):juntos(botonDictamen(r,ch),botonEnviar(r)))+'</td>'+
         (espera?fecha(r.afirmar,'c-afi'):'')+(vEsp?'<td class="c-ing">'+(r.espera==null?'—':r.espera+' d')+'</td>':'')+'</tr>'+(util?filaHist(r,cols,ch):'');
