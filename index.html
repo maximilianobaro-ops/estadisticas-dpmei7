@@ -652,7 +652,7 @@ function iniciar(datos, refresco){
   if (prev){
     $('fEquipo').value=st.eq; $('fFuero').value=st.fuero;
     if (st.p==='rango'){ $('desde').value=prev.desde; $('hasta').value=prev.hasta; }
-  } else { if (/^#\w+/.test(location.hash)) st.vista=location.hash.slice(1); recordar(); }
+  } else { if (/^#\w+/.test(location.hash)) st.vista=location.hash.slice(1); recordar(); atenderPedido(); }
   render();
   if (prev) window.scrollTo(0, prev.y);
 }
@@ -672,6 +672,14 @@ function recordar(){
   if(st.p==='rango'){ $('desde').value=g.desde; $('hasta').value=g.hasta; }
   $('rangoInputs').style.display=st.p==='rango'?'':'none';
   document.querySelectorAll('#periodo button').forEach(function(b){ b.classList.toggle('on',b.dataset.p===st.p); });
+}
+/* Desde Inicio se puede pedir una lista puntual ("3 vencidos"): se abre sin otros filtros y, en Despacho, con lo de esta persona, que es lo que cuenta la alerta. */
+var PEDIDOS={corregir:['A corregir',function(r){ return r.estado==='Observado'||r.estado==='Falta destino'; }], hoy:['Vencen hoy',function(r){ return r.vence===HOY; }],
+  tufirma:['A tu firma',function(r){ return !!(D.firmar||{})[r.i]; }], tuvencidos:['Vencidos a tu firma',function(r){ return !!(D.firmar||{})[r.i]&&r.venc; }], tuhoy:['Vencen hoy a tu firma',function(r){ return !!(D.firmar||{})[r.i]&&r.vence===HOY; }]};
+function atenderPedido(){
+  var q=EN&&LISTA&&parent.panelPedido?parent.panelPedido(SECC):''; if(!q) return;
+  st.vista='pendientes'; st.estado=q; st.buscar=st.eq=st.fuero=st.quien=''; st.rev=[]; st.juz=[]; st.desp=SECC==='despacho'&&D.nick?[D.nick]:[];
+  $('fEquipo').value=$('fFuero').value=''; guardarVista();
 }
 /* "Para subir" brilla una vez al entrar y cuando se suma uno. Si se vuelve a dibujar enseguida, no pierde el brillo. */
 var brilloS={n:0,hasta:0};
@@ -1517,6 +1525,8 @@ function vPendientes(R,P,an){
   }
   var salidos=SECC==='despacho'&&EN ? R.filter(function(r){ return despachado(r)&&en(salio(r),P); }) : null;
   if(salidos) est.push(['despachados','Despachados',function(){return true;}]);
+  // Lo pedido desde Inicio tiene su botón mientras se lo está viendo.
+  if(EN&&LISTA&&PEDIDOS[st.estado]) est.unshift([st.estado].concat(PEDIDOS[st.estado]));
   function de(e){ return e[0]==='despachados'?salidos:e[0]==='enviados'?env:e[0]==='subir'?psub:e[0]==='subidos'?shoy:pend; }
   var fsel=est.filter(function(e){return e[0]===st.estado;})[0]||est.filter(function(e){return EN&&e[0]===EN.estado;})[0]||est[0];
   var mira=fsel[0]==='despachados'; if(mira){ pedirCaratulas(); salidos.forEach(function(r){ var q=enQueEsta(r); r.salio=salio(r); r.donde=q[0]; }); }
