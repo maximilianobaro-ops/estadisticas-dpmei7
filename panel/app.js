@@ -56,7 +56,7 @@ function estadoSiempre() {
   return { vistaU: vistaU, verBajas: verBajas, vistaH: vistaH, modoH: modoH, personaH: personaH, vistaL: vistaL, vistaA: vistaA, enCompacta: enCompacta, filtroA: filtroA, b: algunos(bib, ['solapa', 'estado', 'ramas']), m: algunos(m, ['filtro', 'juz', 'dias', 'solapa']), x: algunos(x, ['estado', 'cols', 'orden', 'juzS']) };
 }
 function estadoDelDia() {
-  return { dia: hoyIso(), filtroU: filtroU, lunesH: lunesH === lunesDe(hoyIso()) ? null : lunesH, mesL: mesL, diaA: diaA === primerDiaA() ? null : diaA, b: algunos(bib, ['buscar', 'abierto']), m: algunos(m, ['buscar', 'correo', 'sinTildar']), x: algunos(x, ['buscar', 'abierto', 'buscarS', 'verS', 'buscarC', 'abiertoC']) };
+  return { dia: hoyIso(), filtroU: filtroU, lunesH: lunesH === lunesDe(hoyIso()) ? null : lunesH, mesL: mesL, diaA: diaA === primerDiaA() ? null : diaA, b: algunos(bib, ['buscar', 'abierto']), m: algunos(m, ['buscar', 'correo', 'sinTildar']), x: algunos(x, ['buscar', 'buscarS', 'verS', 'buscarC', 'abiertoC']) };
 }
 function guardarEstado() {
   if (!perfil || !recuerdo) return;
@@ -93,7 +93,7 @@ function avisarCon(t, boton, fn) {
 
 /* ===== Servidor ===== */
 /* Mientras se guarda: cartel abajo, línea en movimiento arriba y ruedita en lo que se tocó. Las que ya muestran su propio avance no están en la lista. */
-var GUARDAN = { firmar: 1, enviar: 1, subir: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1, bibliotecaGuardar: 1, bibliotecaEstado: 1, bibliotecaVerificar: 1, bibliotecaArchivo: 1 };
+var GUARDAN = { firmar: 1, enviar: 1, subir: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, cargarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1, bibliotecaGuardar: 1, bibliotecaEstado: 1, bibliotecaVerificar: 1, bibliotecaArchivo: 1 };
 var guardandose = 0, relojG, tocado = null;
 document.addEventListener('click', function (e) { tocado = e.target.closest && e.target.closest('button'); }, true);
 document.addEventListener('change', function (e) { tocado = e.target; }, true);
@@ -123,7 +123,7 @@ function mandarPedido(accion, datos) {
     .then(function (t) {
       var d; try { d = JSON.parse(t); } catch (e) { throw new Error('El servidor dio una respuesta inesperada. Probá de nuevo en un momento.'); }
       if (d.error) {
-        var er = new Error(d.error); er.conflicto = d.conflicto;
+        var er = new Error(d.error); er.conflicto = d.conflicto; er.repetido = d.repetido;
         if (d.reingresar) { er.reingresar = true; cerrar(d.error); }
         throw er;
       }
@@ -158,7 +158,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
-  guardarEstado(); guardado(CLAVE, null); perfil = null; recuerdo = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosX = null; x = nuevaX(); datosB = null; bib = nuevaB(); llenadoB = {}; sinCitaB = {}; m.solapa = 'ingresos'; datosA = null; datosD = {}; mesaLeida = 0; leidoD = {}; pedidoD = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
+  guardarEstado(); guardado(CLAVE, null); perfil = null; recuerdo = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosX = null; x = nuevaX(); datosB = null; bib = nuevaB(); llenadoB = {}; sinCitaB = {}; audX = null; leidaAudX = 0; m.solapa = 'ingresos'; datosA = null; datosD = {}; mesaLeida = 0; leidoD = {}; pedidoD = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
 
@@ -294,7 +294,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=132"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=133"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -680,7 +680,7 @@ function dibujarMesa() {
   listaM(); $('correosM').scrollTop = y; lecturaM(); avanceM();
 }
 /* ===== Consulta, Planilla y Para subir salen de Ingresos y Egresos. Se lee una vez y se busca en el navegador; se actualiza cada 5 minutos mientras está a la vista. ===== */
-function nuevaX() { return { buscar: '', estado: '', cols: {}, orden: { k: 'ing', d: -1 }, limite: 100, abierto: '', buscarC: '', abiertoC: '', buscarS: '', juzS: '', verS: 'subir' }; }
+function nuevaX() { return { buscar: '', estado: '', cols: {}, orden: { k: 'ing', d: -1 }, limite: 100, buscarC: '', abiertoC: '', buscarS: '', juzS: '', verS: 'subir' }; }
 var datosX = null, leidaX = 0, relojX = null, x = nuevaX(), ESTADOS_X = [['', 'Todos'], ['sin', 'Sin despachar'], ['firma', 'A la firma'], ['obs', 'Observados'], ['mesa', 'Pase a Mesa'], ['egr', 'Egresados']];
 function expedientes() {
   clearInterval(relojM); clearInterval(relojX);
@@ -768,29 +768,29 @@ function filtradosX(menos) {
 }
 function dibujarX() {
   $('cuerpo').innerHTML = '<div class="pag-x">' + solapasM() + '<div class="barra-x"><input type="search" id="buscarX" placeholder="Buscar por número, carátula o despachante" aria-label="Buscar en la planilla" autocomplete="off" value="' + esc(x.buscar) + '">' +
-    '<select id="juzX" aria-label="Juzgado"></select><button type="button" class="lnk" id="limpiarX" hidden>Quitar filtros</button><span class="der gris chico" id="datosX"></span><button type="button" class="btn mini" id="actX">↻ Actualizar</button></div><div class="chips-x" id="chipsX" role="group" aria-label="Estado"></div><div id="listaX"></div></div>';
+    '<select id="juzX" aria-label="Juzgado"></select><button type="button" class="lnk" id="limpiarX" hidden>Quitar filtros</button><span class="der gris chico" id="datosX"></span><button type="button" class="btn mini" id="actX">↻ Actualizar</button>' + (permiso('mesa').nivel === 'Ver y editar' ? '<button type="button" class="btn pri" id="nuevoX">+ Nuevo registro</button>' : '') + '</div><div class="chips-x" id="chipsX" role="group" aria-label="Estado"></div><div id="listaX"></div></div>';
   clicsSolapasM(); cabeceraX(); listaX();
-  var espera; $('buscarX').oninput = function () { var v = this.value; clearTimeout(espera); espera = setTimeout(function () { x.buscar = v; x.limite = 100; x.abierto = ''; if ($('listaX')) listaX(); }, 150); };
+  var espera; $('buscarX').oninput = function () { var v = this.value; clearTimeout(espera); espera = setTimeout(function () { x.buscar = v; x.limite = 100; if ($('listaX')) listaX(); }, 150); };
   $('juzX').onchange = function () { x.cols.juz = this.value ? [this.value] : []; x.limite = 100; listaX(); };
   $('limpiarX').onclick = function () { x.cols = {}; x.estado = ''; x.buscar = $('buscarX').value = ''; x.limite = 100; cabeceraX(); listaX(); $('buscarX').focus(); };
   $('actX').onclick = function () { $('actX').disabled = true; $('actX').textContent = 'Actualizando…'; pedirX(); };
+  if ($('nuevoX')) $('nuevoX').onclick = function () { nuevoX(this); };
   $('chipsX').onclick = function (e) { var b = e.target.closest('[data-e]'); if (!b) return; x.estado = b.dataset.e; x.limite = 100; listaX(); $('chipsX').querySelector('[aria-pressed="true"]').focus(); };
   $('listaX').onclick = function (e) {
-    var c = e.target.closest('[data-c]'), t = e.target.closest('tr[data-i]'), col = e.target.closest('[data-col]');
+    var t = e.target.closest('tr[data-i]'), col = e.target.closest('[data-col]'), f = t && datosX.filas.filter(function (y) { return String(y.i) === t.dataset.i; })[0];
     if (col) { menuX(col.dataset.col); return; }
     if (clicComunX(e)) return;
     if (e.target.closest('#masX')) { x.limite += 200; listaX(); return; }
-    if (t) { var i = t.dataset.i, foco = !!e.target.closest('.abrir-x'); x.abierto = x.abierto === i ? '' : i; listaX(); if (foco) $('listaX').querySelector('tr[data-i="' + i + '"] .abrir-x').focus({ preventScroll: true }); }
+    if (f) { if (e.target.closest('[data-rec]')) verRecorrido(f); else if (datosX.editar) editarX(f, t); else mirarX(f); }
   };
   if (matchMedia('(hover:hover)').matches) $('buscarX').focus();
 }
-/** Copiar, abrir en el PJN y editar funcionan igual en Consulta y en Planilla. */
+/** Copiar y abrir en el PJN funcionan igual en Consulta y en Planilla. */
 function clicComunX(e) {
-  var c = e.target.closest('[data-c]'), ed = e.target.closest('[data-ed]'), v = e.target.closest('[data-vistas]');
+  var c = e.target.closest('[data-c]'), v = e.target.closest('[data-vistas]');
   if (c) copiarA(c.dataset.c, 'Número copiado');
-  else if (ed) editarX(datosX.filas.filter(function (f) { return String(f.i) === ed.dataset.ed; })[0], ed);
   else if (v) { v.parentNode.classList.add('todas'); v.remove(); }
-  return !!(c || ed || v || e.target.closest('a'));
+  return !!(c || v || e.target.closest('a'));
 }
 function cabeceraX() {
   $('juzX').innerHTML = '<option value="">Juzgado: todos</option>' + datosX.juz.map(function (j) { return '<option value="' + esc(j) + '">Jdo. ' + esc(j) + '</option>'; }).join('');
@@ -816,7 +816,7 @@ function menuX(k) {
     (l.length ? '<div class="op-x">' + l.map(function (v) { return '<label><input type="checkbox" value="' + esc(v) + '"' + ((x.cols[k] || []).indexOf(v) >= 0 ? ' checked' : '') + '><span>' + esc(dichoX(c, v)) + '</span><i>' + n[v].toLocaleString('es-AR') + '</i></label>'; }).join('') + '</div><button type="button" class="lnk" data-todos>Ver todos</button>' : '');
   document.body.appendChild(d);
   d.style.left = Math.max(8, Math.min(r.left, innerWidth - d.offsetWidth - 8)) + 'px'; d.style.top = r.bottom + 4 + 'px'; d.style.maxHeight = Math.max(180, innerHeight - r.bottom - 16) + 'px';
-  function poner(l) { if (l.length) x.cols[k] = l; else delete x.cols[k]; x.limite = 100; x.abierto = ''; listaX(); $('cuerpo').scrollTop = 0; }
+  function poner(l) { if (l.length) x.cols[k] = l; else delete x.cols[k]; x.limite = 100; listaX(); $('cuerpo').scrollTop = 0; }
   d.onclick = function (e) {
     var o = e.target.closest('[data-d]'); if (o) { x.orden = { k: k, d: +o.dataset.d }; cerrarMenuX(); listaX(); $('listaX').querySelector('[data-col="' + k + '"]').focus({ preventScroll: true }); }
     if (e.target.closest('[data-todos]')) { d.querySelectorAll('input').forEach(function (i) { i.checked = false; }); poner([]); }
@@ -853,11 +853,10 @@ function listaX() {
     var on = (x.cols[y.k] || []).length, or = x.orden.k === y.k;
     return '<th class="p-' + y.k + (on ? ' con' : '') + '"' + (or ? ' aria-sort="' + (x.orden.d > 0 ? 'ascending' : 'descending') + '"' : '') + '><button type="button" data-col="' + y.k + '" title="Ordenar' + (y.v ? ' y filtrar' : '') + '">' + y.t + '<i>' + (or ? (x.orden.d > 0 ? '↑' : '↓') : '') + (on ? '●' : '▾') + '</i></button></th>';
   }).join('') + '<th class="x-est">Estado</th></tr></thead><tbody>' + l.slice(0, x.limite).map(function (f) {
-    var g = datosX.grupos[f.clave], ab = x.abierto === String(f.i);
-    return '<tr data-i="' + f.i + '"' + (ab ? ' class="ab"' : '') + '><td class="x-pjn">' + linkPJN(f) + '</td>' + cel('ing', fechaX(f.fIng)) + cel('juz x-juz', esc(f.juz)) + '<td class="p-nro x-nro"><button type="button" class="abrir-x" aria-expanded="' + ab + '" title="Ver el recorrido">' + (esc(f.nro) || 'sin número') + '</button>' +
-      (f.nro ? '<button type="button" class="copiar-x" data-c="' + esc(f.nro.replace(/\s+/g, '')) + '" title="Copiar el número" aria-label="Copiar ' + esc(f.nro) + '">' + icono('copiar') + '</button>' : '') + '</td><td class="p-car x-car" title="' + esc(f.car) + '">' + esc(f.car) + (g.length > 1 ? ' <span class="pill veces">' + g.length + ' ingresos</span>' : '') + '</td>' +
-      cel('des x-des', esc(f.desp)) + cel('ven x-ven', fechaX(f.fVence), f.vencido ? 'mal' : f.porVencer ? 'cerca' : '', f, 5) + cel('fir', fechaX(f.fFirma), '', f, 6) + cel('dst', esc(f.destino)) + cel('pas', f.pase === -1 ? 'Observado' : fechaX(f.fPase), f.pase === -1 && f.pjn === null ? 'obs' : '', f, 8) + cel('pjn', fechaX(f.fPjn), f.pjn !== null ? 'bien' : '', f, 9) + '<td class="x-est">' + estadoX(f) + '</td></tr>' +
-      (ab ? '<tr class="rec-x"><td class="x-pjn"></td><td colspan="10">' + recorridosX(f) + '</td></tr>' : '');
+    var g = datosX.grupos[f.clave];
+    return '<tr data-i="' + f.i + '"><td class="x-pjn">' + linkPJN(f) + '</td>' + cel('ing', fechaX(f.fIng)) + cel('juz x-juz', esc(f.juz)) + '<td class="p-nro x-nro"><button type="button" class="abrir-x" title="' + (datosX.editar ? 'Editar' : 'Ver') + ' este registro">' + (esc(f.nro) || 'sin número') + '</button>' +
+      (f.nro ? '<button type="button" class="copiar-x" data-c="' + esc(f.nro.replace(/\s+/g, '')) + '" title="Copiar el número" aria-label="Copiar ' + esc(f.nro) + '">' + icono('copiar') + '</button>' : '') + '</td><td class="p-car x-car" title="' + esc(f.car) + '"><div class="cc"><span>' + esc(f.car) + '</span>' + (g.length > 1 ? ' <button type="button" class="pill veces" data-rec title="Ver el recorrido de los ' + g.length + '">' + g.length + ' ingresos</button>' : '') + '</div></td>' +
+      cel('des x-des', esc(f.desp)) + cel('ven x-ven', fechaX(f.fVence), f.vencido ? 'mal' : f.porVencer ? 'cerca' : '', f, 5) + cel('fir', fechaX(f.fFirma), '', f, 6) + cel('dst', esc(f.destino)) + cel('pas', f.pase === -1 ? 'Observado' : fechaX(f.fPase), f.pase === -1 && f.pjn === null ? 'obs' : '', f, 8) + cel('pjn', fechaX(f.fPjn), f.pjn !== null ? 'bien' : '', f, 9) + '<td class="x-est">' + estadoX(f) + '</td></tr>';
   }).join('') + (l.length ? '' : '<tr class="nada-x"><td class="x-pjn"></td><td colspan="10"><div class="vacio"><b>No hay expedientes con esa búsqueda</b><p>Probá con el número sin el año, con un apellido, o quitá los filtros.</p></div></td></tr>') + '</tbody></table></div>' + (l.length > x.limite ? '<button type="button" class="btn" id="masX">Mostrar más (' + (l.length - x.limite).toLocaleString('es-AR') + ' restantes)</button>' : '');
 }
 /* ----- Recorrido: los cuatro pasos de cada ingreso, con quién y cuánto tardó. La planilla guarda solo la última fecha de cada paso. ----- */
@@ -877,12 +876,16 @@ function pasosX(f) {
   return '<ol class="pasos-x">' + l.map(function (p) { return '<li class="' + p.e + '"><b>' + p.t + (p.f ? ' <span>' + esc(p.f) + '</span>' : '') + '</b>' + (p.s ? '<small>' + esc(p.s) + '</small>' : '') + (p.h ? '<small class="h">' + p.h + '</small>' : '') + '</li>'; }).join('') + '</ol>';
 }
 /** Todas las vistas del expediente, la más nueva arriba. Con más de tres, las anteriores se piden. */
-function recorridosX(f, sinEditar) {
-  var g = datosX.grupos[f.clave], corte = Math.max(3, g.indexOf(f) + 1);
-  return '<div class="rec">' + (g.length > 1 ? '<b class="rec-t">' + g.length + ' ingresos de ' + esc(f.nro) + '</b>' : '') + g.map(function (y, i) {
-    return '<div class="vista-x' + (y === f && g.length > 1 && !sinEditar ? ' este' : '') + (i >= corte ? ' mas' : '') + '">' + (g.length > 1 || !sinEditar ? '<div class="vista-c"><span class="rec-est">' + estadoX(y) + '</span><span class="gris">Jdo. ' + esc(y.juz) + (y.fVence && y.pjn === null ? ' · Vence ' + cortaX(y.fVence) : '') + '</span>' +
-      (datosX.editar && !sinEditar ? '<button type="button" class="btn mini rec-ed" data-ed="' + y.i + '" aria-label="Editar el ingreso del ' + fechaX(y.fIng) + '">' + icono('lapiz') + 'Editar</button>' : '') + '</div>' : '') + pasosX(y) + '</div>';
-  }).join('') + (g.length > corte ? '<button type="button" class="lnk" data-vistas>Ver los ' + (g.length - corte) + ' anteriores</button>' : '') + '</div>';
+function recorridosX(g) {
+  return '<div class="rec">' + (g.length > 1 ? '<b class="rec-t">' + g.length + ' ingresos de ' + esc(g[0].nro) + '</b>' : '') + g.map(function (y, i) {
+    return '<div class="vista-x' + (i >= 3 ? ' mas' : '') + '">' + (g.length > 1 ? '<div class="vista-c"><span class="rec-est">' + estadoX(y) + '</span><span class="gris">Jdo. ' + esc(y.juz) + (y.fVence && y.pjn === null ? ' · Vence ' + cortaX(y.fVence) : '') + '</span></div>' : '') + pasosX(y) + '</div>';
+  }).join('') + (g.length > 3 ? '<button type="button" class="lnk" data-vistas>Ver los ' + (g.length - 3) + ' anteriores</button>' : '') + '</div>';
+}
+/** Lleva un expediente a la Consulta, con todas sus vistas. */
+function verRecorrido(f) {
+  cerrarCapa(); x.buscarC = f.nro.replace(/\s+/g, '') || f.car.split(/\s+/).slice(0, 3).join(' '); x.abiertoC = f.clave;
+  if (m.solapa === 'consulta' && $('buscarC')) { $('buscarC').value = x.buscarC; listaC(); } else { m.solapa = 'consulta'; mesa(); }
+  $('cuerpo').scrollTop = 0; var h = $('listaC').querySelector('h2'); if (h) h.focus();
 }
 /* ----- Consulta: alguien llama o viene a preguntar por un expediente. Se escribe el número o el apellido y se lee la respuesta. ----- */
 var TOPE_C = 30;
@@ -909,12 +912,65 @@ function dibujarC() {
   var espera; $('buscarC').oninput = function () { var v = this.value; clearTimeout(espera); espera = setTimeout(function () { x.buscarC = v; x.abiertoC = ''; if ($('listaC')) listaC(); }, 150); };
   $('listaC').onclick = function (e) {
     if (clicComunX(e)) return;
+    var rel = e.target.closest('[data-rel]'); if (rel) { verRecorrido(datosX.grupos[rel.dataset.rel][0]); return; }
     var b = e.target.closest('[data-g]'); if (b) { x.abiertoC = b.dataset.g; listaC(); $('cuerpo').scrollTop = 0; $('listaC').querySelector('h2').focus(); }
     if (e.target.closest('#volverC')) { var k = x.abiertoC, r; x.abiertoC = ''; listaC(); if (r = [].filter.call($('listaC').querySelectorAll('[data-g]'), function (y) { return y.dataset.g === k; })[0]) r.focus(); }
   };
   if (matchMedia('(hover:hover)').matches) { $('buscarC').focus(); $('buscarC').select(); }
 }
 function cabeceraC() { $('datosC').textContent = datosX ? 'Busca en todos los expedientes de la Defensoría. Datos al ' + dm(datosX.hoy) + ' ' + datosX.hora + '.' : ''; }
+/* La columna de al lado: números, cuándo entró, audiencias y relacionados. Nada por persona: la ve toda la oficina. */
+var audX = null, leidaAudX = 0;
+function pedirAudX() {
+  if (Date.now() - leidaAudX < 600000) return; leidaAudX = Date.now();
+  pedir('audienciasExptes').then(function (r) {
+    audX = {}; r.filas.forEach(function (f) { var p = partesNro(f[0]), k = p && p.num + '/' + p.anio; if (k) (audX[k] = audX[k] || []).push({ dia: f[1], hora: f[2], mod: f[3], va: f[4] }); });
+    pintarAudX();
+  }).catch(function (e) { leidaAudX = 0; if (e.reingresar) return; var z = $('audC'); if (z && !audX) z.innerHTML = '<p class="gris">No se pudieron leer. Volvé a buscarlo.</p>'; });
+}
+function pintarAudX() {
+  var z = $('audC'), l; if (!z || !audX) return;
+  l = (audX[z.dataset.k] || []).slice().sort(function (a, b) { return a.dia + a.hora < b.dia + b.hora ? 1 : -1; });
+  var prox = l.filter(function (a) { return a.dia >= datosX.hoy; }).reverse(), ya = l.filter(function (a) { return a.dia < datosX.hoy; });
+  z.innerHTML = l.length ? '<ul>' + prox.concat(ya).slice(0, 5).map(function (a) {
+    var fut = a.dia >= datosX.hoy; return '<li' + (fut ? ' class="prox"' : '') + '><b>' + (a.dia === datosX.hoy ? 'Hoy' : cortaX(a.dia)) + (a.hora ? ' ' + esc(a.hora) : '') + '</b> <span>' + esc([a.mod, a.va === 'NO' ? 'No se asiste' : a.va ? (fut ? 'Va ' : 'Fue ') + a.va : fut ? 'Sin asignar' : ''].filter(Boolean).join(' · ')) + '</span></li>';
+  }).join('') + '</ul>' + (l.length > 5 ? '<p class="gris chico">Y ' + (l.length - 5) + ' anteriores.</p>' : '') : '<p class="gris">No tiene audiencias cargadas.</p>';
+}
+function partesX(car) { return norm(car).replace(/\s+s\s*\/.*$/, '').replace(/[^a-z0-9ñ]+/g, ' ').trim(); }
+function relacionadosX(g) {
+  var f = g[0], q = partesX(f.car), l = [], ya = {}; ya[f.clave] = 1;
+  datosX.filas.forEach(function (y) {
+    if (ya[y.clave]) return; var inc = f.p && y.p && y.p.num === f.p.num && y.p.anio === f.p.anio;
+    if (inc || q.length > 7 && partesX(y.car) === q) { ya[y.clave] = 1; l.push({ f: datosX.grupos[y.clave][0], inc: inc }); }
+  });
+  return l.sort(function (a, b) { return !!b.inc - !!a.inc; });
+}
+function medianaX(l) { l = l.slice().sort(function (a, b) { return a - b; }); var n = l.length; return n ? Math.round((l[(n - 1) >> 1] + l[n >> 1]) / 2) : null; }
+function tardanzasX(l) { return l.filter(function (y) { return y.pjn !== null && y.pjn >= y.ing; }).map(function (y) { return y.pjn - y.ing; }); }
+function ladoC(g) {
+  var f = g[0], sal = tardanzasX(g), med = medianaX(sal), pend = g.filter(function (y) { return y.pjn === null; }), ult = g.filter(function (y) { return y.pjn !== null; }).sort(function (a, b) { return b.pjn - a.pjn; })[0], k = f.p ? f.p.num + '/' + f.p.anio : '', rel = relacionadosX(g);
+  if (datosX.enSalir === undefined) datosX.enSalir = medianaX(tardanzasX(datosX.filas.filter(function (y) { return y.pjn !== null && y.pjn > datosX.nHoy - 60; })));
+  function tarda(n) { return n === 0 ? 'el mismo día' : dias(n); }
+  setTimeout(function () { pintarAudX(); pedirAudX(); }, 0);
+  return '<section><h3>En números</h3><dl class="num-c"><div><dt>Vistas en el semestre</dt><dd>' + g.length + '</dd></div>' + (sal.length > 1 ? '<div><dt>Suele salir en</dt><dd>' + tarda(med) + '</dd></div>' : '') + (ult ? '<div><dt>Última salida al PJN</dt><dd>' + cortaX(ult.fPjn) + '</dd></div>' : '') + (datosX.enSalir !== null ? '<div><dt>En la oficina, lo habitual</dt><dd>' + tarda(datosX.enSalir) + '</dd></div>' : '') + '</dl></section>' +
+    '<section><h3>Cuándo entró</h3>' + lineaC(g) + '</section>' + (k ? '<section><h3>Audiencias</h3><div id="audC" data-k="' + esc(k) + '"><p class="gris">Buscando…</p></div></section>' : '') +
+    (rel.length ? '<section><h3>Relacionados</h3><div class="rel-c">' + rel.slice(0, 6).map(function (r) { return '<button type="button" data-rel="' + esc(r.f.clave) + '"><b>' + (esc(r.f.nro) || 'Sin número') + '</b><span>' + (r.inc ? 'Mismo expediente' : 'Misma carátula') + ' · Jdo. ' + esc(r.f.juz) + '</span></button>'; }).join('') + '</div>' + (rel.length > 6 ? '<p class="gris chico">Y ' + (rel.length - 6) + ' más.</p>' : '') + '</section>' : '');
+}
+/** Todas las vistas sobre el semestre: cada barra va desde que ingresó hasta que salió (o hasta hoy). */
+function lineaC(g) {
+  if (datosX.desde === undefined) datosX.desde = Math.min.apply(null, datosX.filas.map(function (y) { return y.ing; }).filter(function (n) { return n > datosX.nHoy - 210; }).concat(datosX.nHoy - 30));
+  var ini = datosX.desde, largo = Math.max(1, datosX.nHoy - ini), filas = [], mes = '', base = Date.parse(datosX.hoy + 'T00:00:00Z') - datosX.nHoy * 86400000;
+  function pc(n) { return Math.max(0, Math.min(100, (n - ini) / largo * 100)); }
+  var barras = g.filter(function (y) { return y.pjn === null || y.pjn >= ini; }).slice().reverse().map(function (y) {
+    var a = Math.max(ini, Math.min(y.ing, datosX.nHoy)), b = y.pjn === null ? datosX.nHoy : Math.max(a, y.pjn), n = 0;
+    while (filas[n] !== undefined && filas[n] >= a - largo / 60) n++; filas[n] = b;
+    var t = 'Ingresó ' + cortaX(y.fIng) + (y.pjn === null ? ', pendiente' : ', salió ' + cortaX(y.fPjn));
+    return '<i class="' + (y.pjn === null ? 'pend' : '') + '" style="left:min(' + pc(a).toFixed(1) + '%,100% - 7px);width:max(7px,' + (pc(b) - pc(a)).toFixed(1) + '%);top:' + n * 14 + 'px" title="' + esc(t) + '"></i>';
+  }).join('');
+  for (var n = ini, u = -9; n <= datosX.nHoy; n++) { var d = new Date(base + n * 86400000); if ((d.getUTCDate() === 1 || n === ini) && pc(n) - u > 9 && pc(n) < 95) { u = pc(n); mes += '<span style="left:' + u.toFixed(1) + '%">' + MESES_X[d.getUTCMonth()] + '</span>'; } }
+  var hayPend = g.some(function (y) { return y.pjn === null; }), hayFin = g.some(function (y) { return y.pjn !== null; });
+  return '<div class="lin-c" role="img" aria-label="' + g.length + (g.length === 1 ? ' vista' : ' vistas') + ' desde ' + MESES_X[new Date(base + ini * 86400000).getUTCMonth()] + '"><div class="b" style="height:' + (filas.length * 14 - 4) + 'px">' + barras + '</div><div class="m">' + mes + '</div></div><p class="gris chico ley-c">' + (hayFin ? '<i></i>Del ingreso a la salida ' : '') + (hayPend ? '<i class="pend"></i>Pendiente' : '') + '</p>';
+}
 function listaC() {
   var q = x.buscarC.trim(), z = $('listaC'), solo = /^0*(\d+)$/.exec(q), g = [], ya = {};
   if (q.replace(/[^0-9a-zñáéíóúü]/gi, '').length < 2) { z.innerHTML = '<p class="guia-c gris">Escribí el número (1234/2026, o solo 1234) o el apellido, y te digo dónde está.</p>'; return; }
@@ -926,7 +982,7 @@ function listaC() {
   if (a) {
     var f = a[0];
     z.innerHTML = (g.length > 1 ? '<button type="button" class="lnk" id="volverC">← Volver a los ' + g.length + ' resultados</button>' : '') + '<article class="ficha-c"><header><h2 tabindex="-1">' + (esc(f.nro) || 'Sin número') + (f.nro ? '<button type="button" class="copiar-x" data-c="' + esc(f.nro.replace(/\s+/g, '')) + '" title="Copiar el número" aria-label="Copiar ' + esc(f.nro) + '">' + icono('copiar') + '</button>' : '') + '</h2><span class="gris">Juzgado ' + esc(f.juz) + '</span>' +
-      linkPJN(f).replace('class="pjn-x"', 'class="btn pjn-c"').replace('</a>', 'Abrir en el PJN</a>') + '</header><p class="car-c">' + esc(f.car) + '</p><p class="resp-c">' + esc(respuestaX(a)) + '</p>' + recorridosX(f, true) + '</article>';
+      linkPJN(f).replace('class="pjn-x"', 'class="btn pjn-c"').replace('</a>', 'Abrir en el PJN</a>') + '</header><p class="car-c">' + esc(f.car) + '</p><p class="resp-c">' + esc(respuestaX(a)) + '</p>' + '<div class="cols-c">' + recorridosX(a) + '<aside class="lado-c">' + ladoC(a) + '</aside></div></article>';
     return;
   }
   z.innerHTML = '<p class="gris cuenta-c">' + g.length.toLocaleString('es-AR') + ' expedientes' + (g.length > TOPE_C ? '. Van los primeros ' + TOPE_C + ': agregá otro apellido o el número.' : '. Tocá el que buscás.') + '</p><div class="res-c">' + g.slice(0, TOPE_C).map(function (y) {
@@ -1008,9 +1064,18 @@ var TOPE_X = 1000; // con más que esto no se dibuja todo de una vez: baja hasta
 })();
 /** Editar un registro. Primero se trae como está ahora en la planilla; antes de guardar se muestra qué cambia. */
 var CAMPOS_X = ['Ingreso', 'Juzgado', 'Número', 'Carátula', 'Despacha', 'Vence', 'A firmar', 'Destino', 'Pase a Mesa', 'PJN'];
-function editarX(f, boton) {
-  if (boton.disabled) return; boton.disabled = true; boton.lastChild.data = 'Abriendo…';
-  pedir('expediente', { fila: f.fila, ingreso: f.fIng, juz: f.juz, nro: f.nro }).then(function (d) { if (enExpedientes()) formularioX(d); }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { boton.disabled = false; boton.lastChild.data = 'Editar'; });
+var abriendoX = false;
+function editarX(f, renglon) {
+  if (abriendoX) return; abriendoX = true; renglon.classList.add('ab');
+  pedir('expediente', { fila: f.fila, ingreso: f.fIng, juz: f.juz, nro: f.nro }).then(function (d) { if (enExpedientes()) formularioX(d, f); }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { abriendoX = false; renglon.classList.remove('ab'); });
+}
+/** El enlace que llevan las dos ventanas de un registro. */
+function enlaceRec(f) { var n = datosX.grupos[f.clave].length; return '<p class="ancho" style="margin:0"><button type="button" class="lnk" id="recX">Ver recorrido' + (n > 1 ? ' (' + n + ' ingresos)' : '') + '</button></p>'; }
+/** Con "Ver todo": el registro completo, sin poder cambiarlo. */
+function mirarX(f) {
+  var v = [fechaX(f.fIng), f.juz, f.nro, f.car, f.desp, fechaX(f.fVence) || f.textos[5], fechaX(f.fFirma) || f.textos[6], f.destino, f.pase === -1 ? 'Observado' : fechaX(f.fPase) || f.textos[8], fechaX(f.fPjn) || f.textos[9]];
+  var w = ventanaM(f.nro || 'Registro', '<dl class="mira-x ancho">' + CAMPOS_X.map(function (c, i) { return '<div' + (i === 3 ? ' class="ancho"' : '') + '><dt>' + c + '</dt><dd>' + (esc(v[i] || '') || '<span class="gris">vacío</span>') + '</dd></div>'; }).join('') + '</dl>' + enlaceRec(f), 'Cerrar', function () { cerrarCapa(); });
+  w.querySelector('[data-x]').remove(); $('recX').onclick = function () { verRecorrido(f); }; w.querySelector('[type=submit]').focus();
 }
 /** Vencimiento, como lo calcula la planilla: cinco días hábiles desde el ingreso. */
 function venceX(ingreso, noLab) {
@@ -1018,7 +1083,7 @@ function venceX(ingreso, noLab) {
   for (var d = ingreso, n = 0; n < 5;) { d = mas(d, 1); var s = new Date(d + 'T00:00:00Z').getUTCDay(); if (s && s !== 6 && noLab.indexOf(d) < 0) n++; }
   return d;
 }
-function formularioX(d) {
+function formularioX(d, reg) {
   var v = d.valores, otroPase = v[8] && !d.fechas[8] && v[8] !== 'Observado';
   function txt(i, ay) { return '<label class="c">' + CAMPOS_X[i] + (ay ? ' <span class="ayuda">' + ay + '</span>' : '') + '<input type="text" name="x' + i + '" autocomplete="off" value="' + esc(v[i]) + '"></label>'; }
   function fecha(i) { return '<label class="c">' + CAMPOS_X[i] + (v[i] && !d.fechas[i] ? ' <span class="ayuda">en la planilla dice "' + esc(v[i]) + '"</span>' : '') + '<input type="date" name="x' + i + '" min="2020-01-01" max="' + (i === 5 ? '2035-12-31' : hoyIso()) + '" value="' + d.fechas[i] + '"></label>'; }
@@ -1029,7 +1094,7 @@ function formularioX(d) {
   var pase = [['', 'Sin pase'], ['fecha', 'Con fecha'], ['Observado', 'Observado']].concat(otroPase ? [['otro', 'Dice "' + v[8] + '"']] : []), hay = otroPase ? 'otro' : d.fechas[8] ? 'fecha' : v[8];
   var f = ventanaM('Editar ' + (v[2] || 'el registro'), '<div class="x-datos">' + fecha(0) + fecha(5) + txt(1) + txt(2, '/año') + '<label class="c ancho">Carátula<textarea name="x3" rows="3" maxlength="1000">' + esc(v[3]) + '</textarea></label>' + lista(4, d.despachantes) + lista(7, d.destinos, 'Sin destino') + fecha(6) + fecha(9) +
     '<label class="c">Pase a Mesa<select name="pase">' + pase.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === hay ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label><label class="c" id="fechaPase">Fecha del pase<input type="date" name="x8" min="2020-01-01" max="' + hoyIso() + '" value="' + d.fechas[8] + '"></label>' +
-    (d.deshacer ? '<p class="ancho" style="margin:0"><button type="button" class="lnk" id="deshacerX">Deshacer lo último que cambiaste hoy acá</button></p>' : '') + '</div><div class="x-resumen ancho" tabindex="-1" hidden></div>', 'Ver cambios', function () {
+    enlaceRec(reg) + (d.deshacer ? '<p class="ancho" style="margin:0"><button type="button" class="lnk" id="deshacerX">' + (d.deshacer === 'nuevo' ? 'Quitar este registro (lo cargaste hoy)' : 'Deshacer lo último que cambiaste hoy acá') + '</button></p>' : '') + '</div><div class="x-resumen ancho" tabindex="-1" hidden></div>', 'Ver cambios', function () {
     err.hidden = true; if (!cambios) return revisar();
     guardar(); return '';
   });
@@ -1039,6 +1104,7 @@ function formularioX(d) {
   var aMano = false; f.x5.oninput = function () { aMano = true; };
   f.x0.oninput = function () { if (aMano) return; f.x5.value = f.x0.value === d.fechas[0] ? d.fechas[5] : venceX(f.x0.value, d.noLaborables) || f.x5.value; };
   no.onclick = function () { if (!cambios) { cerrarCapa(); return; } cambios = null; datos.hidden = false; res.hidden = true; ok.textContent = 'Ver cambios'; no.textContent = 'Cancelar'; err.hidden = true; ok.focus(); };
+  $('recX').onclick = function () { verRecorrido(reg); };
   function dia(t) { return /^\d{4}-/.test(t) ? dm(t) + '/' + t.slice(0, 4) : t; }
   function revisar() {
     var c = {}, y = v.map(function (o, i) { return i === 8 ? d.fechas[8] || o : [0, 5, 6, 9].indexOf(i) >= 0 ? d.fechas[i] : o; }), n = y.map(function (o, i) { return i === 8 ? { fecha: f.x8.value || '?', otro: o }[f.pase.value] || f.pase.value : f.elements['x' + i].value.trim(); }), mal = '';
@@ -1077,7 +1143,75 @@ function formularioX(d) {
       });
     });
   }
-  if (d.deshacer) $('deshacerX').onclick = function () { err.hidden = true; mandar({ fila: d.fila, id: d.id, valores: v, deshacer: true }, 'Deshaciendo…', function () { avisar('Listo, quedó como estaba.'); }); };
+  if (d.deshacer) $('deshacerX').onclick = function () { err.hidden = true; mandar({ fila: d.fila, id: d.id, valores: v, deshacer: true }, 'Deshaciendo…', function (r) { avisar(r.quitado ? 'Listo, se quitó el registro.' : 'Listo, quedó como estaba.'); }); };
+}
+/* ----- Nuevo registro: lo que no llega por correo ----- */
+function nuevoX(boton) {
+  if (boton.disabled) return; boton.disabled = true; boton.textContent = 'Abriendo…';
+  pedir('registroNuevo').then(function (d) { if (enExpedientes()) formularioNuevo(d); }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { boton.disabled = false; boton.textContent = '+ Nuevo registro'; });
+}
+/** A quién le toca, según la hoja "Despachantes" de la planilla: primero el número exacto, después lo que diga la carátula (gana el texto más largo) y, si no, la última cifra. */
+function leTocaX(p, car, reglas) {
+  var c = ' ' + norm(car).replace(/[^a-z0-9ñ]+/g, ' ') + ' ', clave = p ? p.num + '/' + p.anio : '', r, t;
+  if (r = clave && reglas.filter(function (y) { var q = partesNro(y[0]); return q && q.num + '/' + q.anio === clave; })[0]) return { d: r[2], por: 'por estar asignado ese número' };
+  reglas.forEach(function (y) { var w = y[0] ? '' : norm(y[1]).replace(/[^a-z0-9ñ]+/g, ' ').trim(); if (w.length > 2 && c.indexOf(' ' + w + ' ') >= 0 && (!t || w.length > t.w.length)) t = { w: w, d: y[2], por: 'porque la carátula dice "' + y[1] + '"' }; });
+  if (t) return t;
+  r = p && reglas.filter(function (y) { return y[0] === p.num.slice(-1) && !y[1]; })[0];
+  return r ? { d: r[2], por: 'por terminar en ' + r[0] } : null;
+}
+function formularioNuevo(d) {
+  var aMano = {}, igual = false, w = ventanaM('Nuevo registro', '<div class="x-datos"><label class="c">Número <span class="ayuda">/año</span><input type="text" name="nro" inputmode="text" autocomplete="off" placeholder="1234/2026"></label><label class="c">Juzgado<input type="text" name="juz" autocomplete="off"></label>' +
+    '<div class="ancho antes-x" id="antesX" aria-live="polite" hidden></div><label class="c ancho">Carátula<textarea name="car" rows="2" maxlength="1000"></textarea></label>' +
+    '<label class="c">Ingreso<input type="date" name="ing" min="2020-01-01" max="' + d.hoy + '" value="' + d.hoy + '"></label><label class="c">Vence <span class="ayuda">cinco días hábiles</span><input type="date" name="ven" min="2020-01-01" max="2035-12-31"></label>' +
+    '<label class="c">Despacha<select name="des"><option value="">Elegí…</option>' + d.despachantes.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '</select></label><label class="c">Conexos <span class="ayuda">opcional</span><input type="text" name="con" maxlength="200" list="conexosX" autocomplete="off" placeholder="Ingreso de oficio, cédula…"><datalist id="conexosX"><option>ingreso de oficio</option><option>cédula PJN</option><option>papel</option></datalist></label>' +
+    '<div class="ancho" id="tocaX" aria-live="polite"></div></div>', 'Cargar', cargar);
+  var err = w.querySelector('.err'), ok = w.querySelector('[type=submit]'), no = w.querySelector('[data-x]'), previo = null;
+  function repetido() { igual = false; ok.textContent = 'Cargar'; }
+  function vence() { if (!aMano.ven) w.ven.value = venceX(w.ing.value, d.noLaborables); }
+  function toca() {
+    var t = leTocaX(partesNro(w.nro.value), w.car.value, d.reglas), h = '';
+    if (!aMano.des) w.des.value = t ? t.d : '';
+    if (t && w.des.value === t.d) h = '<p class="gris chico" style="margin:0">Le toca a ' + esc(t.d) + ' ' + esc(t.por) + '.</p>';
+    if (w.des.value in d.licencias) { var l = d.licencias[w.des.value]; h += '<p class="aviso-v" style="margin:6px 0 0">' + esc(w.des.value) + ' está de licencia' + (l ? ' hasta el ' + dm(l) + '/' + l.slice(0, 4) : '') + '.</p>'; }
+    $('tocaX').innerHTML = h;
+  }
+  function antecedentes() {
+    var p = partesNro(w.nro.value), g = p && datosX.grupos[p.num + '/' + p.anio + p.resto], z = $('antesX'), f = g && g[0];
+    if (!f) { if (previo) { if (!aMano.juz) w.juz.value = ''; if (!aMano.car) w.car.value = ''; } previo = null; z.hidden = true; z.innerHTML = ''; return; }
+    if (previo === g) return; previo = g;
+    if (!aMano.juz) w.juz.value = f.juz; if (!aMano.car) w.car.value = f.car;
+    var pend = g.filter(function (y) { return y.pjn === null; })[0];
+    z.hidden = false; z.innerHTML = '<p>Ya tuvo ' + (g.length === 1 ? 'un ingreso' : g.length + ' ingresos') + '. El último, el ' + cortaX(f.fIng) + (f.desp ? ', lo despachó <b>' + esc(f.desp) + '</b>' : '') + '.' + (pend ? ' <b>Todavía tiene una vista pendiente.</b>' : '') + '</p>' + (f.desp && d.despachantes.indexOf(f.desp) >= 0 ? '<button type="button" class="btn mini" id="mismoX">Que lo despache ' + esc(f.desp) + '</button>' : '');
+    if ($('mismoX')) $('mismoX').onclick = function () { aMano.des = true; w.des.value = f.desp; toca(); };
+  }
+  w.nro.oninput = function () { repetido(); antecedentes(); toca(); };
+  w.nro.onchange = function () { var p = partesNro(w.nro.value); if (p) w.nro.value = p.num + '/' + p.anio + p.resto; };
+  w.car.oninput = function () { aMano.car = !!w.car.value.trim(); toca(); }; w.juz.oninput = function () { aMano.juz = !!w.juz.value.trim(); };
+  w.ing.oninput = function () { repetido(); vence(); }; w.ven.oninput = function () { aMano.ven = !!w.ven.value; }; w.des.onchange = function () { aMano.des = !!w.des.value; toca(); };
+  w.oninput = function () { err.hidden = true; };
+  vence(); toca();
+  function cargar() {
+    err.hidden = true; w.nro.onchange(); var n = w.nro.value.trim(), p = partesNro(n), g = p && datosX.grupos[p.num + '/' + p.anio + p.resto];
+    if (!/^[1-9]\d{0,5}\/(19|20)\d{2}(\/(\d+|CA\d{3}))*$/i.test(n)) return 'El número va como 1234/2026. Si es un incidente, agregá /1 o /CA001.';
+    if (!JUZGADO_OK.test(w.juz.value.trim())) return 'Usá el número del juzgado, o T73 si es laboral.';
+    if (!w.car.value.trim()) return 'Completá la carátula.';
+    if (!w.ing.value) return 'Indicá la fecha de ingreso.'; if (w.ing.value > d.hoy) return 'El ingreso no puede ser futuro.';
+    if (!w.ven.value) return 'Indicá el vencimiento.'; if (w.ven.value < w.ing.value) return 'El vencimiento queda antes del ingreso.';
+    if (!w.des.value) return 'Elegí un despachante.';
+    if (!igual && g && g.some(function (y) { return y.fIng === w.ing.value; })) return pedirIgual();
+    ok.disabled = no.disabled = true; ok.textContent = 'Cargando…';
+    pedir('cargarExpediente', { valores: [w.ing.value, w.juz.value.trim(), n, w.car.value, w.des.value, w.ven.value], conexos: w.con.value, igual: igual }, 'Cargando…').then(function (r) {
+      if (w.isConnected) cerrarCapa(); if (!perfil) return; pedirX(true);
+      avisarCon('Cargado: ' + r.valores[2] + ', para ' + r.valores[4] + '.', 'Deshacer', function () {
+        pedir('guardarExpediente', { fila: r.fila, id: r.id, valores: r.valores, deshacer: true }, 'Deshaciendo…').then(function () { avisar('Listo, se quitó el registro.'); if (perfil) pedirX(true); }).catch(function (e) { if (!e.reingresar) avisar(e.message); });
+      });
+    }).catch(function (e) {
+      if (e.reingresar || !w.isConnected) return;
+      ok.disabled = no.disabled = false; ok.textContent = 'Cargar'; err.textContent = e.repetido ? pedirIgual() : e.message; err.hidden = false;
+    });
+    return '';
+  }
+  function pedirIgual() { igual = true; ok.textContent = 'Cargar igual'; return 'Ese expediente ya está cargado con ese día de ingreso. Si es otra vista, tocá "Cargar igual".'; }
 }
 /** Divisor entre la lista y el detalle. El ancho queda guardado en esta PC. */
 function divisorM() {
