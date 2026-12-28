@@ -57,7 +57,7 @@ function doPost(e) {
 }
 
 var ACCIONES = {
-  entrar: function (ctx) { ctx.perfil.turnos = proximosTurnos_(ctx); ctx.perfil.licencias = proximasLicencias_(ctx); ctx.perfil.audiencias = proximasAudiencias_(ctx); if (administra_(ctx.padron, ctx.persona.roles)) ctx.perfil.respaldo = estadoRespaldo_(); return ctx.perfil; },
+  entrar: function (ctx) { ctx.perfil.turnos = proximosTurnos_(ctx); ctx.perfil.licencias = proximasLicencias_(ctx); ctx.perfil.audiencias = proximasAudiencias_(ctx); if (administra_(ctx.padron, ctx.persona.roles)) ctx.perfil.respaldo = estadoRespaldo_(); ctx.perfil.sube = quienSube_(); return ctx.perfil; },
   usuarios: function (ctx) { exigir_(ctx, SECCION_USUARIOS, 'Ver todo'); return listarUsuarios_(ctx); },
   guardarPersona: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPersona_(identificar_(ctx.correo), b); }); },
   guardarPermiso: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPermiso_(identificar_(ctx.correo), b); }); },
@@ -80,7 +80,9 @@ var ACCIONES = {
   despacho: function (ctx, b) { return verDespacho_(ctx, b); },
   avisosDespacho: function (ctx) { return avisosDespacho_(ctx); },
   firmar: function (ctx, b) { return conCandado_(function () { return marcarFirmado_(ctx, b); }); },
-  enviar: function (ctx, b) { return conCandado_(function () { return pasarAFirmar_(ctx, b); }); }
+  enviar: function (ctx, b) { return conCandado_(function () { return pasarAFirmar_(ctx, b); }); },
+  subir: function (ctx, b) { return conCandado_(function () { return marcarSubido_(ctx, b); }); },
+  quienSube: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarQuienSube_(identificar_(ctx.correo), b); }); }
 };
 
 function atender_(correo, body) {
@@ -596,7 +598,7 @@ function verDespacho_(ctx, b) {
   // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
   function paseDe(f, ingreso) { var t = texto_(f[8]), d = !t ? null : /^obs/i.test(t) ? -1 : dia(t, ingreso); return t && d === null ? -2 : d; }
   var ajenas = [], propios = {}, conHistorial = !todo && seccion !== 'Estadísticas';
-  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, dictamen = {}, firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
+  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, dictamen = {}, subir = {}, desubir = {}, sube = quienSube_(), firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
   (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f, n) {
     var ingreso = dia(f[0]); if (ingreso === null) return;
     if (!mia(f)) { if (conHistorial) ajenas.push([f, ingreso, filas.length]); return; }
@@ -613,7 +615,11 @@ function verDespacho_(ctx, b) {
       var c = claveFila_(f), t = comprobante_(ctx, p === -1 ? 'observado' : 'firmado', hoy, c);
       if (marcas.indexOf(t.slice(0, 12)) >= 0) deshacer[filas.length] = [n + 2, c, t];
     }
-    if (pjn === null) caratulas[filas.length] = texto_(f[3]).slice(0, 140);
+    if (envia && sube !== 'mesa' && ctx.persona['Nick Despacho'] && texto_(f[4]) === ctx.persona['Nick Despacho']) {
+      var ds = subidoHoy_(ctx, f, hoy, marcas);
+      if (subible_(f)) subir[filas.length] = [n + 2, claveFila_(f)]; else if (ds) desubir[filas.length] = [n + 2, claveFila_(f), ds];
+    }
+    if (pjn === null || desubir[filas.length]) caratulas[filas.length] = texto_(f[3]).slice(0, 140);
     filas.push([ingreso, texto_(f[1]), texto_(f[2]), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), p, pjn, texto_(f[10]) ? 1 : 0, objeto(f[3])]);
   });
   delete propios[''];
@@ -625,7 +631,7 @@ function verDespacho_(ctx, b) {
   return {
     otras: otras, base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
     nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer,
-    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), nicks: nicks_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, enviarA: envia ? destinosPosibles_(id) : []
+    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), nicks: nicks_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, subir: subir, desubir: desubir, sube: sube, enviarA: envia ? destinosPosibles_(id) : []
   };
 }
 
@@ -651,7 +657,7 @@ function ausencias_(ctx, todo) {
   } catch (err) { console.error(err.stack || err); return null; }
 }
 
-/* ===== A firmar, Firmado y Observado: lo único que el panel escribe en Ingresos y Egresos ===== */
+/* ===== A firmar, Firmado, Observado y Subido: lo único que el panel escribe en Ingresos y Egresos ===== */
 
 var HOJA_INGRESOS = 'Ingresos y Egresos';
 /** La propiedad "firmaHabilitados" dice quiénes pueden usarlo: IDs de Personas separados por coma, o "todos". Sin ella, nadie. */
@@ -712,12 +718,13 @@ function guardarMarca_(ctx, hoy, prueba, sacar) {
 /**
  * b: { fila, clave, marca, deshacer }, o { varias: [los mismos datos de cada una] }. Escribe en "Pase Mesa" (columna J) la fecha del día o, con marca "observado", la palabra "Observado";
  * solo si está vacía, y vuelve a leer para confirmar.
+ * Con marca "subido" (solo desde marcarSubido_), pone la fecha del día en "PJN" (columna K).
  * "deshacer" es el comprobante que devolvió la marca: vacía la celda si todavía tiene lo mismo, el mismo día y la misma persona.
  */
 function marcarFirmado_(ctx, b) {
   var id = PropertiesService.getScriptProperties().getProperty('ingresosId');
   if (!id || !puedeFirmar_(ctx)) throw aviso_('No tenés habilitado marcar expedientes como firmados u observados.');
-  return deVarias_(b, function (x) { return firmarEn_(ctx, id, x); });
+  return deVarias_(b, function (x) { return firmarEn_(ctx, id, x, x.marca === 'observado' ? 'observado' : 'firmado'); });
 }
 function deVarias_(b, fn) {
   if (!Array.isArray(b.varias)) return fn(b);
@@ -728,37 +735,68 @@ function deVarias_(b, fn) {
     catch (e) { if (!e.publico) console.error(e.stack || e); return { error: e.publico ? e.message : 'No se pudo guardar. Probá de nuevo.' }; }
   }) };
 }
-function firmarEn_(ctx, id, b) {
+function esDeHoy_(v, hoy) { var m = texto_(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return !!m && +m[1] === +hoy.slice(8) && +m[2] === +hoy.slice(5, 7) && m[3] === hoy.slice(0, 4); }
+function firmarEn_(ctx, id, b, marca) {
   var clave = String(b.clave || ''), hoy = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd');
-  var obs = b.marca === 'observado', titulo = obs ? 'Observado' : 'Firmado', valor = obs ? 'Observado' : hoy.split('-').reverse().join('/');
-  var prueba = comprobante_(ctx, obs ? 'observado' : 'firmado', hoy, clave);
-  function esLoMarcado(v) { if (obs) return texto_(v) === valor; var m = texto_(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return !!m && +m[1] === +hoy.slice(8) && +m[2] === +hoy.slice(5, 7) && m[3] === hoy.slice(0, 4); }
-  var r = buscarFila_(id, Math.floor(+b.fila) || 0, clave), celda = "'" + HOJA_INGRESOS + "'!J" + r.fila, exp = 'Jdo. ' + texto_(r.f[1]) + ' · ' + texto_(r.f[2]);
+  var obs = marca === 'observado', sub = marca === 'subido', titulo = { firmado: 'Firmado', observado: 'Observado', subido: 'Subido' }[marca], valor = obs ? 'Observado' : hoy.split('-').reverse().join('/');
+  var col = sub ? 9 : 8, prueba = comprobante_(ctx, marca, hoy, clave); // columna, contando desde la B
+  function esLoMarcado(v) { return obs ? texto_(v) === valor : esDeHoy_(v, hoy); }
+  var r = buscarFila_(id, Math.floor(+b.fila) || 0, clave), celda = "'" + HOJA_INGRESOS + "'!" + (sub ? 'K' : 'J') + r.fila, exp = 'Jdo. ' + texto_(r.f[1]) + ' · ' + texto_(r.f[2]);
   if (b.deshacer) {
     if (b.deshacer !== prueba) throw aviso_('Solo se puede deshacer el mismo día. Corregilo en la planilla.');
-    if (!esLoMarcado(r.f[8]) || texto_(r.f[9])) throw aviso_('Alguien ya lo modificó en la planilla (' + (texto_(r.f[9]) ? 'tiene egreso' : texto_(r.f[8]) || 'está vacío') + '). No cambié nada.', { conflicto: true });
+    var egreso = !sub && texto_(r.f[9]);
+    if (!esLoMarcado(r.f[col]) || egreso) throw aviso_('Alguien ya lo modificó en la planilla (' + (egreso ? 'tiene egreso' : texto_(r.f[col]) || 'está vacío') + '). No cambié nada.', { conflicto: true });
     Sheets.Spreadsheets.Values.clear({}, id, celda);
     registrar_(ctx, [[titulo + ': deshacer', exp, valor, '']]);
     guardarMarca_(ctx, hoy, prueba, true);
     return { fila: r.fila, clave: clave, hoy: hoy };
   }
-  if (!firmable_(ctx, r.f)) throw aviso_(texto_(r.f[8]) ? 'Ya tenía "' + texto_(r.f[8]) + '" en Pase a Mesa. No cambié nada.' : 'Ese expediente ya no está a tu firma. No cambié nada.', { conflicto: true });
+  if (sub && !subible_(r.f)) throw aviso_(texto_(r.f[9]) ? 'Ya tenía "' + texto_(r.f[9]) + '" en PJN. No cambié nada.' : 'Ese expediente ya no está firmado. No cambié nada.', { conflicto: true });
+  if (sub && !puedeSubir_(ctx, r.f)) throw aviso_('No tenés habilitado marcar ese expediente como subido.');
+  if (!sub && !firmable_(ctx, r.f)) throw aviso_(texto_(r.f[8]) ? 'Ya tenía "' + texto_(r.f[8]) + '" en Pase a Mesa. No cambié nada.' : 'Ese expediente ya no está a tu firma. No cambié nada.', { conflicto: true });
   var vecinas = leerIngresos_(id, 'B' + Math.max(2, r.fila - 40) + ':K' + (r.fila + 40));
   Sheets.Spreadsheets.Values.update({ values: [[valor]] }, id, celda, { valueInputOption: 'USER_ENTERED' });
   var x = leerIngresos_(id, 'B' + r.fila + ':K' + r.fila)[0] || [];
-  if (claveFila_(x) !== clave || !esLoMarcado(x[8])) {
+  if (claveFila_(x) !== clave || !esLoMarcado(x[col])) {
     // Justo se insertaron o borraron filas y se escribió en la de al lado: se le devuelve lo que tenía.
     var otra = claveFila_(x), antes = vecinas.filter(function (f) { return claveFila_(f) === otra; })[0];
-    if (esLoMarcado(x[8]) && otra !== clave && (antes || !texto_(x[0]))) {
-      if (antes && texto_(antes[8])) Sheets.Spreadsheets.Values.update({ values: [[antes[8]]] }, id, celda, { valueInputOption: 'USER_ENTERED' });
+    if (esLoMarcado(x[col]) && otra !== clave && (antes || !texto_(x[0]))) {
+      if (antes && texto_(antes[col])) Sheets.Spreadsheets.Values.update({ values: [[antes[col]]] }, id, celda, { valueInputOption: 'USER_ENTERED' });
       else Sheets.Spreadsheets.Values.clear({}, id, celda);
     }
     throw aviso_('La planilla se estaba modificando y no pude confirmar la marca. Actualizá la lista y revisá ese expediente.', { conflicto: true });
   }
   registrar_(ctx, [[titulo, exp, '', valor]]);
   guardarMarca_(ctx, hoy, prueba);
-  return { fila: r.fila, clave: clave, hoy: hoy, marca: obs ? 'observado' : 'firmado', deshacer: prueba };
+  return { fila: r.fila, clave: clave, hoy: hoy, marca: marca, deshacer: prueba, subir: !sub && !obs && puedeSubir_(ctx, x) };
 }
+
+/* Subido: el dictamen ya firmado se subió al PJN. Pone la fecha del día en "PJN" (columna K). Es una sola lista, "Para subir",
+ * que se ve en Despacho (cada uno, lo suyo) y en Mesa de Entradas (toda la oficina). Quién la marca lo elige quien administra. */
+var SUBEN = ['los dos', 'despachante', 'mesa'];
+/** Propiedad "quienSube". Sin ella, los dos. */
+function quienSube_() { var v = PropertiesService.getScriptProperties().getProperty('quienSube'); return SUBEN.indexOf(v) < 0 ? SUBEN[0] : v; }
+function guardarQuienSube_(ctx, b) {
+  var antes = quienSube_(), v = texto_(b.valor);
+  if (SUBEN.indexOf(v) < 0) throw aviso_('Elegí quién sube los dictámenes.');
+  if (v !== antes) { PropertiesService.getScriptProperties().setProperty('quienSube', v); registrar_(ctx, [['Quién sube los dictámenes', '', antes, v]]); }
+  return { sube: v };
+}
+/** Firmado o visado, sin observar y sin fecha en PJN. */
+function subible_(f) { return !!texto_(f[0]) && !!texto_(f[8]) && !observado_(f) && !texto_(f[9]); }
+function puedeSubir_(ctx, f, q) {
+  q = q || quienSube_();
+  return q !== 'mesa' && puedeEnviar_(ctx) && !!ctx.persona['Nick Despacho'] && texto_(f[4]) === ctx.persona['Nick Despacho'] ||
+    q !== 'despachante' && ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_MESA && s.nivel === 'Ver y editar'; });
+}
+/** Comprobante para deshacer lo que esta persona marcó hoy como subido; si no, ''. */
+function subidoHoy_(ctx, f, hoy, marcas) {
+  if (!marcas.length || !texto_(f[8]) || !esDeHoy_(f[9], hoy)) return '';
+  var t = comprobante_(ctx, 'subido', hoy, claveFila_(f));
+  return marcas.indexOf(t.slice(0, 12)) >= 0 ? t : '';
+}
+/** b: { fila, clave } o { fila, clave, deshacer }. */
+function marcarSubido_(ctx, b) { return firmarEn_(ctx, ingresosId_(), b, 'subido'); }
 
 /* A firmar: el despachante lo pasa a quien visa o firma. Completa lo que falte de "A firmar" (H, fecha del día) y "Destino" (I).
  * Si estaba observado, lo vuelve a mandar al mismo destino: actualiza la fecha y vacía "Pase Mesa" (J). */
@@ -887,10 +925,29 @@ function probarFirmado() {
   leerIngresos_(id, 'B2:K').some(function (x, i) { if (firmable_(ctx, x)) { fila = i + 2; f = x; return true; } });
   if (!fila) throw new Error('No hay expedientes a la firma de Maxi en la planilla de prueba.');
   ['firmado', 'observado'].forEach(function (marca) {
-    var clave = claveFila_(f), r = firmarEn_(ctx, id, { fila: fila, clave: clave, marca: marca }), medio = leerIngresos_(id, 'B' + fila + ':N' + fila)[0];
-    firmarEn_(ctx, id, { fila: fila, clave: clave, marca: marca, deshacer: r.deshacer });
+    var clave = claveFila_(f), r = firmarEn_(ctx, id, { fila: fila, clave: clave }, marca), medio = leerIngresos_(id, 'B' + fila + ':N' + fila)[0];
+    firmarEn_(ctx, id, { fila: fila, clave: clave, deshacer: r.deshacer }, marca);
     console.log(JSON.stringify({ marca: marca, fila: fila, columnaJ: medio[8], columnaN: medio[12], deshecha: texto_((leerIngresos_(id, 'B' + fila + ':K' + fila)[0] || [])[8]) === '' }));
   });
+}
+
+/** Prueba desde el editor, sobre la planilla de PRUEBA (mesaId): marca como subido el primer expediente firmado (si no hay, firma uno para la prueba) y lo deshace. Deja todo como estaba, salvo unos renglones en Registro. */
+function probarSubido() {
+  var id = mesaId_(), padron = leerPadron_(), p = Object.assign({}, padron.personas[0]), fila = 0, f, hj = "'" + HOJA_INGRESOS + "'!J";
+  if (id === PropertiesService.getScriptProperties().getProperty('ingresosId')) throw new Error('No es la planilla de prueba.');
+  var ctx = { correo: 'prueba', persona: p, padron: padron, perfil: { secciones: [{ seccion: SECCION_MESA, nivel: 'Ver y editar' }, { seccion: 'Despacho', nivel: 'Lo propio' }] } }, l = leerIngresos_(id, 'B2:K'), firme = '';
+  function ver() { return JSON.stringify(leerIngresos_(id, 'B' + fila + ':N' + fila)[0].slice(6)); }
+  l.some(function (x, i) { if (subible_(x)) { fila = i + 2; f = x; return true; } });
+  if (!fila) l.some(function (x, i) { if (texto_(x[0]) && !texto_(x[8]) && !texto_(x[9])) { fila = i + 2; f = x; firme = hj + fila; return true; } });
+  if (!fila) throw new Error('No hay expedientes para probar en la planilla de prueba.');
+  p['Nick Despacho'] = texto_(f[4]); console.log('fila ' + fila + ' antes ' + ver() + ' sube: ' + quienSube_());
+  if (firme) Sheets.Spreadsheets.Values.update({ values: [['01/12/2026']] }, id, firme, { valueInputOption: 'USER_ENTERED' });
+  try {
+    var c = claveFila_(f), r = firmarEn_(ctx, id, { fila: fila, clave: c }, 'subido');
+    console.log('subido ' + ver());
+    firmarEn_(ctx, id, { fila: fila, clave: c, deshacer: r.deshacer }, 'subido');
+  } finally { if (firme) Sheets.Spreadsheets.Values.clear({}, id, firme); }
+  console.log('final ' + ver());
 }
 
 /* ===== Mesa de Entradas ===== */
@@ -925,15 +982,17 @@ function verExpedientes_(ctx) {
   if (!id) throw aviso_('Todavía no está conectada la planilla de Ingresos y Egresos.');
   var todos = ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_MESA && NIVELES.indexOf(s.nivel) >= NIVELES.indexOf('Ver todo'); });
   var ahora = new Date(), hoy = Utilities.formatDate(ahora, TZ, 'yyyy-MM-dd'), base = (hoy.slice(0, 4) - 1) + '-01-01', dia = lectorDias_(Date.UTC(+base.slice(0, 4), 0, 1));
-  var despachantes = [], destinos = [], filas = [];
+  var despachantes = [], destinos = [], filas = [], subir = {}, desubir = {}, sube = quienSube_(), marcas = marcasDe_(ctx, hoy);
   function idx(l, v) { var i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }
   leerIngresos_(id, 'B2:K').forEach(function (f, i) {
     var ingreso = dia(f[0]); if (ingreso === null || !todos && !(nick && texto_(f[4]) === nick)) return;
+    var ds = subidoHoy_(ctx, f, hoy, marcas);
+    if (subible_(f) && puedeSubir_(ctx, f, sube)) subir[filas.length] = claveFila_(f); else if (ds) desubir[filas.length] = [claveFila_(f), ds]; // para marcarlo como subido, o deshacerlo
     var pase = texto_(f[8]), p = !pase ? null : observado_(f) ? -1 : dia(pase, ingreso); // como en Despacho: -1 observado, -2 pasado sin fecha
     filas.push([ingreso, texto_(f[1]), texto_(f[2]), texto_(f[3]).slice(0, 160), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), pase && p === null ? -2 : p, dia(f[9], ingreso), i + 2]);
   });
   var editar = ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_MESA && s.nivel === 'Ver y editar'; });
-  return { base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), todos: todos, editar: editar, despachantes: despachantes, destinos: destinos, filas: filas };
+  return { base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), todos: todos, editar: editar, despachantes: despachantes, destinos: destinos, filas: filas, subir: subir, desubir: desubir, sube: sube };
 }
 
 /* ===== Editar un registro de Ingresos y Egresos (columnas B a K) desde Mesa de Entradas =====
