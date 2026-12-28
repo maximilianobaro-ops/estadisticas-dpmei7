@@ -294,7 +294,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=136"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=137"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1069,6 +1069,17 @@ function editarX(f, renglon) {
   if (abriendoX) return; abriendoX = true; renglon.classList.add('ab');
   pedir('expediente', { fila: f.fila, ingreso: f.fIng, juz: f.juz, nro: f.nro }).then(function (d) { if (enExpedientes()) formularioX(d, f); }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { abriendoX = false; renglon.classList.remove('ab'); });
 }
+/** Despacho: ¿puede editar registros? Lo dice el permiso de Mesa de Entradas. */
+window.panelPuedeEditar = function () { var n = permiso('mesa'); return !!n && n.nivel === 'Ver y editar'; };
+/** El mismo formulario, abierto desde Despacho. x: { fila, ingreso, juz, nro }; al guardar o deshacer, el marco vuelve a leer la planilla. */
+window.panelEditar = function (x, releer) {
+  if (abriendoX) return Promise.resolve(); abriendoX = true;
+  var marco = $('cuerpo').querySelector('iframe');
+  return pedir('expediente', x).then(function (d) {
+    abriendoX = false; if (!perfil || !marco.isConnected) return;
+    formularioX(d, null, function () { datosD = {}; leidaX = pedidoD = 0; vigilarFirma(); if (marco.isConnected) releer(); });
+  }, function (e) { abriendoX = false; throw e; });
+};
 /** El enlace que llevan las dos ventanas de un registro. */
 function enlaceRec(f) { var n = datosX.grupos[f.clave].length; return '<p class="ancho" style="margin:0"><button type="button" class="lnk" id="recX">Ver recorrido' + (n > 1 ? ' (' + n + ' ingresos)' : '') + '</button></p>'; }
 /** Con "Ver todo": el registro completo, sin poder cambiarlo. */
@@ -1083,7 +1094,9 @@ function venceX(ingreso, noLab) {
   for (var d = ingreso, n = 0; n < 5;) { d = mas(d, 1); var s = new Date(d + 'T00:00:00Z').getUTCDay(); if (s && s !== 6 && noLab.indexOf(d) < 0) n++; }
   return d;
 }
-function formularioX(d, reg) {
+/** reg: el registro de la lista de Mesa; desde Despacho no hay. tras: qué hacer después de guardar o deshacer. */
+function formularioX(d, reg, tras) {
+  tras = tras || function () { pedirX(true); };
   var v = d.valores, otroPase = v[8] && !d.fechas[8] && v[8] !== 'Observado';
   function txt(i, ay) { return '<label class="c">' + CAMPOS_X[i] + (ay ? ' <span class="ayuda">' + ay + '</span>' : '') + '<input type="text" name="x' + i + '" autocomplete="off" value="' + esc(v[i]) + '"></label>'; }
   function fecha(i) { return '<label class="c">' + CAMPOS_X[i] + (v[i] && !d.fechas[i] ? ' <span class="ayuda">en la planilla dice "' + esc(v[i]) + '"</span>' : '') + '<input type="date" name="x' + i + '" min="2020-01-01" max="' + (i === 5 ? '2035-12-31' : hoyIso()) + '" value="' + d.fechas[i] + '"></label>'; }
@@ -1094,7 +1107,7 @@ function formularioX(d, reg) {
   var pase = [['', 'Sin pase'], ['fecha', 'Con fecha'], ['Observado', 'Observado']].concat(otroPase ? [['otro', 'Dice "' + v[8] + '"']] : []), hay = otroPase ? 'otro' : d.fechas[8] ? 'fecha' : v[8];
   var f = ventanaM('Editar ' + (v[2] || 'el registro'), '<div class="x-datos">' + fecha(0) + fecha(5) + txt(1) + txt(2, '/año') + '<label class="c ancho">Carátula<textarea name="x3" rows="3" maxlength="1000">' + esc(v[3]) + '</textarea></label>' + lista(4, d.despachantes) + lista(7, d.destinos, 'Sin destino') + fecha(6) + fecha(9) +
     '<label class="c">Pase a Mesa<select name="pase">' + pase.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === hay ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label><label class="c" id="fechaPase">Fecha del pase<input type="date" name="x8" min="2020-01-01" max="' + hoyIso() + '" value="' + d.fechas[8] + '"></label>' +
-    enlaceRec(reg) + (d.deshacer ? '<p class="ancho" style="margin:0"><button type="button" class="lnk" id="deshacerX">' + (d.deshacer === 'nuevo' ? 'Quitar este registro (lo cargaste hoy)' : 'Deshacer lo último que cambiaste hoy acá') + '</button></p>' : '') + '</div><div class="x-resumen ancho" tabindex="-1" hidden></div>', 'Ver cambios', function () {
+    (reg ? enlaceRec(reg) : '') + (d.deshacer ? '<p class="ancho" style="margin:0"><button type="button" class="lnk" id="deshacerX">' + (d.deshacer === 'nuevo' ? 'Quitar este registro (lo cargaste hoy)' : 'Deshacer lo último que cambiaste hoy acá') + '</button></p>' : '') + '</div><div class="x-resumen ancho" tabindex="-1" hidden></div>', 'Ver cambios', function () {
     err.hidden = true; if (!cambios) return revisar();
     guardar(); return '';
   });
@@ -1104,7 +1117,7 @@ function formularioX(d, reg) {
   var aMano = false; f.x5.oninput = function () { aMano = true; };
   f.x0.oninput = function () { if (aMano) return; f.x5.value = f.x0.value === d.fechas[0] ? d.fechas[5] : venceX(f.x0.value, d.noLaborables) || f.x5.value; };
   no.onclick = function () { if (!cambios) { cerrarCapa(); return; } cambios = null; datos.hidden = false; res.hidden = true; ok.textContent = 'Ver cambios'; no.textContent = 'Cancelar'; err.hidden = true; ok.focus(); };
-  $('recX').onclick = function () { verRecorrido(reg); };
+  if (reg) $('recX').onclick = function () { verRecorrido(reg); };
   function dia(t) { return /^\d{4}-/.test(t) ? dm(t) + '/' + t.slice(0, 4) : t; }
   function revisar() {
     var c = {}, y = v.map(function (o, i) { return i === 8 ? d.fechas[8] || o : [0, 5, 6, 9].indexOf(i) >= 0 ? d.fechas[i] : o; }), n = y.map(function (o, i) { return i === 8 ? { fecha: f.x8.value || '?', otro: o }[f.pase.value] || f.pase.value : f.elements['x' + i].value.trim(); }), mal = '';
@@ -1131,7 +1144,7 @@ function formularioX(d, reg) {
   }
   function mandar(b, texto, listo) {
     ok.disabled = no.disabled = true; ok.textContent = texto; if ($('deshacerX')) $('deshacerX').disabled = true;
-    pedir('guardarExpediente', b).then(function (r) { if (f.isConnected) cerrarCapa(); if (perfil) { pedirX(true); listo(r); } }).catch(function (e) {
+    pedir('guardarExpediente', b).then(function (r) { if (f.isConnected) cerrarCapa(); if (perfil) { tras(); listo(r); } }).catch(function (e) {
       if (e.reingresar || !f.isConnected) return;
       ok.disabled = no.disabled = false; ok.textContent = cambios ? 'Guardar' : 'Ver cambios'; if ($('deshacerX')) $('deshacerX').disabled = false; err.textContent = e.message; err.hidden = false;
     });
@@ -1139,7 +1152,7 @@ function formularioX(d, reg) {
   function guardar() {
     mandar({ fila: d.fila, id: d.id, antes: v, cambios: cambios }, 'Guardando…', function (r) {
       avisarCon('Guardado en la planilla.', 'Deshacer', function () {
-        pedir('guardarExpediente', { fila: r.fila, id: r.id, valores: r.valores, deshacer: true }, 'Deshaciendo…').then(function () { avisar('Listo, quedó como estaba.'); if (perfil) pedirX(true); }).catch(function (e) { if (!e.reingresar) avisar(e.message); });
+        pedir('guardarExpediente', { fila: r.fila, id: r.id, valores: r.valores, deshacer: true }, 'Deshaciendo…').then(function () { avisar('Listo, quedó como estaba.'); if (perfil) tras(); }).catch(function (e) { if (!e.reingresar) avisar(e.message); });
       });
     });
   }

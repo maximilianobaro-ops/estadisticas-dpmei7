@@ -602,8 +602,10 @@ function verDespacho_(ctx, b) {
   // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
   function paseDe(f, ingreso) { var t = texto_(f[8]), d = !t ? null : /^obs/i.test(t) ? -1 : dia(t, ingreso); return t && d === null ? -2 : d; }
   var ajenas = [], propios = {}, conHistorial = !todo && seccion !== 'Estadísticas';
-  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, dictamen = {}, subir = {}, desubir = {}, notas = {}, subeTodos = nivelSubir_(ctx) === 'Ver y editar', sube = subeTodos || !!nivelSubir_(ctx) && !!ctx.persona['Nick Despacho'], firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
-  (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f, n) {
+  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, dictamen = {}, subir = {}, desubir = {}, notas = {}, urgentes = {}, subeTodos = nivelSubir_(ctx) === 'Ver y editar', sube = subeTodos || !!nivelSubir_(ctx) && !!ctx.persona['Nick Despacho'], firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
+  // Quien puede editar los registros (Mesa de Entradas) recibe también el número de fila, para abrirlos desde Despacho.
+  var editar = ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_MESA && s.nivel === 'Ver y editar'; });
+  (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:R", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f, n) {
     var ingreso = dia(f[0]); if (ingreso === null) return;
     if (!mia(f)) { if (conHistorial) ajenas.push([f, ingreso, filas.length]); return; }
     var pase = texto_(f[8]), p = paseDe(f, ingreso), pjn = dia(f[9], ingreso);
@@ -624,7 +626,8 @@ function verDespacho_(ctx, b) {
       if (subible_(f)) { subir[filas.length] = [n + 2, claveFila_(f)]; if (p === -2) notas[filas.length] = pase.slice(0, 40); } else if (ds) desubir[filas.length] = [n + 2, claveFila_(f), ds];
     }
     if (pjn === null || desubir[filas.length]) caratulas[filas.length] = texto_(f[3]).slice(0, 140);
-    filas.push([ingreso, texto_(f[1]), texto_(f[2]), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), p, pjn, texto_(f[10]) ? 1 : 0, objeto(f[3])]);
+    if (/^s[ií]/i.test(texto_(f[16]))) urgentes[filas.length] = 1; // columna "Urgente"
+    filas.push([ingreso, texto_(f[1]), texto_(f[2]), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), p, pjn, texto_(f[10]) ? 1 : 0, objeto(f[3])].concat(editar ? n + 2 : []));
   });
   delete propios[''];
   // El último dato es cuántas filas propias había antes: sirve para ordenar las que ingresaron el mismo día.
@@ -635,7 +638,7 @@ function verDespacho_(ctx, b) {
   return {
     otras: otras, base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
     nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer,
-    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), nicks: nicks_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, subir: subir, desubir: desubir, notas: notas, sube: sube, subeTodos: subeTodos, enviarA: envia ? destinosPosibles_(id) : []
+    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), nicks: nicks_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, subir: subir, desubir: desubir, notas: notas, urgentes: urgentes, sube: sube, subeTodos: subeTodos, enviarA: envia ? destinosPosibles_(id) : []
   };
 }
 

@@ -153,7 +153,7 @@ th .ord{color:var(--ink3);font-size:10px}
 td{padding:7px 10px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
 tr:hover td{background:rgba(37,125,224,.05)}
 .copiar{border:0;background:none;color:var(--ink3);cursor:pointer;padding:3px 5px;margin-left:3px;border-radius:6px;vertical-align:middle;line-height:0}.copiar:hover{color:var(--ink);background:var(--h1)}.copiar.ok{color:#1e8e3e}
-td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align:left}.pjn{display:inline-block;color:var(--s1);padding:4px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.pjn:hover{background:var(--h1)}td.c-pjn{white-space:nowrap}.firmar{border:0;background:none;color:var(--good-ink);cursor:pointer;padding:3px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.firmar:hover{background:var(--good-bg)}.con-ic{display:flex;align-items:center;justify-content:space-between;gap:4px}.firmar.observado{color:var(--warn-ink)}.firmar.observado:hover{background:var(--warn-bg)}.firmar.des{color:var(--ink2)}.firmar.des:hover{background:var(--line2)}
+.junto{white-space:nowrap}td.car .copiar{margin-left:0;padding:3px 4px}td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align:left}.pjn{display:inline-block;color:var(--s1);padding:4px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.pjn:hover{background:var(--h1)}td.c-pjn{white-space:nowrap}.editar{border:0;background:none;color:var(--ink2);cursor:pointer;padding:4px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle;position:relative}.editar:hover{background:var(--h1);color:var(--ink)}.editar[aria-disabled]{opacity:.35;cursor:not-allowed}.editar.girando svg{visibility:hidden}.editar.girando::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-8px 0 0 -8px;border:2px solid var(--gold);border-top-color:transparent;border-radius:50%;animation:gira .8s linear infinite}.firmar{border:0;background:none;color:var(--good-ink);cursor:pointer;padding:3px;margin:-4px 0;border-radius:6px;line-height:0;vertical-align:middle}.firmar:hover{background:var(--good-bg)}.con-ic{display:flex;align-items:center;justify-content:space-between;gap:4px}.firmar.observado{color:var(--warn-ink)}.firmar.observado:hover{background:var(--warn-bg)}.firmar.des{color:var(--ink2)}.firmar.des:hover{background:var(--line2)}
 .varias{width:min(460px,calc(100vw - 24px));padding:20px 22px;border:1px solid var(--line2);border-radius:14px;background:var(--card);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.35)}.varias::backdrop{background:rgba(0,0,0,.45)}.varias h3{margin:0 0 4px;font-size:17px}.varias ul{list-style:none;margin:12px 0;padding:0;border-top:1px solid var(--line2)}.varias li{padding:9px 0;border-bottom:1px solid var(--line2);font-size:13.5px}.varias li small{color:var(--ink2)}.varias p{margin:0 0 12px;color:var(--ink2);font-size:13px}.varias .pie-v{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}.varias .pie-v button{height:38px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}.varias .pie-v .si{background:var(--navy);border-color:var(--s1);color:#fff}
 .enviar{border:1px solid var(--good-ink);background:none;color:var(--good-ink);border-radius:7px;padding:2px 9px;margin:-3px 0;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}.enviar:hover{background:var(--good-bg)}
 .dictamen{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--s1);background:none;color:var(--s1);border-radius:7px;padding:2px 8px;margin:-3px 0;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}.dictamen:hover{background:var(--h1)}.dictamen:disabled{opacity:.4;cursor:progress}.dictamen.girando{opacity:1;position:relative;color:transparent!important}.dictamen.girando::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-9px 0 0 -9px;border:2px solid var(--gold);border-top-color:transparent;border-radius:50%;animation:gira .8s linear infinite}.botones{display:inline-flex;gap:6px}table.lc .dictamen{padding:4px 5px}
@@ -164,7 +164,7 @@ td.c-nro{white-space:nowrap}th.c-pjn{cursor:default}.c-pjn{width:26px;text-align
 .fx[hidden]{display:none!important}.como{font-size:12px;color:var(--ink2);margin:0 0 10px}.como summary{cursor:pointer;color:var(--s1)}.como p{margin:6px 0 0;line-height:1.5}.como b{color:var(--ink)}
 .por-rev th,.por-rev td{padding-left:6px;padding-right:6px}.por-rev th{letter-spacing:0}.por-rev .gr{text-align:center;border-left:1px solid var(--line)}.por-rev tr:nth-child(2) th:nth-child(odd):not(:last-child),.por-rev td:nth-child(2),.por-rev .ini{border-left:1px solid var(--line)}.por-rev .sd{color:var(--ink2);white-space:normal}@media (max-width:700px){.por-rev th,.por-rev td{padding-left:3px;padding-right:3px;font-size:12px}.por-rev th{font-size:9.5px}}
 .nota-firma{position:fixed;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:10px 16px;border-radius:10px;background:var(--navy);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13.5px}.nota-firma[hidden]{display:none}.nota-firma button{border:0;background:none;color:var(--gold-soft);font:inherit;font-weight:700;cursor:pointer;padding:4px 6px;text-decoration:underline}.pjn:focus-visible{outline:2px solid var(--s1)}.copiar{margin-top:-4px;margin-bottom:-2px}
-@media(min-width:761px){table.lf th,table.lf td{padding-left:6px;padding-right:6px}table.lf td.car{min-width:158px}table.lc th,table.lc td{padding-left:4px;padding-right:4px}table.lc td.car{min-width:126px}table.lf .c-pjn{padding-left:2px;padding-right:0}}
+@media(min-width:761px){table.lf th,table.lf td{padding-left:6px;padding-right:6px}table.lf td.car{min-width:158px}table.lc th,table.lc td{padding-left:4px;padding-right:4px}table.lc td.car{min-width:126px}table.lf .c-pjn{padding-left:2px;padding-right:0}table.lc .c-pjn .pjn,table.lc .c-pjn .editar{padding:4px 2px}table.lc .copiar{padding:3px 2px;margin-left:1px}}
 @media screen and (max-width:879px){.tab-ic{display:none}}
 .hm th.finde{color:var(--gold)}.hm .par{opacity:.75;font-weight:400}.hm td{white-space:nowrap}
 .vistas{border:0;border-radius:12px;padding:1px 9px;margin-left:4px;font:inherit;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer;background:var(--rep-ink);color:var(--card)}.vistas:hover{opacity:.85}
@@ -261,7 +261,7 @@ html,body{overflow-x:hidden}
   table:not(.lp):not(.hm) td:first-child,table:not(.lp):not(.hm) th:first-child{position:sticky;left:0;background:var(--card);z-index:1}
   .hm td.nom{position:sticky;left:0;background:var(--card);z-index:1}
   table.lp thead{display:none}
-  table.lp td.c-pjn{grid-column:3;grid-row:5;justify-self:end;width:auto}.pjn,.lp .firmar{padding:8px;margin:-6px 0}.lp .con-ic{justify-content:flex-start}.lp .enviar,.lp .dictamen{padding:7px 14px}
+  table.lp td.c-pjn{grid-column:3;grid-row:5;justify-self:end;width:auto}.pjn,.lp .firmar,.lp .editar{padding:8px;margin:-6px 0}.lp .con-ic{justify-content:flex-start}.lp .enviar,.lp .dictamen{padding:7px 14px}
   table.lp td.c-afi{grid-column:1/3;grid-row:5;color:var(--ink2);font-size:12px}
   table.lp td.c-afi::before{content:"A la firma "}
   .copiar{padding:7px 9px}
@@ -318,7 +318,7 @@ html,body{overflow-x:hidden}
 @media print{
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   html,body{overflow:visible}body{background:#fff}
-  .en-panel .tabs,.en-panel .filtros,.chips,.mas,.copiar,.c-pjn,.firmar,.enviar,.dictamen,.tip,.varias,.multi-l,.nota-firma,.al-final,.pie,.ord{display:none!important}
+  .en-panel .tabs,.en-panel .filtros,.chips,.mas,.copiar,.c-pjn,.editar,.firmar,.enviar,.dictamen,.tip,.varias,.multi-l,.nota-firma,.al-final,.pie,.ord{display:none!important}
   .en-panel .cuerpo{padding:0}.card{box-shadow:none;border:1px solid var(--line);break-inside:avoid}.card:has(table.lp){border:0;padding:0;break-inside:auto}.tabla-wrap{overflow:visible}
   #hoja{display:flex;align-items:center;gap:12px;border-bottom:2px solid #c9a227;padding-bottom:8px;margin-bottom:12px}#hoja img{width:42px;height:42px}#hoja div{flex:1}#hoja span,#hoja small,#hoja p{color:var(--ink2);font-size:11.5px;margin:0}#hoja h1{font-size:19px;margin:0}
   thead{display:table-header-group}tr{break-inside:avoid}th{position:static}table.lp th,table.lp td{padding:5px 6px;font-size:11.5px}table.lp td.car{min-width:0;max-width:none;width:45%}
@@ -1462,12 +1462,37 @@ var IC_FIRMAR='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" strok
   IC_OBSERVAR='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12h-9l-5 4v-4H4zM12 7.2v3.4M12 13v.1"></path></svg>',
   IC_DESHACER='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"></path></svg>';
 var IC_WORD='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h4"></path></svg>';
+var IC_EDITAR='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"></path><path d="M13.5 6.5l4 4"></path></svg>';
 var IC_PJN='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg>';
 var IC_COPIAR='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg>',
     IC_LISTO='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
+/** Para el asunto de un correo: "URGENTE - Juz 25 - 23423/2026 - Anibal C Minguito S Divorcio". Urgente, si lo dice su columna o la carátula. */
+function asunto(r){
+  var c=String(r.car||'').trim(), u=/^urgente\b[\s:.\-–]*/i, urg=!!(D.urgentes||{})[r.i]||u.test(c);
+  c=c.replace(u,'').replace(/(^|\s)([cs])\/\s*/gi,'$1$2 ').replace(/\s+/g,' ').toLowerCase().replace(/(^|[^a-záéíóúüñ])([a-záéíóúüñ])/g,function(x,a,l){ return a+l.toUpperCase(); });
+  return [urg?'URGENTE':'','Juz '+r.juz,claveNro(r.nro)||r.nro.replace(/\s+/g,''),c].filter(Boolean).join(' - ');
+}
+/** La carátula con su ícono pegado a la última palabra, para que no quede solo en otro renglón. */
+function caratulaCon(r){
+  var c=String(r.car||'').trim(), n=c.lastIndexOf(' ')+1; if(!c) return '';
+  return esc(c.slice(0,n))+'<span class="junto">'+esc(c.slice(n))+'<button type="button" class="copiar" data-copiar="'+esc(asunto(r))+'" title="Copiar para el asunto de un correo" aria-label="Copiar '+esc(r.nro)+' para el asunto de un correo">'+IC_COPIAR+'</button></span>';
+}
+/** El lápiz está siempre a la vista; lo puede usar quien edita en Mesa de Entradas. */
+function botonEditar(r){
+  if(SECC!=='despacho'||!EN||!parent.panelEditar) return '';
+  var si=parent.panelPuedeEditar();
+  return '<button type="button" class="editar" data-editar="'+r.i+'"'+(si?'':' aria-disabled="true"')+' title="'+(si?'Editar el registro':NO_EDITA)+'" aria-label="Editar '+esc(r.nro)+'">'+IC_EDITAR+'</button>';
+}
+var NO_EDITA='Para editar el registro hace falta el permiso «Ver y editar» en Mesa de Entradas.', EDITANDO=false;
+function editar(b){
+  if(b.getAttribute('aria-disabled')){ notaFirma(NO_EDITA); return; }
+  var r=F[+b.dataset.editar]; if(!r||EDITANDO) return; EDITANDO=true; b.classList.add('girando');
+  function fin(){ EDITANDO=false; b.classList.remove('girando'); }
+  parent.panelEditar({fila:D.filas[r.i][11],ingreso:iso(r.ing),juz:r.juz,nro:r.nro},function(){ pedirDatos(true); }).then(fin,function(e){ fin(); if(e.reingresar) return; notaFirma(esc(e.message)); if(e.conflicto) pedirDatos(true); });
+}
 function copiar(b){
-  var t=b.dataset.copiar;
-  function listo(ok){ b.innerHTML=ok?IC_LISTO:IC_COPIAR; b.classList.toggle('ok',ok); b.title=ok?'Copiado':'No se pudo copiar'; setTimeout(function(){ b.innerHTML=IC_COPIAR; b.classList.remove('ok'); b.title='Copiar el número'; },1500); }
+  var t=b.dataset.copiar, dice=b.dataset.dice=b.dataset.dice||b.title;
+  function listo(ok){ b.innerHTML=ok?IC_LISTO:IC_COPIAR; b.classList.toggle('ok',ok); b.title=ok?'Copiado':'No se pudo copiar'; setTimeout(function(){ b.innerHTML=IC_COPIAR; b.classList.remove('ok'); b.title=dice; },1500); }
   function viejo(){ var x=document.createElement('textarea'); x.value=t; x.style.cssText='position:fixed;opacity:0'; document.body.appendChild(x); x.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){} x.remove(); listo(ok); }
   if(navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ listo(true); },viejo); else viejo();
 }
@@ -1550,9 +1575,9 @@ function vPendientes(R,P,an){
   h+='<div class="tabla-wrap"><table class="lp'+(acc?' lf':'')+(ch?' lc':'')+'"><thead><tr>'+(acc?'<th class="c-pjn" title="Abrir en el PJN"></th>':'')+(vIng?th('ing','Ingreso',1):'')+th('juz','Juz.',1)+th('nro','Nro.',1)+th('car','Carátula',1)+th('desp','Despacha',1)+th('vence','Vence')+(mira?th('salio','Despachado')+th('donde','Estado',1):th('atraso','Atraso')+(vEst?th('estado','Estado',1):''))+th('rev','Revisor',1)+(espera?th('afirmar','A la firma'):'')+(vEsp?th('espera','Espera'):'')+'</tr></thead><tbody>'+
     L.slice(0,st.limite).map(function(r){
       var cls=!r.pend?'p-good':fsel[0]==='subir'&&!(r.pase>=0)?'p-warn':CLASE[r.estado];
-      return '<tr'+(util&&r.vistas&&!mira?' class="rep"':'')+(ch?' title="Ingreso '+fmt(r.ing)+'"':'')+'>'+(acc?'<td class="c-pjn">'+enlacePJN(r)+'</td>':'')+(vIng?'<td class="c-ing">'+fmt(r.ing)+'</td>':'')+'<td class="izq c-juz">'+esc(r.juz)+'</td>'+
+      return '<tr'+(util&&r.vistas&&!mira?' class="rep"':'')+(ch?' title="Ingreso '+fmt(r.ing)+'"':'')+'>'+(acc?'<td class="c-pjn">'+enlacePJN(r)+botonEditar(r)+'</td>':'')+(vIng?'<td class="c-ing">'+fmt(r.ing)+'</td>':'')+'<td class="izq c-juz">'+esc(r.juz)+'</td>'+
         '<td class="izq c-nro">'+esc(r.nro)+(acc?'<button type="button" class="copiar" data-copiar="'+esc(r.nro.replace(/\s+/g,''))+'" title="Copiar el número" aria-label="Copiar '+esc(r.nro)+'">'+IC_COPIAR+'</button>':'')+'</td>'+
-        '<td class="car">'+esc(r.car)+(util?marcaVistas(r)+marcaHist(r):'')+'</td><td class="izq c-des">'+(espera?conBoton(esc(r.desp),botonFirma(r,'observado')):esc(r.desp))+'</td>'+fecha(r.vence,'c-ven')+
+        '<td class="car">'+(util?caratulaCon(r):esc(r.car))+(util?marcaVistas(r)+marcaHist(r):'')+'</td><td class="izq c-des">'+(espera?conBoton(esc(r.desp),botonFirma(r,'observado')):esc(r.desp))+'</td>'+fecha(r.vence,'c-ven')+
         (mira?'<td class="c-atr c-sal">'+(r.afirmar==null&&!(r.pase>=0&&r.pase!=null)?'—':'<span title="'+fmt(r.salio)+'">'+fe(r.salio)+'</span>')+'</td><td class="izq c-est"><span class="pill '+enQueEsta(r)[1]+'">'+esc(r.donde)+'</span></td>':'<td class="c-atr">'+(!r.pend?'—':r.venc?'<span class="pill p-crit">! '+r.atraso+' d</span>':LISTA?'<span class="pill p-good">en plazo</span>':r.vence==null?'<span class="pill p-gris">sin fecha</span>':'<span class="pill '+(porVencer(r,lim)?'p-warn':'p-good')+'">'+(r.vence===HOY?'vence hoy':r.vence===HOY+1?'vence mañana':'en '+(r.vence-HOY)+' días')+'</span>')+'</td>'+
         (vEst?'<td class="izq c-est"><span class="pill '+cls+'">'+(fsel[0]==='subir'?(r.pase>=0?'Firmado '+fmtc(r.pase):esc((D.notas||{})[r.i]||'Sin fecha')):fsel[0]==='subidos'?'Subido hoy':esc(r.estado))+'</span></td>':''))+
         '<td class="izq c-rev">'+conBoton(esc(r.destino||r.rev)+(r.revPrevisto&&r.rev?' <span style="color:var(--ink3)">(previsto)</span>':''),mira?'':espera?botonFirma(r,'firmado'):botonSubir(r)||juntos(botonDictamen(r,ch),botonEnviar(r)))+'</td>'+
@@ -1816,6 +1841,7 @@ $('cuerpo').addEventListener('click',function(e){
   var bd=e.target.closest('[data-dictamen]'); if(bd){ crearDictamen(+bd.dataset.dictamen); return; }
   var br=e.target.closest('[data-retirar]'); if(br){ enviarA([+br.dataset.retirar]); return; }
   var bs=e.target.closest('[data-subir],[data-desubir]'); if(bs){ marcarSubido(+(bs.dataset.subir||bs.dataset.desubir),!!bs.dataset.desubir); return; }
+  var bx=e.target.closest('[data-editar]'); if(bx){ editar(bx); return; }
   var bc=e.target.closest('[data-copiar]'); if(bc){ copiar(bc); return; }
   var bq=e.target.closest('[data-quien]'); if(bq){ var qk=bq.dataset.quien, enC=bq.classList.contains('q'); st.quien=st.quien===qk?'':qk; if(st.quien) st.estado='vencidos'; st.limite=200; tip(e,null); render(); if(enC) document.querySelectorAll('.q').forEach(function(b){ if(b.dataset.quien===qk) b.focus({preventScroll:true}); }); return; }
   if(e.target.closest('[data-quienes]')){ QUIEN_TODOS=!QUIEN_TODOS; render(); return; }
