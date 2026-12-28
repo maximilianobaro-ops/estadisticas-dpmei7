@@ -93,7 +93,7 @@ function avisarCon(t, boton, fn) {
 
 /* ===== Servidor ===== */
 /* Mientras se guarda: cartel abajo, línea en movimiento arriba y ruedita en lo que se tocó. Las que ya muestran su propio avance no están en la lista. */
-var GUARDAN = { firmar: 1, enviar: 1, subir: 1, quienSube: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1, bibliotecaGuardar: 1, bibliotecaEstado: 1, bibliotecaVerificar: 1, bibliotecaArchivo: 1 };
+var GUARDAN = { firmar: 1, enviar: 1, subir: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1, bibliotecaGuardar: 1, bibliotecaEstado: 1, bibliotecaVerificar: 1, bibliotecaArchivo: 1 };
 var guardandose = 0, relojG, tocado = null;
 document.addEventListener('click', function (e) { tocado = e.target.closest && e.target.closest('button'); }, true);
 document.addEventListener('change', function (e) { tocado = e.target; }, true);
@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=123"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=124"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -416,7 +416,7 @@ function verPermisos() {
       var n = datosU.personas.filter(function (p) { return lista(p.Roles).indexOf(r.nombre) >= 0 && p.Estado === 'Activo'; }).length;
       return '<tr><td>' + (ed && r.nombre !== datosU.rolFijo ? '<button type="button" class="lnk" data-rol="' + esc(r.nombre) + '">' + esc(r.nombre) + '</button>' : esc(r.nombre)) + '<div class="gris chico">' + (n === 1 ? '1 persona' : n + ' personas') + '</div></td>' + datosU.secciones.map(function (s) {
         var fijo = !ed || (s === 'Usuarios y permisos' && r.nombre === datosU.rolFijo);
-        return '<td data-t="' + esc(s) + '"><select aria-label="' + esc(r.nombre + ', ' + s) + '" data-s="' + esc(s) + '" data-r="' + esc(r.nombre) + '"' + (fijo ? ' disabled' : '') + '>' + datosU.niveles.map(function (x) { return '<option' + (x === r.niveles[s] ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></td>';
+        return '<td data-t="' + esc(s) + '"><select aria-label="' + esc(r.nombre + ', ' + s) + '" data-s="' + esc(s) + '" data-r="' + esc(r.nombre) + '"' + (fijo ? ' disabled' : '') + '>' + datosU.niveles.filter(function (x) { return s !== SUBIR || x === r.niveles[s] || ['Solo ausencias', 'Ver todo'].indexOf(x) < 0; }).map(function (x) { return '<option' + (x === r.niveles[s] ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></td>';
       }).join('') + '</tr>';
     }).join('') + '</tbody></table></div>';
   if (ed) $('altaR').onclick = function () { fichaRol(null); };
@@ -427,7 +427,7 @@ function verPermisos() {
       $('vistaU').querySelectorAll('select').forEach(function (y) { y.disabled = true; });
       pedir('guardarPermiso', { seccion: x.dataset.s, rol: x.dataset.r, antes: antes, nivel: x.value }).then(function (d) {
         datosU = d; avisar('Permiso guardado');
-        return pedir('entrar').then(function (q) { perfil = q; dibujarMenu(); });
+        datosD = {}; datosX = null; return pedir('entrar').then(function (q) { perfil = q; dibujarMenu(); });
       }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { if (perfil && actual() === 'usuarios') dibujarUsuarios(); });
     };
   });
@@ -563,18 +563,18 @@ function estadoM(e) { return '<span class="pill est ' + ({ Pendiente: 'warn', Ap
 function chipM(j) { return j ? '<span class="juz">Jdo. ' + esc(j) + '</span>' : '<span class="mal">sin juzgado</span>'; }
 function cuantos(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios || uno + 's'); }
 function editaM() { return permiso('mesa').nivel === 'Ver y editar'; }
-/* Tres solapas: Ingresos (la Bandeja, para aprobar), Expedientes (la planilla Ingresos y Egresos) y Para subir (los firmados que faltan subir al PJN; si los sube solo el despachante, la ve quien administra). */
-function administraM() { return permiso('usuarios') && permiso('usuarios').nivel === 'Ver y editar'; }
-function conSubirM() { return perfil.sube !== 'despachante' || administraM(); }
+/* Tres solapas: Ingresos (la Bandeja, para aprobar), Expedientes (la planilla Ingresos y Egresos) y Para subir (los firmados que faltan subir al PJN, si tiene el permiso "Subir al PJN"). */
+var SUBIR = 'Subir al PJN';
+function nivelSubir() { var s = perfil.secciones.filter(function (p) { return p.seccion === SUBIR; })[0]; return s ? s.nivel : ''; }
 function solapasM() {
-  return '<div class="tabs" role="tablist">' + [['ingresos', 'Ingresos'], ['expedientes', 'Expedientes']].concat(conSubirM() ? [['subir', 'Para subir']] : []).map(function (t) {
+  return '<div class="tabs" role="tablist">' + [['ingresos', 'Ingresos'], ['expedientes', 'Expedientes']].concat(nivelSubir() ? [['subir', 'Para subir']] : []).map(function (t) {
     return '<button type="button" class="tab" role="tab" data-sm="' + t[0] + '" aria-selected="' + (t[0] === m.solapa) + '">' + t[1] + '</button>';
   }).join('') + '</div>';
 }
 function clicsSolapasM() { $('cuerpo').querySelectorAll('[data-sm]').forEach(function (b) { b.onclick = function () { if (m.solapa === b.dataset.sm) return; m.solapa = b.dataset.sm; mesa(); $('cuerpo').querySelector('[data-sm="' + m.solapa + '"]').focus(); }; }); }
 function enIngresosM() { return actual() === 'mesa' && m.solapa === 'ingresos'; }
 function mesa() {
-  if (m.solapa === 'subir' && !conSubirM()) m.solapa = 'ingresos';
+  if (m.solapa === 'subir' && !nivelSubir()) m.solapa = 'ingresos';
   if (m.solapa !== 'ingresos') { expedientes(); return; }
   if (datosM) dibujarMesa(); else { $('cuerpo').innerHTML = solapasM() + '<p class="gris">Cargando los ingresos…</p>'; clicsSolapasM(); }
   pedirMesa(); clearInterval(relojM);
@@ -687,7 +687,6 @@ function prepararX(d) {
   function nuevos(a, b) { return b.ing - a.ing || b.i - a.i; }
   l.sort(nuevos); Object.keys(grupos).forEach(function (k) { grupos[k].sort(nuevos); });
   datosX = { filas: l, grupos: grupos, juz: Object.keys(juz).filter(Boolean).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, '') || (a < b ? -1 : 1); }), hoy: d.hoy, hora: d.hora, todos: d.todos, editar: d.editar };
-  if (d.sube) perfil.sube = d.sube;
 }
 /** Cada palabra tiene que estar. "1234/26" y "001234/2026" son lo mismo; solo dígitos busca por el comienzo del número; "jdo 83" busca ese juzgado. */
 function buscadorX(q) {
@@ -752,9 +751,10 @@ function listaX() {
   }).join('') + '</tbody></table></div>' + (l.length > x.limite ? '<button type="button" class="btn" id="masX">Mostrar más (' + (l.length - x.limite).toLocaleString('es-AR') + ' restantes)</button>' : '');
 }
 /* ===== Para subir: los firmados sin fecha en PJN, primero los que vencen antes. "Subido" pone la fecha del día. Es la misma lista que cada despachante tiene en Despacho. ===== */
-var QUIEN_SUBE = [['los dos', 'El despachante o Mesa'], ['despachante', 'Solo el despachante'], ['mesa', 'Solo Mesa de Entradas']], subiendo = false;
+var subiendo = false;
 function grupoS(ver) {
-  return datosX.filas.filter(function (f) { return ver === 'subir' ? f.estado === 'mesa' : f.fPjn === datosX.hoy; }).sort(function (a, b) { return (a.vence === null ? 1e9 : a.vence) - (b.vence === null ? 1e9 : b.vence) || a.ing - b.ing || a.i - b.i; });
+  var todos = nivelSubir() === 'Ver y editar'; // si no, solo lo propio
+  return datosX.filas.filter(function (f) { return !todos && !f.subir && !f.desubir ? false : ver === 'subir' ? f.estado === 'mesa' : f.fPjn === datosX.hoy; }).sort(function (a, b) { return (a.vence === null ? 1e9 : a.vence) - (b.vence === null ? 1e9 : b.vence) || a.ing - b.ing || a.i - b.i; });
 }
 function dibujarS() {
   $('cuerpo').innerHTML = '<div class="pag-x">' + solapasM() + '<div class="barra-x"><input type="search" id="buscarS" placeholder="Buscar por número, carátula o despachante" aria-label="Buscar expediente" autocomplete="off" value="' + esc(x.buscarS) + '">' +
@@ -764,10 +764,6 @@ function dibujarS() {
   $('juzS').onchange = function () { x.juzS = this.value; listaS(); };
   $('actS').onclick = function () { $('actS').disabled = true; $('actS').textContent = 'Actualizando…'; pedirX(); };
   $('chipsS').onclick = function (e) { var b = e.target.closest('[data-v]'); if (!b) return; x.verS = b.dataset.v; listaS(); $('chipsS').querySelector('[aria-pressed="true"]').focus(); };
-  $('chipsS').onchange = function (e) {
-    var s = e.target; s.disabled = true;
-    pedir('quienSube', { valor: s.value }).then(function (r) { perfil.sube = r.sube; datosD = {}; avisar('Guardado.'); return pedirX(true); }).catch(function (y) { if (y.reingresar) return; avisar(y.message); if ($('listaS')) listaS(); });
-  };
   $('listaS').onclick = function (e) {
     var c = e.target.closest('[data-c]'), b = e.target.closest('[data-s]');
     if (c) copiarA(c.dataset.c, 'Número copiado');
@@ -777,15 +773,14 @@ function dibujarS() {
 function cabeceraS() {
   var juz = {}; grupoS(x.verS).forEach(function (f) { juz[f.juz] = 1; }); if (x.juzS) juz[x.juzS] = 1;
   $('juzS').innerHTML = '<option value="">Juzgado: todos</option>' + datosX.juz.filter(function (j) { return juz[j]; }).map(function (j) { return '<option value="' + esc(j) + '"' + (j === x.juzS ? ' selected' : '') + '>Jdo. ' + esc(j) + '</option>'; }).join('');
-  $('datosS').textContent = (datosX.todos ? '' : 'Los que despachás vos. ') + 'Datos al ' + dm(datosX.hoy) + ' ' + datosX.hora;
+  $('datosS').textContent = (datosX.todos && nivelSubir() === 'Ver y editar' ? '' : 'Los que despachás vos. ') + 'Datos al ' + dm(datosX.hoy) + ' ' + datosX.hora;
   $('actS').disabled = false; $('actS').textContent = '↻ Actualizar';
 }
 function listaS() {
   var va = buscadorX(x.buscarS), sub = x.verS === 'subir', l, puede;
   function pasa(f) { return (!x.juzS || f.juz === x.juzS) && va(f); }
   function fecha(f) { return f ? dm(f) + '/' + f.slice(0, 4) : '–'; }
-  $('chipsS').innerHTML = [['subir', 'Para subir'], ['subidos', 'Subidos hoy']].map(function (e) { return '<button type="button" data-v="' + e[0] + '" aria-pressed="' + (e[0] === x.verS) + '">' + e[1] + ' <span>' + grupoS(e[0]).filter(pasa).length + '</span></button>'; }).join('') +
-    (administraM() ? '<label class="quien-s">Los sube <select aria-label="Quién sube los dictámenes">' + QUIEN_SUBE.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === (perfil.sube || 'los dos') ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></label>' : '');
+  $('chipsS').innerHTML = [['subir', 'Para subir'], ['subidos', 'Subidos hoy']].map(function (e) { return '<button type="button" data-v="' + e[0] + '" aria-pressed="' + (e[0] === x.verS) + '">' + e[1] + ' <span>' + grupoS(e[0]).filter(pasa).length + '</span></button>'; }).join('');
   l = grupoS(x.verS).filter(pasa); puede = l.some(function (f) { return f.subir || f.desubir; });
   if (!l.length) { $('listaS').innerHTML = '<div class="vacio"><b>' + (x.buscarS.trim() || x.juzS ? 'No hay expedientes con esa búsqueda' : sub ? 'No queda nada para subir' : 'Hoy no se subió ninguno') + '</b></div>'; return; }
   $('listaS').innerHTML = '<div class="caja-x"><table class="reg-x reg-s"><thead><tr><th></th><th>Juz.</th><th>Nro.</th><th>Carátula</th><th>Despacha</th><th>Vence</th><th>Pase a Mesa</th>' + (puede ? '<th class="s-bot"></th>' : '') + '</tr></thead><tbody>' + l.map(function (f) {

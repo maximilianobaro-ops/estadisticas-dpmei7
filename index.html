@@ -1422,7 +1422,7 @@ function marcarFirma(is,m){
       var y=rs[n], i=q.i; if(!y||y.error){ mal.push(y&&y.error||'No se pudo guardar.'); return; }
       bien.push(i);
       if(des){ D.filas[i][7]=null; delete D.deshacer[i]; D.firmar[i]=[y.fila,y.clave]; if(D.subir) delete D.subir[i]; }
-      else { D.filas[i][7]=m==='observado'?-1:deIso(y.hoy); delete D.firmar[i]; D.deshacer[i]=[y.fila,y.clave,y.deshacer]; if(y.subir&&D.subir&&q.r.desp===D.nick&&D.sube!=='mesa') D.subir[i]=[y.fila,y.clave]; }
+      else { D.filas[i][7]=m==='observado'?-1:deIso(y.hoy); delete D.firmar[i]; D.deshacer[i]=[y.fila,y.clave,y.deshacer]; if(y.subir&&D.subir&&q.r.desp===D.nick&&D.sube) D.subir[i]=[y.fila,y.clave]; }
     });
     var leido=D._leido; iniciar(D,true); D._leido=leido;
     var k=bien.length, v=k>1, t=!k?'':des?(v?': '+k+' vistas volvieron a la firma.':' volvió a la firma.'):m==='observado'?(v?': '+k+' vistas observadas. Vuelven al despachante.':' observado. Vuelve al despachante.'):(v?': '+k+' vistas firmadas':' firmado')+'. Pase a Mesa: '+fmt(deIso(rs.filter(function(y){ return y&&y.hoy; })[0].hoy))+'.';
@@ -1453,10 +1453,9 @@ function copiar(b){
 var DIAS_L=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 function proximoHabil(){ var d=HOY+1; while(dow(d)===0||dow(d)===6) d++; return d; }
 function porVencer(r,lim){ return !r.venc&&r.vence!=null&&r.vence<=lim; }
-/** Quién tiene hoy un pendiente, con el nombre que usa en la firma: lo que espera firma o visado, el revisor; lo ya firmado, quien lo sube al PJN (el despachante, salvo que se haya elegido que lo haga solo Mesa); el resto (sin despacho, observado o sin destino), el despachante. */
+/** Quién tiene hoy un pendiente, con el nombre que usa en la firma: lo que espera firma o visado, el revisor; el resto (sin despacho, observado, sin destino o firmado sin subir al PJN), el despachante. */
 function quienTiene(r){
   if(r.estado==='A la firma') return r.rev;
-  if(r.estado==='Pase a mesa'&&D.sube==='mesa') return 'Mesa de Entradas';
   var n=D.nicks||{}, f=Object.keys(n).filter(function(k){ return n[k]===r.desp; })[0]; return f||r.desp||'Sin despachante';
 }
 var PARTES=[['sin','Sin despacho','var(--s0)'],['cor','A corregir','var(--warn)'],['fir','A la firma','var(--s1)'],['mesa','Pase a mesa','var(--good)']], QUIEN_TODOS=false;
@@ -1484,7 +1483,7 @@ function vPendientes(R,P,an){
   var env=SECC==='despacho'&&EN ? R.filter(function(r){ return r.pend&&(D.retirar||{})[r.i]; }) : [];
   if(env.length) est.push(['enviados','Enviados hoy',function(){return true;}]);
   // Lo suyo ya firmado, para subir al PJN, y lo que marcó hoy como subido. Tampoco cuentan en Todos.
-  var misas=SECC==='despacho'&&EN&&D.nick&&D.sube&&D.sube!=='mesa';
+  var misas=SECC==='despacho'&&EN&&D.nick&&D.sube;
   if(misas){
     var psub=R.filter(function(r){ return (D.subir||{})[r.i]; }), shoy=R.filter(function(r){ return (D.desubir||{})[r.i]; });
     est.push(['subir','Para subir',function(){return true;}]); if(shoy.length) est.push(['subidos','Subidos hoy',function(){return true;}]);
