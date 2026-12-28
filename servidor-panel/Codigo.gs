@@ -598,7 +598,7 @@ function verDespacho_(ctx, b) {
   // Pase a mesa: "obs…" = observado (-1); fecha = día; otro texto (por ejemplo, un nombre) = pasado sin fecha (-2).
   function paseDe(f, ingreso) { var t = texto_(f[8]), d = !t ? null : /^obs/i.test(t) ? -1 : dia(t, ingreso); return t && d === null ? -2 : d; }
   var ajenas = [], propios = {}, conHistorial = !todo && seccion !== 'Estadísticas';
-  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, dictamen = {}, subir = {}, desubir = {}, sube = quienSube_(), firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
+  var despachantes = [], destinos = [], filas = [], caratulas = {}, firmar = {}, deshacer = {}, enviar = {}, retirar = {}, dictamen = {}, subir = {}, desubir = {}, notas = {}, sube = quienSube_(), firma = puedeFirmar_(ctx), envia = puedeEnviar_(ctx), marcas = firma || envia ? marcasDe_(ctx, hoy) : [];
   (Sheets.Spreadsheets.Values.get(id, "'Ingresos y Egresos'!B2:L", { valueRenderOption: 'FORMATTED_VALUE' }).values || []).forEach(function (f, n) {
     var ingreso = dia(f[0]); if (ingreso === null) return;
     if (!mia(f)) { if (conHistorial) ajenas.push([f, ingreso, filas.length]); return; }
@@ -617,7 +617,7 @@ function verDespacho_(ctx, b) {
     }
     if (envia && sube !== 'mesa' && ctx.persona['Nick Despacho'] && texto_(f[4]) === ctx.persona['Nick Despacho']) {
       var ds = subidoHoy_(ctx, f, hoy, marcas);
-      if (subible_(f)) subir[filas.length] = [n + 2, claveFila_(f)]; else if (ds) desubir[filas.length] = [n + 2, claveFila_(f), ds];
+      if (subible_(f)) { subir[filas.length] = [n + 2, claveFila_(f)]; if (p === -2) notas[filas.length] = pase.slice(0, 40); } else if (ds) desubir[filas.length] = [n + 2, claveFila_(f), ds];
     }
     if (pjn === null || desubir[filas.length]) caratulas[filas.length] = texto_(f[3]).slice(0, 140);
     filas.push([ingreso, texto_(f[1]), texto_(f[2]), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), p, pjn, texto_(f[10]) ? 1 : 0, objeto(f[3])]);
@@ -631,7 +631,7 @@ function verDespacho_(ctx, b) {
   return {
     otras: otras, base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), fuente: 'Ingresos y Egresos', segundos: 300, todo: todo,
     nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer,
-    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), nicks: nicks_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, subir: subir, desubir: desubir, sube: sube, enviarA: envia ? destinosPosibles_(id) : []
+    revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), nicks: nicks_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, subir: subir, desubir: desubir, notas: notas, sube: sube, enviarA: envia ? destinosPosibles_(id) : []
   };
 }
 
@@ -982,17 +982,18 @@ function verExpedientes_(ctx) {
   if (!id) throw aviso_('Todavía no está conectada la planilla de Ingresos y Egresos.');
   var todos = ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_MESA && NIVELES.indexOf(s.nivel) >= NIVELES.indexOf('Ver todo'); });
   var ahora = new Date(), hoy = Utilities.formatDate(ahora, TZ, 'yyyy-MM-dd'), base = (hoy.slice(0, 4) - 1) + '-01-01', dia = lectorDias_(Date.UTC(+base.slice(0, 4), 0, 1));
-  var despachantes = [], destinos = [], filas = [], subir = {}, desubir = {}, sube = quienSube_(), marcas = marcasDe_(ctx, hoy);
+  var despachantes = [], destinos = [], filas = [], subir = {}, desubir = {}, notas = {}, sube = quienSube_(), marcas = marcasDe_(ctx, hoy);
   function idx(l, v) { var i = l.indexOf(v); return i < 0 ? l.push(v) - 1 : i; }
   leerIngresos_(id, 'B2:K').forEach(function (f, i) {
     var ingreso = dia(f[0]); if (ingreso === null || !todos && !(nick && texto_(f[4]) === nick)) return;
     var ds = subidoHoy_(ctx, f, hoy, marcas);
     if (subible_(f) && puedeSubir_(ctx, f, sube)) subir[filas.length] = claveFila_(f); else if (ds) desubir[filas.length] = [claveFila_(f), ds]; // para marcarlo como subido, o deshacerlo
     var pase = texto_(f[8]), p = !pase ? null : observado_(f) ? -1 : dia(pase, ingreso); // como en Despacho: -1 observado, -2 pasado sin fecha
+    if (pase && p === null && !texto_(f[9])) notas[filas.length] = pase.slice(0, 40); // lo que dice en lugar de la fecha: un nombre, "preg"
     filas.push([ingreso, texto_(f[1]), texto_(f[2]), texto_(f[3]).slice(0, 160), idx(despachantes, texto_(f[4])), dia(f[5], ingreso), dia(f[6], ingreso), idx(destinos, texto_(f[7])), pase && p === null ? -2 : p, dia(f[9], ingreso), i + 2]);
   });
   var editar = ctx.perfil.secciones.some(function (s) { return s.seccion === SECCION_MESA && s.nivel === 'Ver y editar'; });
-  return { base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), todos: todos, editar: editar, despachantes: despachantes, destinos: destinos, filas: filas, subir: subir, desubir: desubir, sube: sube };
+  return { base: base, hoy: hoy, hora: Utilities.formatDate(ahora, TZ, 'HH:mm'), todos: todos, editar: editar, despachantes: despachantes, destinos: destinos, filas: filas, subir: subir, desubir: desubir, notas: notas, sube: sube };
 }
 
 /* ===== Editar un registro de Ingresos y Egresos (columnas B a K) desde Mesa de Entradas =====

@@ -275,7 +275,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=122"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=123"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -676,7 +676,7 @@ function prepararX(d) {
   var base = Date.parse(d.base + 'T00:00:00Z'), hoy = Math.round((Date.parse(d.hoy + 'T00:00:00Z') - base) / 86400000), grupos = {}, juz = {};
   function f(n) { return n === null ? '' : aIso(new Date(base + n * 86400000)); }
   var l = d.filas.map(function (r, i) {
-    var o = { i: i, ing: r[0], juz: r[1], nro: r[2], car: r[3], desp: d.despachantes[r[4]] || '', vence: r[5], destino: (d.destinos[r[7]] || '').replace(/\s*->\s*/g, ' → '), pase: r[8], pjn: r[9], fila: r[10], subir: (d.subir || {})[i], desubir: (d.desubir || {})[i] };
+    var o = { i: i, ing: r[0], juz: r[1], nro: r[2], car: r[3], desp: d.despachantes[r[4]] || '', vence: r[5], destino: (d.destinos[r[7]] || '').replace(/\s*->\s*/g, ' → '), pase: r[8], pjn: r[9], fila: r[10], subir: (d.subir || {})[i], desubir: (d.desubir || {})[i], nota: (d.notas || {})[i] };
     o.fIng = f(r[0]); o.fVence = f(r[5]); o.fFirma = f(r[6]); o.fPase = r[8] >= 0 && r[8] !== null ? f(r[8]) : ''; o.fPjn = f(r[9]);
     o.estado = o.pjn !== null ? 'egr' : o.pase === -1 ? 'obs' : o.pase !== null ? 'mesa' : r[6] !== null && o.destino ? 'firma' : 'sin';
     o.vencido = o.pjn === null && o.vence !== null && o.vence < hoy;
@@ -788,10 +788,10 @@ function listaS() {
     (administraM() ? '<label class="quien-s">Los sube <select aria-label="Quién sube los dictámenes">' + QUIEN_SUBE.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === (perfil.sube || 'los dos') ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></label>' : '');
   l = grupoS(x.verS).filter(pasa); puede = l.some(function (f) { return f.subir || f.desubir; });
   if (!l.length) { $('listaS').innerHTML = '<div class="vacio"><b>' + (x.buscarS.trim() || x.juzS ? 'No hay expedientes con esa búsqueda' : sub ? 'No queda nada para subir' : 'Hoy no se subió ninguno') + '</b></div>'; return; }
-  $('listaS').innerHTML = '<div class="caja-x"><table class="reg-x reg-s"><thead><tr><th></th><th>Juz.</th><th>Nro.</th><th>Carátula</th><th>Despacha</th><th>Vence</th><th>Firmado</th>' + (puede ? '<th class="s-bot"></th>' : '') + '</tr></thead><tbody>' + l.map(function (f) {
+  $('listaS').innerHTML = '<div class="caja-x"><table class="reg-x reg-s"><thead><tr><th></th><th>Juz.</th><th>Nro.</th><th>Carátula</th><th>Despacha</th><th>Vence</th><th>Pase a Mesa</th>' + (puede ? '<th class="s-bot"></th>' : '') + '</tr></thead><tbody>' + l.map(function (f) {
     return '<tr data-i="' + f.i + '"><td class="x-pjn">' + linkPJN(f) + '</td><td class="x-juz">' + esc(f.juz) + '</td><td class="x-nro"><b>' + (esc(f.nro) || 'sin número') + '</b>' +
       (f.nro ? '<button type="button" class="copiar-x" data-c="' + esc(f.nro.replace(/\s+/g, '')) + '" title="Copiar el número" aria-label="Copiar ' + esc(f.nro) + '">' + icono('copiar') + '</button>' : '') + '</td><td class="x-car">' + esc(f.car) + '</td><td class="x-des">' + esc(f.desp) + '</td>' +
-      '<td class="x-ven' + (f.vencido ? ' mal' : '') + '">' + fecha(f.fVence) + '</td><td class="x-est"><span class="pill good">' + (f.fPase ? dm(f.fPase) : 'Sí') + (f.destino ? ' · ' + esc(f.destino) : '') + '</span></td>' +
+      '<td class="x-ven' + (f.vencido ? ' mal' : '') + '">' + fecha(f.fVence) + '</td><td class="x-est"><span class="pill ' + (f.fPase ? 'good">' + dm(f.fPase) : 'warn" title="Dice esto en Pase a Mesa, en lugar de la fecha">' + esc(f.nota || 'sin fecha')) + (f.destino ? ' · ' + esc(f.destino) : '') + '</span></td>' +
       (puede ? '<td class="s-bot">' + (f.subir ? '<button type="button" class="btn mini sube" data-s="' + f.i + '" title="Ya está en el PJN: poner la fecha de hoy" aria-label="Marcar subido ' + esc(f.nro) + '">Subido</button>' : f.desubir ? '<button type="button" class="btn mini" data-s="' + f.i + '" title="Vaciar la fecha de PJN" aria-label="Deshacer ' + esc(f.nro) + '">Deshacer</button>' : '') + '</td>' : '') + '</tr>';
   }).join('') + '</tbody></table></div>';
 }
