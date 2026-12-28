@@ -53,10 +53,10 @@ var CLAVE_ESTADO = 'panelEstado:', recuerdo = null, estadoGuardado = '', relojE;
 function algunos(o, claves) { var r = {}; claves.forEach(function (k) { r[k] = o[k]; }); return r; }
 function primerDiaA() { var h = hoyIso(), s = new Date(h + 'T00:00:00Z').getUTCDay(); return s === 0 || s === 6 || new Date().getHours() >= 16 ? habilA(h, 1) : h; }
 function estadoSiempre() {
-  return { vistaU: vistaU, verBajas: verBajas, vistaH: vistaH, modoH: modoH, personaH: personaH, vistaL: vistaL, vistaA: vistaA, enCompacta: enCompacta, filtroA: filtroA, b: algunos(bib, ['solapa', 'estado', 'ramas']), m: algunos(m, ['filtro', 'juz', 'dias', 'solapa']), x: algunos(x, ['estado', 'juz', 'juzS']) };
+  return { vistaU: vistaU, verBajas: verBajas, vistaH: vistaH, modoH: modoH, personaH: personaH, vistaL: vistaL, vistaA: vistaA, enCompacta: enCompacta, filtroA: filtroA, b: algunos(bib, ['solapa', 'estado', 'ramas']), m: algunos(m, ['filtro', 'juz', 'dias', 'solapa']), x: algunos(x, ['estado', 'cols', 'orden', 'juzS']) };
 }
 function estadoDelDia() {
-  return { dia: hoyIso(), filtroU: filtroU, lunesH: lunesH === lunesDe(hoyIso()) ? null : lunesH, mesL: mesL, diaA: diaA === primerDiaA() ? null : diaA, b: algunos(bib, ['buscar', 'abierto']), m: algunos(m, ['buscar', 'correo', 'sinTildar']), x: algunos(x, ['buscar', 'abierto', 'buscarS', 'verS']) };
+  return { dia: hoyIso(), filtroU: filtroU, lunesH: lunesH === lunesDe(hoyIso()) ? null : lunesH, mesL: mesL, diaA: diaA === primerDiaA() ? null : diaA, b: algunos(bib, ['buscar', 'abierto']), m: algunos(m, ['buscar', 'correo', 'sinTildar']), x: algunos(x, ['buscar', 'abierto', 'buscarS', 'verS', 'buscarC', 'abiertoC']) };
 }
 function guardarEstado() {
   if (!perfil || !recuerdo) return;
@@ -294,7 +294,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=130"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=131"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -537,7 +537,8 @@ function selloHoja() {
 function filtrosHoja(id) {
   function t(l) { return l.filter(Boolean).join(' · '); }
   if (id === 'mesa' && m.solapa === 'subir') return t([x.verS === 'subir' ? 'Para subir' : 'Subidos hoy', x.juzS && 'Jdo. ' + x.juzS, x.buscarS.trim() && 'búsqueda "' + x.buscarS.trim() + '"']);
-  if (id === 'mesa' && m.solapa === 'expedientes') return t(['Expedientes', (ESTADOS_X.filter(function (e) { return e[0] === x.estado && x.estado; })[0] || [])[1], x.juz && 'Jdo. ' + x.juz, x.buscar.trim() && 'búsqueda "' + x.buscar.trim() + '"']);
+  if (id === 'mesa' && m.solapa === 'consulta') return t(['Consulta', x.buscarC.trim() && 'búsqueda "' + x.buscarC.trim() + '"']);
+  if (id === 'mesa' && m.solapa === 'planilla') return t(['Planilla', (ESTADOS_X.filter(function (e) { return e[0] === x.estado && x.estado; })[0] || [])[1]].concat(COLS_X.filter(function (c) { return (x.cols[c.k] || []).length; }).map(function (c) { return c.t + ': ' + (x.cols[c.k].length > 4 ? x.cols[c.k].length + ' elegidos' : x.cols[c.k].map(function (v) { return dichoX(c, v); }).join(', ')); }), [x.buscar.trim() && 'búsqueda "' + x.buscar.trim() + '"']));
   if (id === 'mesa') return t(['Ingresos', (FILTROS_M.filter(function (f) { return f[0] === m.filtro; })[0] || [])[1], m.juz && 'Jdo. ' + m.juz, m.buscar.trim() && 'búsqueda "' + m.buscar.trim() + '"', m.dias ? 'últimos ' + m.dias + ' días' : 'todo el semestre']);
   if (id === 'audiencias' && datosA) { var p = filtroA.persona && personaA(filtroA.persona); return t([p && p.alias || filtroA.persona && 'filtradas por quien asiste', filtroA.juz && 'Jdo. ' + filtroA.juz]); }
   if (id === 'homeoffice' && datosH) { var q = datosH.personas.filter(function (y) { return y.id === personaH; })[0]; return t([q && (q.alias || q.nombre), modoH !== 'Todos' && modoH]); }
@@ -587,11 +588,13 @@ function estadoM(e) { return '<span class="pill est ' + ({ Pendiente: 'warn', Ap
 function chipM(j) { return j ? '<span class="juz">Jdo. ' + esc(j) + '</span>' : '<span class="mal">sin juzgado</span>'; }
 function cuantos(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios || uno + 's'); }
 function editaM() { return permiso('mesa').nivel === 'Ver y editar'; }
-/* Tres solapas: Ingresos (la Bandeja, para aprobar), Expedientes (la planilla Ingresos y Egresos) y Para subir (los firmados que faltan subir al PJN, si tiene el permiso "Subir al PJN"). */
+/* Solapas: Ingresos (la Bandeja, para aprobar), Para subir (los firmados que faltan subir al PJN, si tiene el permiso "Subir al PJN"), Consulta (para responder por un expediente: todos, de toda la oficina)
+ * y Planilla (Ingresos y Egresos como en el Excel, para quien tiene "Ver todo" o "Ver y editar" en Mesa). */
 var SUBIR = 'Subir al PJN';
 function nivelSubir() { var s = perfil.secciones.filter(function (p) { return p.seccion === SUBIR; })[0]; return s ? s.nivel : ''; }
+function vePlanilla() { return NIVELES_TODO.indexOf(permiso('mesa').nivel) >= 0; }
 function solapasM() {
-  return '<div class="tabs" role="tablist">' + [['ingresos', 'Ingresos'], ['expedientes', 'Expedientes']].concat(nivelSubir() ? [['subir', 'Para subir']] : []).map(function (t) {
+  return '<div class="tabs" role="tablist">' + [['ingresos', 'Ingresos']].concat(nivelSubir() ? [['subir', 'Para subir']] : [], [['consulta', 'Consulta']], vePlanilla() ? [['planilla', 'Planilla']] : []).map(function (t) {
     return '<button type="button" class="tab" role="tab" data-sm="' + t[0] + '" aria-selected="' + (t[0] === m.solapa) + '">' + t[1] + (t[0] === 'subir' ? '<span class="cuantos"></span>' : '') + '</button>';
   }).join('') + '</div>';
 }
@@ -609,6 +612,8 @@ window.addEventListener('hashchange', pintarSubir);
 function enIngresosM() { return actual() === 'mesa' && m.solapa === 'ingresos'; }
 function mesa() {
   if (m.solapa === 'subir' && !nivelSubir()) m.solapa = 'ingresos';
+  if (m.solapa === 'expedientes') m.solapa = 'planilla'; // como se llamaba antes
+  if (m.solapa === 'planilla' && !vePlanilla()) m.solapa = 'consulta';
   if (m.solapa !== 'ingresos') { expedientes(); return; }
   if (datosM) dibujarMesa(); else { $('cuerpo').innerHTML = solapasM() + '<p class="gris">Cargando los ingresos…</p>'; clicsSolapasM(); }
   pedirMesa(); clearInterval(relojM);
@@ -674,18 +679,19 @@ function dibujarMesa() {
   if (foco !== null) { $('buscarM').focus(); $('buscarM').setSelectionRange(foco, foco); }
   listaM(); $('correosM').scrollTop = y; lecturaM(); avanceM();
 }
-/* ===== Expedientes: consulta de Ingresos y Egresos. Se lee una vez y se busca en el navegador; se actualiza cada 5 minutos mientras está a la vista. ===== */
-function nuevaX() { return { buscar: '', estado: '', juz: '', limite: 100, abierto: '', buscarS: '', juzS: '', verS: 'subir' }; }
+/* ===== Consulta, Planilla y Para subir salen de Ingresos y Egresos. Se lee una vez y se busca en el navegador; se actualiza cada 5 minutos mientras está a la vista. ===== */
+function nuevaX() { return { buscar: '', estado: '', cols: {}, orden: { k: 'ing', d: -1 }, limite: 100, abierto: '', buscarC: '', abiertoC: '', buscarS: '', juzS: '', verS: 'subir' }; }
 var datosX = null, leidaX = 0, relojX = null, x = nuevaX(), ESTADOS_X = [['', 'Todos'], ['sin', 'Sin despachar'], ['firma', 'A la firma'], ['obs', 'Observados'], ['mesa', 'Pase a Mesa'], ['egr', 'Egresados']];
 function expedientes() {
   clearInterval(relojM); clearInterval(relojX);
-  if (datosX) pintarX(); else { $('cuerpo').innerHTML = solapasM() + '<p class="gris">Cargando los expedientes…</p>'; clicsSolapasM(); }
+  if (datosX || m.solapa === 'consulta') pintarX(); else { $('cuerpo').innerHTML = solapasM() + '<p class="gris">Cargando los expedientes…</p>'; clicsSolapasM(); }
   if (!datosX || Date.now() - leidaX > 300000) pedirX();
   relojX = setInterval(function () { if (!enExpedientes()) clearInterval(relojX); else if (!document.hidden && Date.now() - leidaX > 300000) pedirX(true); }, 30000);
 }
-function enExpedientes() { return !!perfil && actual() === 'mesa' && (m.solapa === 'expedientes' || m.solapa === 'subir'); }
+function enExpedientes() { return !!perfil && actual() === 'mesa' && m.solapa !== 'ingresos'; }
 function pintarX() {
   if (m.solapa === 'subir') { if ($('listaS')) { cabeceraS(); listaS(); } else dibujarS(); }
+  else if (m.solapa === 'consulta') { if ($('listaC')) { cabeceraC(); listaC(); } else dibujarC(); }
   else if ($('listaX')) { cabeceraX(); listaX(); } else dibujarX();
 }
 function pedirX(callado) {
@@ -697,6 +703,7 @@ function pedirX(callado) {
   }).catch(function (e) {
     leidaX = 0; if (e.reingresar || !enExpedientes() || callado) return;
     if (datosX) { avisar(e.message); pintarX(); }
+    else if ($('listaC')) $('listaC').innerHTML = '<div class="vacio"><b>No se pudieron cargar los expedientes</b><p>' + esc(e.message) + '</p></div>';
     else { $('cuerpo').innerHTML = solapasM() + '<div class="vacio"><b>No se pudieron cargar los expedientes</b><p>' + esc(e.message) + '</p></div>'; clicsSolapasM(); }
   });
 }
@@ -707,56 +714,120 @@ function partesNro(n) {
   return p ? { num: p[1], anio: p[2].length === 2 ? (+p[2] > 40 ? '19' : '20') + p[2] : p[2], resto: p[3] || '' } : null;
 }
 function prepararX(d) {
-  var base = Date.parse(d.base + 'T00:00:00Z'), hoy = Math.round((Date.parse(d.hoy + 'T00:00:00Z') - base) / 86400000), grupos = {}, juz = {};
+  var base = Date.parse(d.base + 'T00:00:00Z'), hoy = Math.round((Date.parse(d.hoy + 'T00:00:00Z') - base) / 86400000), grupos = {}, juz = {}, prox = hoy + 1, finde;
+  while ((finde = new Date(base + prox * 86400000).getUTCDay()) === 0 || finde === 6) prox++; // hasta el próximo día hábil, como "Por vencer" en Estadísticas
   function f(n) { return n === null ? '' : aIso(new Date(base + n * 86400000)); }
   var l = d.filas.map(function (r, i) {
-    var o = { i: i, ing: r[0], juz: r[1], nro: r[2], car: r[3], desp: d.despachantes[r[4]] || '', vence: r[5], destino: (d.destinos[r[7]] || '').replace(/\s*->\s*/g, ' → '), pase: r[8], pjn: r[9], fila: r[10], subir: (d.subir || {})[i], desubir: (d.desubir || {})[i], nota: (d.notas || {})[i] };
+    var o = { i: i, ing: r[0], juz: r[1], nro: r[2], car: r[3], desp: d.despachantes[r[4]] || '', vence: r[5], firma: r[6], textos: (d.textos || {})[i] || {}, destino: (d.destinos[r[7]] || '').replace(/\s*->\s*/g, ' → '), pase: r[8], pjn: r[9], fila: r[10], subir: (d.subir || {})[i], desubir: (d.desubir || {})[i], nota: (d.notas || {})[i] };
     o.fIng = f(r[0]); o.fVence = f(r[5]); o.fFirma = f(r[6]); o.fPase = r[8] >= 0 && r[8] !== null ? f(r[8]) : ''; o.fPjn = f(r[9]);
     o.estado = o.pjn !== null ? 'egr' : o.pase === -1 ? 'obs' : o.pase !== null ? 'mesa' : r[6] !== null && o.destino ? 'firma' : 'sin';
     o.vencido = o.pjn === null && o.vence !== null && o.vence < hoy;
-    o.p = partesNro(o.nro); o.texto = norm([o.nro.replace(/\s+/g, ''), o.car, o.desp, o.destino].join(' ')); juz[o.juz] = 1;
+    o.porVencer = o.pjn === null && o.vence !== null && o.vence >= hoy && o.vence <= prox;
+    o.p = partesNro(o.nro); o.quien = norm(o.nro.replace(/\s+/g, '') + ' ' + o.car); o.texto = norm([o.nro.replace(/\s+/g, ''), o.car, o.desp, o.destino].join(' ')); juz[o.juz] = 1;
     o.clave = o.p ? o.p.num + '/' + o.p.anio + o.p.resto : 'fila ' + i; (grupos[o.clave] = grupos[o.clave] || []).push(o);
     return o;
   });
   function nuevos(a, b) { return b.ing - a.ing || b.i - a.i; }
   l.sort(nuevos); Object.keys(grupos).forEach(function (k) { grupos[k].sort(nuevos); });
-  datosX = { filas: l, grupos: grupos, juz: Object.keys(juz).filter(Boolean).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, '') || (a < b ? -1 : 1); }), hoy: d.hoy, hora: d.hora, todos: d.todos, editar: d.editar };
+  datosX = { filas: l, grupos: grupos, juz: Object.keys(juz).filter(Boolean).sort(function (a, b) { return a.replace(/\D/g, '') - b.replace(/\D/g, '') || (a < b ? -1 : 1); }), nHoy: hoy, hoy: d.hoy, hora: d.hora, todos: d.todos, editar: d.editar };
   contarS();
 }
 /** Cada palabra tiene que estar. "1234/26" y "001234/2026" son lo mismo; solo dígitos busca por el comienzo del número; "jdo 83" busca ese juzgado. */
-function buscadorX(q) {
+function buscadorX(q, campo) {
+  campo = campo || 'texto';
   var juz = null, pals = norm(q).replace(/\b(?:jdo|juz|juzgado)\b\.?\s*(t?\s*\d+)/, function (t, j) { juz = j.replace(/\s+/g, ''); return ' '; }).trim().split(/\s+/).filter(Boolean).map(function (w) {
     var n = w.match(/^0*(\d+)\/(\d*)(\/.*)?$/), d = w.match(/^0*(\d+)$/);
-    if (n) return function (f) { return f.p ? f.p.num === n[1] && (f.p.anio.indexOf(n[2]) === 0 || n[2].length < 3 && f.p.anio.slice(2).indexOf(n[2]) === 0) && (!n[3] || f.p.resto.toLowerCase().indexOf(n[3]) === 0) : f.texto.indexOf(w) >= 0; };
-    if (d) return function (f) { return f.p ? f.p.num.indexOf(d[1]) === 0 : f.texto.indexOf(w) >= 0; };
-    return function (f) { return f.texto.indexOf(w) >= 0; };
+    if (n) return function (f) { return f.p ? f.p.num === n[1] && (f.p.anio.indexOf(n[2]) === 0 || n[2].length < 3 && f.p.anio.slice(2).indexOf(n[2]) === 0) && (!n[3] || f.p.resto.toLowerCase().indexOf(n[3]) === 0) : f[campo].indexOf(w) >= 0; };
+    if (d) return function (f) { return f.p ? f.p.num.indexOf(d[1]) === 0 : f[campo].indexOf(w) >= 0; };
+    return function (f) { return f[campo].indexOf(w) >= 0; };
   });
   return function (f) { return (juz === null || norm(f.juz).replace(/\s+/g, '') === juz) && pals.every(function (p) { return p(f); }); };
 }
+/* ----- Planilla: las columnas del Excel, en el mismo orden, con sus colores. Cada título ordena y filtra. ----- */
+var MESES_X = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], NADA_X = '(vacías)';
+/** k: columna; t: título; v: grupo al que pertenece cada registro en el filtro (sin "v", solo se ordena); o: por qué se ordena. */
+var COLS_X = [
+  { k: 'ing', t: 'Ingreso', v: function (f) { return f.fIng.slice(0, 7); }, o: function (f) { return f.ing; } },
+  { k: 'juz', t: 'Juz.', v: function (f) { return f.juz || NADA_X; }, o: function (f) { return +f.juz.replace(/\D/g, '') || 0; } },
+  { k: 'nro', t: 'Nro.', o: function (f) { return f.p ? f.p.anio * 1e6 + +f.p.num : null; } },
+  { k: 'car', t: 'Carátula', o: function (f) { return norm(f.car); } },
+  { k: 'des', t: 'Despacha', v: function (f) { return f.desp || NADA_X; }, o: function (f) { return norm(f.desp); } },
+  { k: 'ven', t: 'Vence', v: function (f) { return f.pjn !== null ? 'Ya egresados' : f.vencido ? 'Vencidos' : f.porVencer ? 'Por vencer' : f.vence === null ? NADA_X : 'En plazo'; }, o: function (f) { return f.vence; }, l: ['Vencidos', 'Por vencer', 'En plazo', 'Ya egresados', NADA_X] },
+  { k: 'fir', t: 'A firmar', v: function (f) { return f.fFirma ? f.fFirma.slice(0, 7) : f.textos[6] ? 'Otro texto' : NADA_X; }, o: function (f) { return f.firma; } },
+  { k: 'dst', t: 'Destino', v: function (f) { return f.destino || NADA_X; }, o: function (f) { return norm(f.destino); } },
+  { k: 'pas', t: 'Pase a Mesa', v: function (f) { return f.pase === -1 ? 'Observado' : f.fPase ? f.fPase.slice(0, 7) : f.pase === -2 ? 'Otro texto' : NADA_X; }, o: function (f) { return f.pase; } },
+  { k: 'pjn', t: 'PJN', v: function (f) { return f.fPjn ? f.fPjn.slice(0, 7) : f.textos[9] ? 'Otro texto' : NADA_X; }, o: function (f) { return f.pjn; } }
+];
+function colX(k) { return COLS_X.filter(function (c) { return c.k === k; })[0]; }
+function dichoX(c, v) { return /^\d{4}-\d\d$/.test(v) ? MESES_X[+v.slice(5) - 1] + ' ' + v.slice(0, 4) : c.k === 'juz' && v !== NADA_X ? 'Jdo. ' + v : v; }
+function fechaX(f) { return f ? dm(f) + '/' + f.slice(0, 4) : ''; }
+/** Los registros que pasan la búsqueda y los filtros de columna. "menos": sin contar el de esa columna, para armar su propia lista. */
+function filtradosX(menos) {
+  var va = buscadorX(x.buscar), cs = COLS_X.filter(function (c) { return c.v && c.k !== menos && (x.cols[c.k] || []).length; });
+  return datosX.filas.filter(function (f) { return cs.every(function (c) { return x.cols[c.k].indexOf(c.v(f)) >= 0; }) && va(f); });
+}
 function dibujarX() {
-  $('cuerpo').innerHTML = '<div class="pag-x">' + solapasM() + '<div class="barra-x"><input type="search" id="buscarX" placeholder="Buscar por número, carátula o despachante" aria-label="Buscar expediente" autocomplete="off" value="' + esc(x.buscar) + '">' +
-    '<select id="juzX" aria-label="Juzgado"></select><span class="der gris chico" id="datosX"></span><button type="button" class="btn mini" id="actX">↻ Actualizar</button></div><div class="chips-x" id="chipsX" role="group" aria-label="Estado"></div><div id="listaX"></div></div>';
+  $('cuerpo').innerHTML = '<div class="pag-x">' + solapasM() + '<div class="barra-x"><input type="search" id="buscarX" placeholder="Buscar por número, carátula o despachante" aria-label="Buscar en la planilla" autocomplete="off" value="' + esc(x.buscar) + '">' +
+    '<select id="juzX" aria-label="Juzgado"></select><button type="button" class="lnk" id="limpiarX" hidden>Quitar filtros</button><span class="der gris chico" id="datosX"></span><button type="button" class="btn mini" id="actX">↻ Actualizar</button></div><div class="chips-x" id="chipsX" role="group" aria-label="Estado"></div><div id="listaX"></div></div>';
   clicsSolapasM(); cabeceraX(); listaX();
   var espera; $('buscarX').oninput = function () { var v = this.value; clearTimeout(espera); espera = setTimeout(function () { x.buscar = v; x.limite = 100; x.abierto = ''; if ($('listaX')) listaX(); }, 150); };
-  $('juzX').onchange = function () { x.juz = this.value; x.limite = 100; listaX(); };
+  $('juzX').onchange = function () { x.cols.juz = this.value ? [this.value] : []; x.limite = 100; listaX(); };
+  $('limpiarX').onclick = function () { x.cols = {}; x.estado = ''; x.buscar = $('buscarX').value = ''; x.limite = 100; cabeceraX(); listaX(); $('buscarX').focus(); };
   $('actX').onclick = function () { $('actX').disabled = true; $('actX').textContent = 'Actualizando…'; pedirX(); };
   $('chipsX').onclick = function (e) { var b = e.target.closest('[data-e]'); if (!b) return; x.estado = b.dataset.e; x.limite = 100; listaX(); $('chipsX').querySelector('[aria-pressed="true"]').focus(); };
   $('listaX').onclick = function (e) {
-    var c = e.target.closest('[data-c]'), t = e.target.closest('tr[data-i]');
-    if (c) { copiarA(c.dataset.c, 'Número copiado'); return; }
-    if (e.target.closest('a')) return;
-    var ed = e.target.closest('[data-ed]'); if (ed) { editarX(datosX.filas.filter(function (f) { return String(f.i) === ed.dataset.ed; })[0], ed); return; }
+    var c = e.target.closest('[data-c]'), t = e.target.closest('tr[data-i]'), col = e.target.closest('[data-col]');
+    if (col) { menuX(col.dataset.col); return; }
+    if (clicComunX(e)) return;
     if (e.target.closest('#masX')) { x.limite += 200; listaX(); return; }
     if (t) { var i = t.dataset.i, foco = !!e.target.closest('.abrir-x'); x.abierto = x.abierto === i ? '' : i; listaX(); if (foco) $('listaX').querySelector('tr[data-i="' + i + '"] .abrir-x').focus({ preventScroll: true }); }
   };
   if (matchMedia('(hover:hover)').matches) $('buscarX').focus();
 }
+/** Copiar, abrir en el PJN y editar funcionan igual en Consulta y en Planilla. */
+function clicComunX(e) {
+  var c = e.target.closest('[data-c]'), ed = e.target.closest('[data-ed]'), v = e.target.closest('[data-vistas]');
+  if (c) copiarA(c.dataset.c, 'Número copiado');
+  else if (ed) editarX(datosX.filas.filter(function (f) { return String(f.i) === ed.dataset.ed; })[0], ed);
+  else if (v) { v.parentNode.classList.add('todas'); v.remove(); }
+  return !!(c || ed || v || e.target.closest('a'));
+}
 function cabeceraX() {
-  if (datosX.juz.indexOf(x.juz) < 0) x.juz = '';
-  $('juzX').innerHTML = '<option value="">Juzgado: todos</option>' + datosX.juz.map(function (j) { return '<option value="' + esc(j) + '"' + (j === x.juz ? ' selected' : '') + '>Jdo. ' + esc(j) + '</option>'; }).join('');
-  $('datosX').textContent = (datosX.todos ? '' : 'Los que despachás vos. ') + 'Datos al ' + dm(datosX.hoy) + ' ' + datosX.hora;
+  $('juzX').innerHTML = '<option value="">Juzgado: todos</option>' + datosX.juz.map(function (j) { return '<option value="' + esc(j) + '">Jdo. ' + esc(j) + '</option>'; }).join('');
+  $('datosX').textContent = 'Datos al ' + dm(datosX.hoy) + ' ' + datosX.hora;
   $('actX').disabled = false; $('actX').textContent = '↻ Actualizar';
 }
+/** Menú de un título: ordenar y, si la columna tiene grupos, tildar cuáles se ven. Sin tildes, todos. */
+function menuX(k) {
+  var b = $('listaX').querySelector('[data-col="' + k + '"]'), c = colX(k), abierto = $('menuX'), n = {}, l = [], r = b.getBoundingClientRect(), d = document.createElement('div');
+  if (abierto) { var era = abierto.dataset.k; cerrarMenuX(); if (era === k) return; }
+  if (c.v) {
+    filtradosX(k).forEach(function (f) { if (!x.estado || f.estado === x.estado) { var v = c.v(f); n[v] = (n[v] || 0) + 1; } });
+    (x.cols[k] || []).forEach(function (v) { n[v] = n[v] || 0; });
+    l = c.l ? c.l.filter(function (v) { return n[v] !== undefined; }) : Object.keys(n).sort(function (p, q) {
+      function peso(v) { return v === NADA_X ? 3 : v === 'Otro texto' ? 2 : v === 'Observado' ? 0 : 1; }
+      var fecha = /^\d{4}-/.test(p) && /^\d{4}-/.test(q);
+      return peso(p) - peso(q) || (fecha ? (p < q ? 1 : -1) : k === 'juz' ? p.replace(/\D/g, '') - q.replace(/\D/g, '') || p.localeCompare(q) : p.localeCompare(q, 'es'));
+    });
+  }
+  var texto = ['car', 'des', 'dst'].indexOf(k) >= 0, num = k === 'juz' || k === 'nro';
+  d.id = 'menuX'; d.dataset.k = k; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Ordenar y filtrar ' + c.t);
+  d.innerHTML = [1, -1].map(function (s) { return '<button type="button" class="ord-x" data-d="' + s + '" aria-pressed="' + (x.orden.k === k && x.orden.d === s) + '">' + (s > 0 ? '↑ ' : '↓ ') + (texto ? (s > 0 ? 'De la A a la Z' : 'De la Z a la A') : num ? (s > 0 ? 'De menor a mayor' : 'De mayor a menor') : s > 0 ? 'Más antiguos primero' : 'Más nuevos primero') + '</button>'; }).join('') +
+    (l.length ? '<div class="op-x">' + l.map(function (v) { return '<label><input type="checkbox" value="' + esc(v) + '"' + ((x.cols[k] || []).indexOf(v) >= 0 ? ' checked' : '') + '><span>' + esc(dichoX(c, v)) + '</span><i>' + n[v].toLocaleString('es-AR') + '</i></label>'; }).join('') + '</div><button type="button" class="lnk" data-todos>Ver todos</button>' : '');
+  document.body.appendChild(d);
+  d.style.left = Math.max(8, Math.min(r.left, innerWidth - d.offsetWidth - 8)) + 'px'; d.style.top = r.bottom + 4 + 'px'; d.style.maxHeight = Math.max(180, innerHeight - r.bottom - 16) + 'px';
+  function poner(l) { if (l.length) x.cols[k] = l; else delete x.cols[k]; x.limite = 100; x.abierto = ''; listaX(); $('cuerpo').scrollTop = 0; }
+  d.onclick = function (e) {
+    var o = e.target.closest('[data-d]'); if (o) { x.orden = { k: k, d: +o.dataset.d }; cerrarMenuX(); listaX(); $('listaX').querySelector('[data-col="' + k + '"]').focus({ preventScroll: true }); }
+    if (e.target.closest('[data-todos]')) { d.querySelectorAll('input').forEach(function (i) { i.checked = false; }); poner([]); }
+  };
+  d.onchange = function () { poner([].map.call(d.querySelectorAll('input:checked'), function (i) { return i.value; })); };
+  (d.querySelector('input:checked') || d.querySelector('input,button')).focus({ preventScroll: true });
+}
+function cerrarMenuX() { if ($('menuX')) $('menuX').remove(); }
+document.addEventListener('pointerdown', function (e) { if ($('menuX') && !e.target.closest('#menuX,[data-col]')) cerrarMenuX(); });
+document.addEventListener('keydown', function (e) { var a = $('menuX'); if (a && e.key === 'Escape') { var k = a.dataset.k, b; cerrarMenuX(); if ($('listaX') && (b = $('listaX').querySelector('[data-col="' + k + '"]'))) b.focus(); } });
+window.addEventListener('hashchange', cerrarMenuX); window.addEventListener('resize', cerrarMenuX);
 function estadoX(f) {
   return f.estado === 'egr' ? '<span class="pill">Egresado ' + dm(f.fPjn) + '</span>' : f.estado === 'mesa' ? '<span class="pill good">Pase a Mesa ' + dm(f.fPase) + '</span>' :
     f.estado === 'obs' ? '<span class="pill warn">Observado' + (f.destino ? ' · ' + esc(f.destino) : '') + '</span>' : f.estado === 'firma' ? '<span class="pill info">A la firma · ' + esc(f.destino) + '</span>' : '<span class="pill ' + (f.fFirma ? 'warn">Sin destino' : 'crit">Sin despachar') + '</span>';
@@ -767,28 +838,106 @@ function linkPJN(f) {
   return '<a class="pjn-x" href="https://scw-beta.pjn.gov.ar/consulta?t=0' + (c ? '&amp;c=' + c : '') + '&amp;n=' + f.p.num + '&amp;a=' + f.p.anio + '" target="_blank" rel="noopener noreferrer" title="Abrir en el PJN" aria-label="Abrir ' + esc(f.nro) + ' en el PJN">' + icono('pjn') + '</a>';
 }
 function listaX() {
-  var va = buscadorX(x.buscar), l = datosX.filas.filter(function (f) { return (!x.juz || f.juz === x.juz) && va(f); }), n = {};
+  var l = filtradosX(), n = {}, c = colX(x.orden.k) || COLS_X[0], hay = COLS_X.filter(function (y) { return (x.cols[y.k] || []).length; });
   l.forEach(function (f) { n[f.estado] = (n[f.estado] || 0) + 1; }); n[''] = l.length;
   $('chipsX').innerHTML = ESTADOS_X.map(function (e) { return '<button type="button" data-e="' + e[0] + '" aria-pressed="' + (e[0] === x.estado) + '">' + e[1] + ' <span>' + (n[e[0]] || 0).toLocaleString('es-AR') + '</span></button>'; }).join('');
+  $('limpiarX').hidden = !hay.length && !x.estado; $('juzX').value = (x.cols.juz || []).length === 1 ? x.cols.juz[0] : '';
   if (x.estado) l = l.filter(function (f) { return f.estado === x.estado; });
+  if (c.k !== 'ing' || x.orden.d > 0) { // las vacías, siempre al final
+    var v = l.map(function (f, i) { var o = c.o(f); return { f: f, o: o === null || o === '' ? null : o, i: i }; });
+    v.sort(function (a, b) { return a.o === b.o ? a.i - b.i : a.o === null ? 1 : b.o === null ? -1 : (a.o < b.o ? -1 : 1) * x.orden.d; }); l = v.map(function (y) { return y.f; });
+  }
   totalX = l.length;
-  if (!l.length) { $('listaX').innerHTML = '<div class="vacio"><b>No hay expedientes con esa búsqueda</b><p>Probá con el número sin el año, o con un apellido.</p></div>'; return; }
-  function fecha(f) { return f ? dm(f) + '/' + f.slice(0, 4) : '–'; }
-  $('listaX').innerHTML = '<div class="caja-x"><table class="reg-x"><thead><tr><th></th><th>Ingreso</th><th>Juz.</th><th>Nro.</th><th>Carátula</th><th>Despacha</th><th>Vence</th><th>Estado</th></tr></thead><tbody>' + l.slice(0, x.limite).map(function (f) {
+  function cel(k, v, clase, f, i) { return '<td class="p-' + k + (clase ? ' ' + clase : '') + '">' + (v || (f && f.textos[i] ? '<span class="txt-x" title="La planilla dice esto en lugar de una fecha">' + esc(f.textos[i]) + '</span>' : '')) + '</td>'; }
+  $('listaX').innerHTML = '<div class="caja-x plan-x"><table class="reg-x"><thead><tr><th class="x-pjn"></th>' + COLS_X.map(function (y) {
+    var on = (x.cols[y.k] || []).length, or = x.orden.k === y.k;
+    return '<th class="p-' + y.k + (on ? ' con' : '') + '"' + (or ? ' aria-sort="' + (x.orden.d > 0 ? 'ascending' : 'descending') + '"' : '') + '><button type="button" data-col="' + y.k + '" title="Ordenar' + (y.v ? ' y filtrar' : '') + '">' + y.t + '<i>' + (or ? (x.orden.d > 0 ? '↑' : '↓') : '') + (on ? '●' : '▾') + '</i></button></th>';
+  }).join('') + '<th class="x-est">Estado</th></tr></thead><tbody>' + l.slice(0, x.limite).map(function (f) {
     var g = datosX.grupos[f.clave], ab = x.abierto === String(f.i);
-    return '<tr data-i="' + f.i + '"' + (ab ? ' class="ab"' : '') + '><td class="x-pjn">' + linkPJN(f) + '</td><td class="x-ing">' + fecha(f.fIng) + '</td><td class="x-juz">' + esc(f.juz) + '</td><td class="x-nro"><button type="button" class="abrir-x" aria-expanded="' + ab + '" title="Ver el recorrido">' + (esc(f.nro) || 'sin número') + '</button>' +
-      (f.nro ? '<button type="button" class="copiar-x" data-c="' + esc(f.nro.replace(/\s+/g, '')) + '" title="Copiar el número" aria-label="Copiar ' + esc(f.nro) + '">' + icono('copiar') + '</button>' : '') + '</td><td class="x-car">' + esc(f.car) + (g.length > 1 ? ' <span class="pill veces">' + g.length + ' ingresos</span>' : '') + '</td><td class="x-des">' + esc(f.desp) + '</td>' +
-      '<td class="x-ven' + (f.vencido ? ' mal' : '') + '">' + fecha(f.fVence) + '</td><td class="x-est">' + estadoX(f) + '</td></tr>' +
-      (ab ? '<tr class="rec-x"><td colspan="8"><div class="rec"><b>' + (g.length > 1 ? 'Los ' + g.length + ' ingresos de ' + esc(f.nro) : 'Recorrido de ' + esc(f.nro)) + '</b><table><thead><tr><th>Ingreso</th><th>Juz.</th><th>Despacha</th><th>Vence</th><th>A firmar</th><th>Destino</th><th>Pase a Mesa</th><th>PJN</th><th>Estado</th>' + (datosX.editar ? '<th></th>' : '') + '</tr></thead><tbody>' + g.map(function (y) {
-        function c(t, v) { return '<td data-t="' + t + '">' + (v || '–') + '</td>'; }
-        return '<tr' + (y === f && g.length > 1 ? ' class="este"' : '') + '>' + c('Ingreso', fecha(y.fIng)) + c('Juz.', esc(y.juz)) + c('Despacha', esc(y.desp)) + c('Vence', fecha(y.fVence)) + c('A firmar', fecha(y.fFirma)) + c('Destino', esc(y.destino)) + c('Pase a Mesa', y.pase === -1 ? 'Observado' : y.pase === -2 ? 'Sí, sin fecha' : fecha(y.fPase)) + c('PJN', fecha(y.fPjn)) + '<td class="rec-est">' + estadoX(y) + '</td>' + (datosX.editar ? '<td class="rec-ed"><button type="button" class="btn mini" data-ed="' + y.i + '" aria-label="Editar el ingreso del ' + fecha(y.fIng) + '">' + icono('lapiz') + 'Editar</button></td>' : '') + '</tr>';
-      }).join('') + '</tbody></table></div></td></tr>' : '');
-  }).join('') + '</tbody></table></div>' + (l.length > x.limite ? '<button type="button" class="btn" id="masX">Mostrar más (' + (l.length - x.limite).toLocaleString('es-AR') + ' restantes)</button>' : '');
+    return '<tr data-i="' + f.i + '"' + (ab ? ' class="ab"' : '') + '><td class="x-pjn">' + linkPJN(f) + '</td>' + cel('ing', fechaX(f.fIng)) + cel('juz x-juz', esc(f.juz)) + '<td class="p-nro x-nro"><button type="button" class="abrir-x" aria-expanded="' + ab + '" title="Ver el recorrido">' + (esc(f.nro) || 'sin número') + '</button>' +
+      (f.nro ? '<button type="button" class="copiar-x" data-c="' + esc(f.nro.replace(/\s+/g, '')) + '" title="Copiar el número" aria-label="Copiar ' + esc(f.nro) + '">' + icono('copiar') + '</button>' : '') + '</td><td class="p-car x-car" title="' + esc(f.car) + '">' + esc(f.car) + (g.length > 1 ? ' <span class="pill veces">' + g.length + ' ingresos</span>' : '') + '</td>' +
+      cel('des x-des', esc(f.desp)) + cel('ven x-ven', fechaX(f.fVence), f.vencido ? 'mal' : f.porVencer ? 'cerca' : '', f, 5) + cel('fir', fechaX(f.fFirma), '', f, 6) + cel('dst', esc(f.destino)) + cel('pas', f.pase === -1 ? 'Observado' : fechaX(f.fPase), f.pase === -1 && f.pjn === null ? 'obs' : '', f, 8) + cel('pjn', fechaX(f.fPjn), f.pjn !== null ? 'bien' : '', f, 9) + '<td class="x-est">' + estadoX(f) + '</td></tr>' +
+      (ab ? '<tr class="rec-x"><td class="x-pjn"></td><td colspan="10">' + recorridosX(f) + '</td></tr>' : '');
+  }).join('') + (l.length ? '' : '<tr class="nada-x"><td class="x-pjn"></td><td colspan="10"><div class="vacio"><b>No hay expedientes con esa búsqueda</b><p>Probá con el número sin el año, con un apellido, o quitá los filtros.</p></div></td></tr>') + '</tbody></table></div>' + (l.length > x.limite ? '<button type="button" class="btn" id="masX">Mostrar más (' + (l.length - x.limite).toLocaleString('es-AR') + ' restantes)</button>' : '');
+}
+/* ----- Recorrido: los cuatro pasos de cada ingreso, con quién y cuánto tardó. La planilla guarda solo la última fecha de cada paso. ----- */
+function dias(n) { return n === 1 ? '1 día' : n + ' días'; }
+function haceX(n) { n = datosX.nHoy - n; return n === 0 ? 'hoy' : n === 1 ? 'ayer' : 'hace ' + n + ' días'; }
+function cortaX(f) { return dm(f) + (f.slice(0, 4) === datosX.hoy.slice(0, 4) ? '' : '/' + f.slice(0, 4)); }
+function pasosX(f) {
+  var fin = f.pjn !== null, obs = f.estado === 'obs', paso = f.pase !== null && f.pase !== -1, l = [], previo = f.ing;
+  function tardo(n) { if (n === null) return ''; var d = n - previo; previo = n; return d < 0 ? '' : d === 0 ? 'el mismo día' : dias(d) + ' después'; }
+  l.push({ t: 'Ingresó', f: cortaX(f.fIng), s: f.desp ? 'Despacha ' + f.desp : 'Sin despachante', e: 'hecho' });
+  l.push(f.firma !== null ? { t: 'A la firma', f: cortaX(f.fFirma), s: [f.destino || (fin ? '' : 'Falta el destino'), tardo(f.firma)].filter(Boolean).join(' · '), e: 'hecho' } : { t: 'A la firma', f: f.textos[6] || '', s: fin || paso ? 'Sin fecha' : '', e: fin || paso ? 'salto' : 'falta' });
+  l.push(obs ? { t: 'Observado', f: '', s: 'Volvió a ' + (f.desp || 'despacho') + ' para corregir', e: 'obs' } : paso ? { t: 'Firmado', f: f.fPase ? cortaX(f.fPase) : f.textos[8] || '', s: f.pase >= 0 ? tardo(f.pase) : 'Sin fecha', e: 'hecho' } : { t: 'Firmado', f: '', s: fin ? 'Sin fecha' : '', e: fin ? 'salto' : 'falta' });
+  l.push(fin ? { t: 'PJN', f: cortaX(f.fPjn), s: tardo(f.pjn), e: 'hecho' } : { t: 'PJN', f: f.textos[9] || '', s: '', e: 'falta' });
+  if (!fin && !obs) { // dónde está ahora: el último paso cumplido
+    var n = paso ? 2 : f.firma !== null ? 1 : 0, desde = [f.ing, f.firma, f.pase >= 0 ? f.pase : null][n]; l[n].e = 'aca'; if (desde !== null && desde <= datosX.nHoy) l[n].h = haceX(desde);
+  }
+  return '<ol class="pasos-x">' + l.map(function (p) { return '<li class="' + p.e + '"><b>' + p.t + (p.f ? ' <span>' + esc(p.f) + '</span>' : '') + '</b>' + (p.s ? '<small>' + esc(p.s) + '</small>' : '') + (p.h ? '<small class="h">' + p.h + '</small>' : '') + '</li>'; }).join('') + '</ol>';
+}
+/** Todas las vistas del expediente, la más nueva arriba. Con más de tres, las anteriores se piden. */
+function recorridosX(f, sinEditar) {
+  var g = datosX.grupos[f.clave], corte = Math.max(3, g.indexOf(f) + 1);
+  return '<div class="rec">' + (g.length > 1 ? '<b class="rec-t">' + g.length + ' ingresos de ' + esc(f.nro) + '</b>' : '') + g.map(function (y, i) {
+    return '<div class="vista-x' + (y === f && g.length > 1 && !sinEditar ? ' este' : '') + (i >= corte ? ' mas' : '') + '">' + (g.length > 1 || !sinEditar ? '<div class="vista-c"><span class="rec-est">' + estadoX(y) + '</span><span class="gris">Jdo. ' + esc(y.juz) + (y.fVence && y.pjn === null ? ' · Vence ' + cortaX(y.fVence) : '') + '</span>' +
+      (datosX.editar && !sinEditar ? '<button type="button" class="btn mini rec-ed" data-ed="' + y.i + '" aria-label="Editar el ingreso del ' + fechaX(y.fIng) + '">' + icono('lapiz') + 'Editar</button>' : '') + '</div>' : '') + pasosX(y) + '</div>';
+  }).join('') + (g.length > corte ? '<button type="button" class="lnk" data-vistas>Ver los ' + (g.length - corte) + ' anteriores</button>' : '') + '</div>';
+}
+/* ----- Consulta: alguien llama o viene a preguntar por un expediente. Se escribe el número o el apellido y se lee la respuesta. ----- */
+var TOPE_C = 30;
+function deX(d) { return /^dra\.?$/i.test(d) ? 'la Dra.' : d; }
+/** Dónde está un ingreso, en palabras. */
+function fraseX(f) {
+  var q = f.desp || 'el despachante', plazo = f.pjn !== null || f.vence === null ? '' : f.vencido ? ' Venció el ' + cortaX(f.fVence) + '.' : f.vence === datosX.nHoy ? ' Vence hoy.' : ' Vence el ' + cortaX(f.fVence) + '.';
+  if (f.estado === 'egr') return 'Salió al PJN el ' + cortaX(f.fPjn) + '.';
+  if (f.estado === 'mesa') return 'Ya está firmado' + (f.fPase ? ' desde el ' + cortaX(f.fPase) : '') + ' y falta subirlo al PJN.' + (f.desp ? ' Lo despachó ' + f.desp + '.' : '') + plazo;
+  if (f.estado === 'obs') return 'Lo tiene ' + q + ' para corregir' + (f.destino ? ': lo observó ' + deX(f.destino) : '') + '.' + plazo;
+  if (f.estado === 'firma') return 'Está a la firma de ' + deX(f.destino) + ' desde el ' + cortaX(f.fFirma) + ' (' + haceX(f.firma) + ').' + (f.desp ? ' Lo despachó ' + f.desp + '.' : '') + plazo;
+  return (f.desp ? 'Lo tiene ' + f.desp + (f.fFirma ? ': falta indicar quién lo firma.' : ' para despachar.') : 'Todavía no tiene despachante.') + plazo;
+}
+/** La respuesta por el expediente entero: lo que sigue pendiente o, si no queda nada, lo último que salió. */
+function respuestaX(g) {
+  var p = g.filter(function (f) { return f.pjn === null; });
+  if (!p.length) return 'No tiene nada pendiente. Ingresó el ' + cortaX(g[0].fIng) + '. ' + fraseX(g[0]);
+  if (p.length === 1) return 'Ingresó el ' + cortaX(p[0].fIng) + '. ' + fraseX(p[0]);
+  return 'Tiene ' + p.length + ' vistas pendientes. La última ingresó el ' + cortaX(p[0].fIng) + '. ' + fraseX(p[0]);
+}
+function dibujarC() {
+  $('cuerpo').innerHTML = '<div class="pag-x pag-c">' + solapasM() + '<div class="busca-c"><input type="search" id="buscarC" placeholder="Número o apellido" aria-label="Buscar un expediente por número o apellido" autocomplete="off" value="' + esc(x.buscarC) + '"></div><div id="listaC" aria-live="polite"></div><p class="gris chico" id="datosC"></p></div>';
+  clicsSolapasM(); cabeceraC(); listaC();
+  var espera; $('buscarC').oninput = function () { var v = this.value; clearTimeout(espera); espera = setTimeout(function () { x.buscarC = v; x.abiertoC = ''; if ($('listaC')) listaC(); }, 150); };
+  $('listaC').onclick = function (e) {
+    if (clicComunX(e)) return;
+    var b = e.target.closest('[data-g]'); if (b) { x.abiertoC = b.dataset.g; listaC(); $('cuerpo').scrollTop = 0; $('listaC').querySelector('h2').focus(); }
+    if (e.target.closest('#volverC')) { var k = x.abiertoC, r; x.abiertoC = ''; listaC(); if (r = [].filter.call($('listaC').querySelectorAll('[data-g]'), function (y) { return y.dataset.g === k; })[0]) r.focus(); }
+  };
+  if (matchMedia('(hover:hover)').matches) { $('buscarC').focus(); $('buscarC').select(); }
+}
+function cabeceraC() { $('datosC').textContent = datosX ? 'Busca en todos los expedientes de la Defensoría. Datos al ' + dm(datosX.hoy) + ' ' + datosX.hora + '.' : ''; }
+function listaC() {
+  var q = x.buscarC.trim(), z = $('listaC'), solo = /^0*(\d+)$/.exec(q), g = [], ya = {};
+  if (q.replace(/[^0-9a-zñáéíóúü]/gi, '').length < 2) { z.innerHTML = '<p class="guia-c gris">Escribí el número (1234/2026, o solo 1234) o el apellido, y te digo dónde está.</p>'; return; }
+  if (!datosX) { z.innerHTML = '<p class="guia-c gris">Buscando…</p>'; return; }
+  datosX.filas.filter(buscadorX(q, 'quien')).forEach(function (f) { if (!ya[f.clave]) { ya[f.clave] = 1; g.push(datosX.grupos[f.clave]); } });
+  if (solo) g = g.filter(function (y) { return y[0].p && y[0].p.num === solo[1]; }).concat(g.filter(function (y) { return !y[0].p || y[0].p.num !== solo[1]; })); // primero el número exacto
+  var a = g.length === 1 ? g[0] : g.filter(function (y) { return y[0].clave === x.abiertoC; })[0];
+  if (!g.length) { z.innerHTML = '<div class="vacio"><b>No encontré ese expediente</b><p>Probá con el número sin el año, o con otro apellido de la carátula. Si ingresó hoy, puede no estar cargado todavía.</p></div>'; return; }
+  if (a) {
+    var f = a[0];
+    z.innerHTML = (g.length > 1 ? '<button type="button" class="lnk" id="volverC">← Volver a los ' + g.length + ' resultados</button>' : '') + '<article class="ficha-c"><header><h2 tabindex="-1">' + (esc(f.nro) || 'Sin número') + (f.nro ? '<button type="button" class="copiar-x" data-c="' + esc(f.nro.replace(/\s+/g, '')) + '" title="Copiar el número" aria-label="Copiar ' + esc(f.nro) + '">' + icono('copiar') + '</button>' : '') + '</h2><span class="gris">Juzgado ' + esc(f.juz) + '</span>' +
+      linkPJN(f).replace('class="pjn-x"', 'class="btn pjn-c"').replace('</a>', 'Abrir en el PJN</a>') + '</header><p class="car-c">' + esc(f.car) + '</p><p class="resp-c">' + esc(respuestaX(a)) + '</p>' + recorridosX(f, true) + '</article>';
+    return;
+  }
+  z.innerHTML = '<p class="gris cuenta-c">' + g.length.toLocaleString('es-AR') + ' expedientes' + (g.length > TOPE_C ? '. Van los primeros ' + TOPE_C + ': agregá otro apellido o el número.' : '. Tocá el que buscás.') + '</p><div class="res-c">' + g.slice(0, TOPE_C).map(function (y) {
+    var f = y[0], p = y.filter(function (v) { return v.pjn === null; })[0] || f;
+    return '<button type="button" data-g="' + esc(f.clave) + '"><b>' + (esc(f.nro) || 'Sin número') + '</b><span class="gris">Jdo. ' + esc(f.juz) + '</span><span class="c">' + esc(f.car) + '</span>' + estadoX(p) + '</button>';
+  }).join('') + '</div>';
 }
 /* ===== Para subir: los firmados sin fecha en PJN, primero los que vencen antes. "Subido" pone la fecha del día. Es la misma lista que cada despachante tiene en Despacho. ===== */
 var subiendo = false;
 function grupoS(ver) {
-  var todos = nivelSubir() === 'Ver y editar'; // si no, solo lo propio
+  var todos = nivelSubir() === 'Ver y editar' && datosX.todos; // si no, solo lo propio
   return datosX.filas.filter(function (f) { return !todos && !f.subir && !f.desubir ? false : ver === 'subir' ? f.estado === 'mesa' : f.fPjn === datosX.hoy; }).sort(function (a, b) { return (a.vence === null ? 1e9 : a.vence) - (b.vence === null ? 1e9 : b.vence) || a.ing - b.ing || a.i - b.i; });
 }
 /** La lista a la vista manda sobre lo último que se leyó para la alerta. */
@@ -838,7 +987,7 @@ function marcarS(f, des) {
     if (des) avisar(f.nro + ' volvió a Para subir.'); else avisarCon(f.nro + ' subido. PJN: ' + dm(r.hoy) + '.', 'Deshacer', function () { marcarS(f, true); });
   }).catch(function (e) { subiendo = false; if (e.reingresar) return; avisar(e.message); if ($('listaS')) listaS(); if (e.conflicto) pedirX(true); });
 }
-/* Botón flotante de Expedientes: baja al final del listado y, estando abajo, vuelve arriba. Igual que en Despacho y en Firma y visado. */
+/* Botón flotante de Planilla: baja al final del listado y, estando abajo, vuelve arriba. Igual que en Despacho y en Firma y visado. */
 var TOPE_X = 1000; // con más que esto no se dibuja todo de una vez: baja hasta "Mostrar más"
 (function () {
   var b = document.createElement('button'), m = $('cuerpo'); b.type = 'button'; b.id = 'alFinalX'; b.className = 'al-final'; b.hidden = true;
