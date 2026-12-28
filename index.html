@@ -835,19 +835,20 @@ function vResumen(R,P){
      kpi('Observados',nf(s.obs),'devueltos por el revisor','warn','pendientes:Observado')+
      kpi('Pase a mesa',nf(s.mesa),'falta egreso PJN','', 'pendientes:Pase a mesa')+
      '</div>';
-  h+='<div class="seccion">Movimiento del período <span>· '+esc(P.t)+' · '+dias.length+' día'+(dias.length===1?'':'s')+' hábil'+(dias.length===1?'':'es')+' con actividad</span></div>';
+  h+='<div class="grid g3">'+tarjetaAtraso(R);
+  // antigüedad vencidos
+  var buckets=[['Vence hoy o mañana',function(r){return !r.venc && r.vence!=null && r.vence-HOY<=1;},'var(--warn)'],['1 a 5 días',function(r){return r.venc&&r.atraso<=5;},'var(--crit)'],['6 a 15 días',function(r){return r.venc&&r.atraso>5&&r.atraso<=15;},'var(--crit)'],['16 a 30 días',function(r){return r.venc&&r.atraso>15&&r.atraso<=30;},'var(--crit)'],['Más de 30 días',function(r){return r.venc&&r.atraso>30;},'var(--crit)']];
+  var pend=R.filter(function(r){return r.pend;});
+  var items=buckets.map(function(b){ return {k:b[0],v:pend.filter(b[1]).length,c:b[2]}; });
+  h+='<div class="card"><h3>Atraso de los pendientes</h3><div class="nota">Días corridos desde el vencimiento.</div>'+slot(barras,{items:items,unidad:'expedientes'})+'</div></div>';
+  h+='<div class="seccion" style="margin-top:18px">Movimiento del período <span>· '+esc(P.t)+' · '+dias.length+' día'+(dias.length===1?'':'s')+' hábil'+(dias.length===1?'':'es')+' con actividad</span></div>';
   h+='<div class="kpis">'+
      kpi('Ingresos',nf(ing),dias.length>1?nf(Math.round(ing/dias.length))+' por día':'', '', 'ingresos')+
      kpi('Despachados',nf(des),'pasados a la firma','', 'despacho')+
      kpi('Firmados',nf(fir),'pase a mesa','gold','firma')+
      kpi('Egresos PJN',nf(egr),ing?('balance '+(egr-ing>=0?'+':'')+nf(egr-ing)):'', egr>=ing?'good':'','egresos')+
      '</div>';
-  h+='<div class="grid g3">'+tarjetaPeriodo(R,P,'Ingresos y egresos por período');
-  // antigüedad vencidos
-  var buckets=[['Vence hoy o mañana',function(r){return !r.venc && r.vence!=null && r.vence-HOY<=1;},'var(--warn)'],['1 a 5 días',function(r){return r.venc&&r.atraso<=5;},'var(--crit)'],['6 a 15 días',function(r){return r.venc&&r.atraso>5&&r.atraso<=15;},'var(--crit)'],['16 a 30 días',function(r){return r.venc&&r.atraso>15&&r.atraso<=30;},'var(--crit)'],['Más de 30 días',function(r){return r.venc&&r.atraso>30;},'var(--crit)']];
-  var pend=R.filter(function(r){return r.pend;});
-  var items=buckets.map(function(b){ return {k:b[0],v:pend.filter(b[1]).length,c:b[2]}; });
-  h+='<div class="card"><h3>Atraso de los pendientes</h3><div class="nota">Días corridos desde el vencimiento.</div>'+slot(barras,{items:items,unidad:'expedientes'})+'</div></div>';
+  h+=tarjetaPeriodo(R,P,'Ingresos y egresos por período');
   // Por revisor: lo que ya espera su firma o visado y, aparte, lo que probablemente le llegue de su equipo. Sin destino no es de ningún revisor.
   // Lo que está sin despachar se reparte entre quien le firma lo de fondo y quien le visa el mero trámite, en la proporción en que cada despachante viene enviando.
   var porRev={}, sinDest=0, sinDestV=0, parte=partesFondo(), usa={}, eSin={}, eVl={};
@@ -1038,6 +1039,22 @@ function vEgresos(R,P){
   var uno=P.a>=P.b, ep=ingresosPorPeriodo(R,uno?{a:Math.max(MIN,P.b-6),b:P.b}:P);
   h+=tarjetaPeriodo(R,P,'Egresos por período');
   return h+produccionDespacho(R,P)+rendimientoDespacho(R,P)+produccionFirma(R,P)+rendimientoFirma(R,P)+tramos(R,ep,uno)+tarjetaArmar(R,P,'e');
+}
+/** Pendientes y vencidos al terminar un día. Los de hoy son los mismos de las tarjetas; una salida con fecha futura es un error de carga y no cuenta. */
+function stockAl(R,d){
+  var o={d:d,p:0,v:0};
+  R.forEach(function(r){ if(d>=HOY?!r.pend:r.ing>d||(r.pjn!=null&&(r.pjn<=d||r.pjn>HOY))) return; o.p++; if(r.vence!=null&&r.vence<d) o.v++; });
+  return o;
+}
+/** ¿Nos estamos atrasando?: pendientes y vencidos cada domingo, y hoy. No depende del período. */
+function tarjetaAtraso(R){
+  var L=[], d, m=Math.min(MIN,HOY); for(d=lunesDe(m)+6;d<HOY;d+=7) L.push(stockAl(R,d)); L.push(stockAl(R,HOY));
+  var hoy=L[L.length-1], frase='';
+  if(HOY-28>=m+14){ var a=stockAl(R,HOY-28), dif=hoy.p-a.p, igual=Math.abs(dif)<=a.p*.05;
+    if(a.p||hoy.p) frase='<b>'+(igual?'Estamos parejos':dif>0?'Nos estamos atrasando':'Nos estamos poniendo al día')+':</b> hace cuatro semanas había '+nf(a.p)+' pendientes y '+nf(a.v)+' vencidos; ahora hay '+nf(hoy.p)+' y '+nf(hoy.v)+'. '; }
+  return '<div class="card"><h3>¿Nos estamos atrasando?</h3><div class="nota">'+frase+'Al cierre de cada domingo. Las primeras semanas dan más bajo de lo real, porque la planilla empieza el '+fmt(m)+'.</div>'+
+    '<div class="leyenda"><span><i class="raya" style="background:var(--s1)"></i>Pendientes</span><span><i class="raya" style="background:var(--crit)"></i>Vencidos</span></div>'+
+    slot(lineas,{dias:L.map(function(o){return o.d;}),series:[{n:'Pendientes',c:'var(--s1)',v:L.map(function(o){return o.p;})},{n:'Vencidos',c:'var(--crit)',v:L.map(function(o){return o.v;})}]})+'</div>';
 }
 /** Barras de egresos y línea de ingresos, por día, semana o mes: en Resumen y en Egresos. */
 function tarjetaPeriodo(R,P,titulo){
@@ -1643,26 +1660,26 @@ function ejeY(W,H,ml,mb,mt,mx){
   return s;
 }
 
+/** Líneas en el tiempo: cada punto va en su fecha, con el número escrito en el más alto y en el último. */
 function lineas(el,a){
   if(!a.dias.length){ el.innerHTML='<div class="vacio">Sin datos.</div>'; return; }
-  var W=el.clientWidth||600,H=240,ml=34,mb=34,mt=10,n=a.dias.length;
-  var mx=nice(Math.max.apply(null,[1].concat.apply([],a.series.map(function(s){return s.v;}))));
-  var step=n>1?(W-ml-16)/(n-1):0;
-  function X(i){ return ml+8+i*step; } function Y(v){ return H-mb-(v/mx)*(H-mb-mt); }
-  var s='<svg viewBox="0 0 '+W+' '+H+'" height="'+H+'">'+ejeY(W,H,ml,mb,mt,mx);
-  var cada=Math.max(1,Math.ceil(n/Math.max(2,Math.floor((W-ml)/46))));
-  a.dias.forEach(function(d,i){ if(i%cada===0) s+='<text class="ax" x="'+X(i)+'" y="'+(H-mb+16)+'" text-anchor="middle">'+fmtc(d)+'</text>'; });
+  var W=el.clientWidth||600,H=240,ml=40,mb=30,mt=20,n=a.dias.length,d0=a.dias[0],largo=a.dias[n-1]-d0;
+  var mx=nice(Math.max.apply(null,[].concat.apply([4],a.series.map(function(s){return s.v;}))));
+  function X(i){ return ml+12+(largo?(a.dias[i]-d0)/largo*(W-ml-30):0); } function Y(v){ return H-mb-(v/mx)*(H-mb-mt); }
+  var s='<svg viewBox="0 0 '+W+' '+H+'" height="'+H+'" role="img" aria-label="'+esc(a.dias.map(function(d,i){ return fmtc(d)+': '+a.series.map(function(q){ return nf(q.v[i])+' '+q.n.toLowerCase(); }).join(' y '); }).join('. '))+'">'+ejeY(W,H,ml,mb,mt,mx);
+  var sig=1e9; a.dias.map(function(d,i){ return i; }).reverse().forEach(function(i){ var d=a.dias[i]; if(sig-X(i)<46) return; sig=X(i); s+='<text class="ax" x="'+X(i)+'" y="'+(H-mb+16)+'" text-anchor="middle">'+fmtc(d)+'</text>'; });
   a.series.forEach(function(se){
     s+='<path fill="none" stroke="'+se.c+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="'+se.v.map(function(v,i){return (i?'L':'M')+X(i)+','+Y(v);}).join(' ')+'"></path>';
-    if(n<=20) se.v.forEach(function(v,i){ s+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="3.5" fill="'+se.c+'" stroke="var(--card)" stroke-width="2"></circle>'; });
+    if(n<=30) se.v.forEach(function(v,i){ s+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="3.5" fill="'+se.c+'" stroke="var(--card)" stroke-width="2"></circle>'; });
   });
+  a.series.forEach(function(se,j){ var u=n-1, m=se.v.indexOf(Math.max.apply(null,se.v)); (X(u)-X(m)<50?[u]:[m,u]).forEach(function(i){ s+='<text class="lbl sobre" pointer-events="none" style="font-weight:700" x="'+(i===u?Math.min(X(i),W-14):Math.max(X(i),ml+14))+'" y="'+(j&&Y(se.v[i])<H-mb-24?Y(se.v[i])+18:Y(se.v[i])-9)+'" text-anchor="middle">'+nf(se.v[i])+'</text>'; }); });
   s+='<line id="cruz" class="ax-l" x1="0" x2="0" y1="'+mt+'" y2="'+(H-mb)+'" style="stroke:var(--ink3);display:none"></line>';
   s+='<rect class="hit" x="'+ml+'" y="0" width="'+(W-ml)+'" height="'+(H-mb)+'"></rect></svg>';
   el.innerHTML=s;
   var svg=el.querySelector('svg'), hit=svg.querySelector('rect.hit:last-of-type'), cruz=svg.querySelector('#cruz');
   hit.addEventListener('mousemove',function(e){
     var r=svg.getBoundingClientRect(), x=(e.clientX-r.left)*W/r.width;
-    var i=Math.max(0,Math.min(n-1,Math.round((x-ml-8)/(step||1))));
+    var i=0; a.dias.forEach(function(d,j){ if(Math.abs(X(j)-x)<Math.abs(X(i)-x)) i=j; });
     cruz.setAttribute('x1',X(i)); cruz.setAttribute('x2',X(i)); cruz.style.display='';
     tip(e,DIAS[dow(a.dias[i])]+' '+fmt(a.dias[i])+a.series.map(function(se){return '<br>'+se.n+': <b>'+nf(se.v[i])+'</b>';}).join(''));
   });
