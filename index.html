@@ -1380,8 +1380,8 @@ function enviarA(is,a){
     l.forEach(function(q,n){
       var y=rs[n], i=q.i, f=D.filas[i]; if(!y||y.error){ mal.push(y&&y.error||'No se pudo guardar.'); return; }
       bien.push(i);
-      if(a){ if(f[5]==null||q.r.obs) f[5]=deIso(y.hoy); if(q.r.obs) f[7]=null; f[6]=destino(y.destino); delete D.enviar[i]; D.retirar[i]=[y.fila,y.clave,y.deshacer]; if(y.firmar) D.firmar[i]=[y.fila,y.clave]; }
-      else { if(y.obs){ var m=/^(\d+)\D(\d+)\D(\d+)/.exec(y.fecha||''); f[5]=m?deIso((m[3].length<3?+m[3]+2000:m[3])+'-'+m[2]+'-'+m[1]):null; f[7]=-1; } else if(!y.fecha) f[5]=null; f[6]=destino(y.destino); delete D.retirar[i]; delete D.firmar[i]; D.enviar[i]=[y.fila,y.clave]; }
+      if(a){ if(f[5]==null||q.r.obs) f[5]=deIso(y.hoy); if(q.r.obs) f[7]=null; f[6]=destino(y.destino); delete D.enviar[i]; D.retirar[i]=[y.fila,y.clave,y.deshacer]; apartar('deshacer',i); if(y.firmar) D.firmar[i]=[y.fila,y.clave]; }
+      else { if(y.obs){ var m=/^(\d+)\D(\d+)\D(\d+)/.exec(y.fecha||''); f[5]=m?deIso((m[3].length<3?+m[3]+2000:m[3])+'-'+m[2]+'-'+m[1]):null; f[7]=-1; } else if(!y.fecha) f[5]=null; f[6]=destino(y.destino); delete D.retirar[i]; delete D.firmar[i]; D.enviar[i]=[y.fila,y.clave]; reponer('deshacer',i); }
     });
     var leido=D._leido; iniciar(D,true); D._leido=leido;
     var k=bien.length, v=k>1;
@@ -1420,6 +1420,9 @@ function pedirFirma(i,m){
   d.showModal(); d.querySelector('.si').focus();
 }
 /** is: posiciones en F de lo que se marca o se deshace. */
+/** Al marcar en una sección, lo que se podía deshacer en la otra deja de valer: "de" es 'retirar' o 'deshacer'. Se guarda por si se deshace la marca. */
+function apartar(de,i){ var g=D.aparte=D.aparte||{}; if(D[de]&&D[de][i]){ g[de+i]=D[de][i]; delete D[de][i]; } else delete g[de+i]; }
+function reponer(de,i){ var g=D.aparte||{}; if(g[de+i]){ D[de]=D[de]||{}; D[de][i]=g[de+i]; delete g[de+i]; } }
 function marcarFirma(is,m){
   var des=m==='des', de=(des?D.deshacer:D.firmar)||{}, l=is.filter(function(i){ return F[i]&&de[i]; }).map(function(i){ return {i:i,r:F[i],x:de[i]}; }); if(!l.length||FIRMANDO) return; FIRMANDO=true;
   l.forEach(function(q){ guardandoFila(document.querySelectorAll('[data-firmar="'+q.i+'"][data-marca="'+m+'"]')); });
@@ -1431,8 +1434,10 @@ function marcarFirma(is,m){
     l.forEach(function(q,n){
       var y=rs[n], i=q.i; if(!y||y.error){ mal.push(y&&y.error||'No se pudo guardar.'); return; }
       bien.push(i);
-      if(des){ D.filas[i][7]=null; delete D.deshacer[i]; D.firmar[i]=[y.fila,y.clave]; if(D.subir) delete D.subir[i]; }
-      else { D.filas[i][7]=m==='observado'?-1:deIso(y.hoy); delete D.firmar[i]; D.deshacer[i]=[y.fila,y.clave,y.deshacer]; if(y.subir&&D.subir&&q.r.desp===D.nick&&D.sube) D.subir[i]=[y.fila,y.clave]; }
+      if(des){ D.filas[i][7]=null; delete D.deshacer[i]; D.firmar[i]=[y.fila,y.clave]; ['subir','enviar','dictamen'].forEach(function(k){ if(D[k]) delete D[k][i]; }); reponer('retirar',i); }
+      else { D.filas[i][7]=m==='observado'?-1:deIso(y.hoy); delete D.firmar[i]; D.deshacer[i]=[y.fila,y.clave,y.deshacer]; apartar('retirar',i);
+        if(m==='observado'&&(D.enviarA||[]).length){ var k=D.nick&&q.r.desp===D.nick?'enviar':D.todo?'dictamen':''; if(k){ D[k]=D[k]||{}; D[k][i]=[y.fila,y.clave]; } } // vuelve al despachante
+        if(y.subir&&D.subir&&q.r.desp===D.nick&&D.sube) D.subir[i]=[y.fila,y.clave]; }
     });
     var leido=D._leido; iniciar(D,true); D._leido=leido;
     var k=bien.length, v=k>1, t=!k?'':des?(v?': '+k+' vistas volvieron a la firma.':' volvió a la firma.'):m==='observado'?(v?': '+k+' vistas observadas. Vuelven al despachante.':' observado. Vuelve al despachante.'):(v?': '+k+' vistas firmadas':' firmado')+'. Pase a Mesa: '+fmt(deIso(rs.filter(function(y){ return y&&y.hoy; })[0].hoy))+'.';
