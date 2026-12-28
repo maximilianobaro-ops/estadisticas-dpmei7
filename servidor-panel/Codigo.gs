@@ -78,6 +78,7 @@ var ACCIONES = {
   guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
   borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); },
   despacho: function (ctx, b) { return verDespacho_(ctx, b); },
+  caratulas: function (ctx) { return caratulasEgresados_(ctx); },
   avisosDespacho: function (ctx) { return avisosDespacho_(ctx); },
   firmar: function (ctx, b) { return conCandado_(function () { return marcarFirmado_(ctx, b); }); },
   enviar: function (ctx, b) { return conCandado_(function () { return pasarAFirmar_(ctx, b); }); },
@@ -632,6 +633,15 @@ function verDespacho_(ctx, b) {
     nick: ctx.persona['Nick Despacho'] || '', despachantes: despachantes, destinos: destinos, objetos: OBJETOS.map(function (o) { return o[0]; }), filas: filas, caratulas: caratulas, firmar: firmar, deshacer: deshacer,
     revisores: revisores_(ctx.padron), ausencias: ausencias_(ctx, todo), nicks: nicks_(ctx.padron), enviar: enviar, dictamen: dictamen, retirar: retirar, subir: subir, desubir: desubir, notas: notas, sube: sube, enviarA: envia ? destinosPosibles_(id) : []
   };
+}
+
+/** Para "Despachados": { número: carátula } de lo que ya salió al PJN. Va aparte, y solo si se abre esa lista, porque son miles; las de lo pendiente ya van con los datos. */
+function caratulasEgresados_(ctx) {
+  exigir_(ctx, 'Despacho', 'Lo propio');
+  var id = ingresosId_(), nick = ctx.persona['Nick Despacho'], r = {};
+  var todo = ctx.perfil.secciones.some(function (s) { return s.seccion === 'Despacho' && NIVELES.indexOf(s.nivel) >= NIVELES.indexOf('Ver todo'); });
+  leerIngresos_(id, 'B2:K').forEach(function (f) { if (texto_(f[9]) && (todo || nick && texto_(f[4]) === nick)) r[texto_(f[2])] = texto_(f[3]).slice(0, 140); });
+  return { caratulas: r };
 }
 
 /** { nombre en "Destino": nombre en "Despacha" } de quienes figuran distinto en cada columna. */

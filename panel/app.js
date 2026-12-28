@@ -281,7 +281,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=126"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=127"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -289,6 +289,8 @@ window.panelDatos = function (id, releer) {
   if (d && !releer && Date.now() - d.leido < d.segundos * 1000) return Promise.resolve(d);
   return pedir('despacho', { seccion: n ? n.seccion : '' }).then(function (r) { r.leido = Date.now(); if (perfil) datosD[clave] = r; return r; });
 };
+/** Carátulas de lo que ya salió al PJN, para "Despachados". */
+window.panelCaratulas = function () { return pedir('caratulas', {}); };
 /** Audiencias para la solapa de Estadísticas. */
 window.panelAudiencias = function () { return pedir('audienciasNumeros', {}); };
 /** Lo que se marca en una sección cambia las otras: las que guardan su propia copia vuelven a leer la planilla al abrirlas. */
