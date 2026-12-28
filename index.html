@@ -825,27 +825,24 @@ function vResumen(R,P){
   var egr=R.filter(function(r){return en(r.pjn,P);}).length;
   var dias=diasActivos(P);
   var s=stock(R);
-  var h='<div class="seccion">Movimiento del período <span>· '+esc(P.t)+' · '+dias.length+' día'+(dias.length===1?'':'s')+' hábil'+(dias.length===1?'':'es')+' con actividad</span></div>';
+  // Primero lo que hay que atender; después, lo que se hizo.
+  var h='<div class="seccion">Situación actual <span>· al '+fmt(HOY)+', no depende del período</span></div>';
+  h+='<div class="kpis">'+
+     kpi('<span class="ico">!</span>Vencidos',nf(s.venc),(s.pend?pc(s.venc,s.pend)+' de los pendientes':''),'crit','pendientes:vencidos')+
+     kpi('Pendientes',nf(s.pend),'sin egreso PJN','', 'pendientes:todos')+
+     kpi('Sin despacho',nf(s.sin),nf(s.vSin)+' vencidos'+(s.falta?' · además, '+nf(s.falta)+' sin destino':''),'', 'pendientes:Sin despacho')+
+     kpi('A la firma',nf(s.firma),'esperan revisión','gold','pendientes:A la firma')+
+     kpi('Observados',nf(s.obs),'devueltos por el revisor','warn','pendientes:Observado')+
+     kpi('Pase a mesa',nf(s.mesa),'falta egreso PJN','', 'pendientes:Pase a mesa')+
+     '</div>';
+  h+='<div class="seccion">Movimiento del período <span>· '+esc(P.t)+' · '+dias.length+' día'+(dias.length===1?'':'s')+' hábil'+(dias.length===1?'':'es')+' con actividad</span></div>';
   h+='<div class="kpis">'+
      kpi('Ingresos',nf(ing),dias.length>1?nf(Math.round(ing/dias.length))+' por día':'', '', 'ingresos')+
      kpi('Despachados',nf(des),'pasados a la firma','', 'despacho')+
      kpi('Firmados',nf(fir),'pase a mesa','gold','firma')+
      kpi('Egresos PJN',nf(egr),ing?('balance '+(egr-ing>=0?'+':'')+nf(egr-ing)):'', egr>=ing?'good':'','egresos')+
      '</div>';
-  h+='<div class="seccion">Situación actual <span>· al '+fmt(HOY)+', no depende del período</span></div>';
-  h+='<div class="kpis">'+
-     kpi('Pendientes',nf(s.pend),'sin egreso PJN','', 'pendientes:todos')+
-     kpi('Sin despacho',nf(s.sin),nf(s.vSin)+' vencidos'+(s.falta?' · además, '+nf(s.falta)+' sin destino':''),'', 'pendientes:Sin despacho')+
-     kpi('A la firma',nf(s.firma),'esperan revisión','gold','pendientes:A la firma')+
-     kpi('Observados',nf(s.obs),'devueltos por el revisor','warn','pendientes:Observado')+
-     kpi('Pase a mesa',nf(s.mesa),'falta egreso PJN','', 'pendientes:Pase a mesa')+
-     kpi('<span class="ico">!</span>Vencidos',nf(s.venc),(s.pend?pc(s.venc,s.pend)+' de los pendientes':''),'crit','pendientes:vencidos')+
-     '</div>';
-  // serie diaria
-  var serie=serieDiaria(R,P);
-  h+='<div class="grid g3"><div class="card"><h3>Ingresos y egresos por día</h3><div class="nota">'+(serie.ext?'Se muestran los últimos 15 días hábiles hasta el fin del período.':'Días hábiles con actividad en el período.')+'</div>'+
-     '<div class="leyenda"><span><i style="background:var(--s1)"></i>Ingresos</span><span><i style="background:var(--s2)"></i>Egresos PJN</span></div>'+
-     slot(lineas,{dias:serie.dias,series:[{n:'Ingresos',c:'var(--s1)',v:serie.ing},{n:'Egresos PJN',c:'var(--s2)',v:serie.egr}]})+'</div>';
+  h+='<div class="grid g3">'+tarjetaPeriodo(R,P,'Ingresos y egresos por período');
   // antigüedad vencidos
   var buckets=[['Vence hoy o mañana',function(r){return !r.venc && r.vence!=null && r.vence-HOY<=1;},'var(--warn)'],['1 a 5 días',function(r){return r.venc&&r.atraso<=5;},'var(--crit)'],['6 a 15 días',function(r){return r.venc&&r.atraso>5&&r.atraso<=15;},'var(--crit)'],['16 a 30 días',function(r){return r.venc&&r.atraso>15&&r.atraso<=30;},'var(--crit)'],['Más de 30 días',function(r){return r.venc&&r.atraso>30;},'var(--crit)']];
   var pend=R.filter(function(r){return r.pend;});
@@ -1039,9 +1036,15 @@ function vEgresos(R,P){
     kpi('Pendientes',nf(pend),'sin salir, a la fecha','gold')+'</div>';
   // Con un solo día no hay qué comparar: se muestran los últimos siete.
   var uno=P.a>=P.b, ep=ingresosPorPeriodo(R,uno?{a:Math.max(MIN,P.b-6),b:P.b}:P);
-  if(ep){ ep.egr=true; ep.linea=null; h+='<div class="card"><h3>Egresos por período</h3><div class="nota">'+(uno?'Los 7 días hasta el elegido.':ep.modo==='dia'?'Por día.':ep.modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.')+' Egreso: fecha de salida al PJN.</div>'+
-    '<div class="leyenda"><span><i style="background:var(--s2)"></i>Egresos</span><span><i class="raya" style="background:var(--s1)"></i>Ingresos</span></div>'+slot(columnasPeriodo,ep)+'</div>'; }
+  h+=tarjetaPeriodo(R,P,'Egresos por período');
   return h+produccionDespacho(R,P)+rendimientoDespacho(R,P)+produccionFirma(R,P)+rendimientoFirma(R,P)+tramos(R,ep,uno)+tarjetaArmar(R,P,'e');
+}
+/** Barras de egresos y línea de ingresos, por día, semana o mes: en Resumen y en Egresos. */
+function tarjetaPeriodo(R,P,titulo){
+  var uno=P.a>=P.b, ep=ingresosPorPeriodo(R,uno?{a:Math.max(MIN,P.b-6),b:P.b}:P); if(!ep) return '';
+  ep.egr=true; ep.linea=null;
+  return '<div class="card"><h3>'+titulo+'</h3><div class="nota">'+(uno?'Los 7 días hasta el elegido.':ep.modo==='dia'?'Por día.':ep.modo==='semana'?'Por semana, de lunes a domingo.':'Por mes.')+' Egreso: fecha de salida al PJN.</div>'+
+    '<div class="leyenda"><span><i style="background:var(--s2)"></i>Egresos</span><span><i class="raya" style="background:var(--s1)"></i>Ingresos</span></div>'+slot(columnasPeriodo,ep)+'</div>';
 }
 /** Días hábiles del período que trabajó cada despachante (o, con firma, cada firmante): desde su primer movimiento del semestre y sin las licencias cargadas en el panel. */
 function diasTrabajados(P,firma){
