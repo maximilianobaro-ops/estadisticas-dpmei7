@@ -190,18 +190,20 @@ function avisoLicencias() {
 function avisoMesa() {
   if (!permiso('mesa')) return null;
   var p = datosM ? datosM.filas.filter(function (f) { return f.pendiente; }) : [], u = p.filter(urgenteM).length, s = nivelSubir() && leidoD.mesa ? leidoD.mesa.subir : 0;
-  return p.length || s ? { clase: u ? 'ya' : 'prox', texto: [p.length ? cuantos(p.length, 'pendiente') : '', u ? cuantos(u, 'urgente') : '', s ? s + ' para subir' : ''].filter(Boolean).join(', ') } : null;
+  return p.length || s ? { clase: u ? 'ya' : 'prox', partes: partes([p.length && [cuantos(p.length, 'pendiente'), 'pend'], u && [cuantos(u, 'urgente'), 'urg', 1], s && [s + ' para subir', 'subir']]) } : null;
 }
 /** Aviso de Firma y visado: lo que tiene a la firma quien ingresó. Lleno si algo venció o vence hoy. */
 var leidoD = {}, pedidoD = 0, pantallaD = 0, pantallaS = 0, relojD;
+/** Los datos de un aviso, [texto, qué lista abre, si apura]. En Inicio cada uno se toca por separado; en el menú van en una línea. */
+function partes(l) { return l.filter(Boolean); }
 function avisoFirma() {
   var a = leidoD.firma; if (!permiso('firma') || !a || !a.total) return null;
-  return { clase: a.vencidos || a.hoy ? 'ya' : 'prox', texto: a.total + ' a tu firma' + (a.vencidos ? ', ' + cuantos(a.vencidos, 'vencido') : a.hoy ? ', ' + cuantos(a.hoy, 'vence hoy', 'vencen hoy') : '') };
+  return { clase: a.vencidos || a.hoy ? 'ya' : 'prox', partes: partes([[a.total + ' a tu firma', 'tufirma'], a.vencidos ? [cuantos(a.vencidos, 'vencido'), 'tuvencidos', 1] : a.hoy && [cuantos(a.hoy, 'vence hoy', 'vencen hoy'), 'tuhoy', 1]]) };
 }
 /** Aviso de Despacho: lo pendiente de quien ingresó (sin despachar, observados y sin destino), cuánto de eso es para corregir, cuánto venció y, aparte, lo que falta subir al PJN. Lleno si algo venció, vence hoy o hay que corregirlo. */
 function avisoDespacho() {
   var a = leidoD.despacho; if (!permiso('despacho') || !a || !a.total && !a.corregir && !a.subir) return null;
-  return { clase: a.vencidos || a.hoy || a.corregir ? 'ya' : 'prox', texto: [a.total + a.corregir ? cuantos(a.total + a.corregir, 'pendiente') : '', a.corregir ? a.corregir + ' a corregir' : '', a.vencidos ? cuantos(a.vencidos, 'vencido') : a.hoy ? cuantos(a.hoy, 'vence hoy', 'vencen hoy') : '', a.subir ? a.subir + ' para subir' : ''].filter(Boolean).join(', ') };
+  return { clase: a.vencidos || a.hoy || a.corregir ? 'ya' : 'prox', partes: partes([a.total + a.corregir && [cuantos(a.total + a.corregir, 'pendiente'), 'todos'], a.corregir && [a.corregir + ' a corregir', 'corregir', 1], a.vencidos ? [cuantos(a.vencidos, 'vencido'), 'vencidos', 1] : a.hoy && [cuantos(a.hoy, 'vence hoy', 'vencen hoy'), 'hoy', 1], a.subir && [a.subir + ' para subir', 'subir']]) };
 }
 /** La llama la página del marco cada vez que lee la lista o se marca algo: así las alertas no esperan. a: { firma, despacho }, solo lo que esa página conoce completo. */
 window.panelAvisos = function (a) { if (perfil) { pantallaD = Date.now(); Object.keys(a).forEach(function (k) { leidoD[k] = a[k]; }); if (a.firma && a.despacho && !(permiso('mesa') && nivelSubir())) pedidoD = pantallaD; avisos(); } };
@@ -216,7 +218,18 @@ function vigilarFirma() {
     leidoD = r; avisos();
   }).catch(function () {});
 }
-function avisoDe(id) { return id === 'firma' ? avisoFirma() : id === 'despacho' ? avisoDespacho() : id === 'audiencias' ? avisoAudiencias() : id === 'homeoffice' ? avisoTurno() : id === 'licencias' ? avisoLicencias() : id === 'mesa' ? avisoMesa() : id === 'biblioteca' ? avisoBiblioteca() : null; }
+function avisoDe(id) { var a = avisoSeccion(id); if (a && a.partes) a.texto = a.partes.map(function (p) { return p[0]; }).join(', '); return a; }
+/** Desde Inicio, un dato abre su sección mostrando solo esos expedientes. Las secciones con marco lo retiran al cargar los datos. */
+var pedido = null;
+window.panelPedido = function (id) { var q = pedido && pedido.id === id ? pedido.que : ''; pedido = null; return q; };
+function irA(id, que) {
+  pedido = null;
+  if (id !== 'mesa') pedido = { id: id, que: que };
+  else if (que === 'subir') { m.solapa = 'subir'; x.verS = 'subir'; x.juzS = x.buscarS = ''; }
+  else { m.solapa = 'ingresos'; m.filtro = que; m.juz = m.buscar = ''; m.abierto = false; }
+  location.hash = id;
+}
+function avisoSeccion(id) { return id === 'firma' ? avisoFirma() : id === 'despacho' ? avisoDespacho() : id === 'audiencias' ? avisoAudiencias() : id === 'homeoffice' ? avisoTurno() : id === 'licencias' ? avisoLicencias() : id === 'mesa' ? avisoMesa() : id === 'biblioteca' ? avisoBiblioteca() : null; }
 /** Vuelve a dibujar los avisos del menú y de Inicio si cambiaron. */
 var avisosVistos = '';
 function avisos() {
@@ -281,7 +294,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=128"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=129"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -328,8 +341,9 @@ function inicio() {
     '<p class="sub">' + esc(fecha.charAt(0).toUpperCase() + fecha.slice(1)) + '</p>' +
     (secs.length ? '<div class="accesos">' + secs.map(function (s) {
       var a = avisoDe(s.id);
-      return '<a class="acceso" href="#' + s.id + '"><span class="ic">' + icono(s.id) + punto(a) + luz(s.id) + '</span><span><b>' + esc(s.nombre) + '</b><span class="d">' + esc(s.desc) + '</span>' + (a ? '<span class="pill ' + (a.clase === 'ya' ? 'fuerte' : 'warn') + '">' + esc(a.texto) + '</span>' : s.lista ? '' : '<span class="pill">En preparación</span>') + '</span></a>';
+      return '<div class="acceso"><span class="ic">' + icono(s.id) + punto(a) + luz(s.id) + '</span><span><a href="#' + s.id + '"><b>' + esc(s.nombre) + '</b></a><span class="d">' + esc(s.desc) + '</span>' + (a && a.partes ? '<span class="datos">' + a.partes.map(function (p) { return '<button type="button" class="pill ' + (p[2] ? 'fuerte' : 'warn') + '" data-de="' + s.id + '" data-que="' + p[1] + '" title="Ver solo estos">' + esc(p[0]) + '</button>'; }).join('') + '</span>' : a ? '<span class="pill ' + (a.clase === 'ya' ? 'fuerte' : 'warn') + '">' + esc(a.texto) + '</span>' : s.lista ? '' : '<span class="pill">En preparación</span>') + '</span></div>';
     }).join('') + '</div>' : '<div class="vacio"><b>Todavía no tenés secciones asignadas</b><p>Pedile al administrador del panel que te asigne un rol.</p></div>') + respaldo();
+  $('cuerpo').querySelectorAll('[data-que]').forEach(function (b) { b.onclick = function () { irA(b.dataset.de, b.dataset.que); }; });
 }
 /** Solo llega a quien administra: fecha de la última copia automática de las planillas. */
 function respaldo() {
