@@ -220,6 +220,7 @@ function avisoDe(id) { return id === 'firma' ? avisoFirma() : id === 'despacho' 
 /** Vuelve a dibujar los avisos del menú y de Inicio si cambiaron. */
 var avisosVistos = '';
 function avisos() {
+  pintarSubir();
   var t = JSON.stringify(visibles().map(function (s) { return avisoDe(s.id); }).concat(lecturaActiva()));
   if (t === avisosVistos) return;
   avisosVistos = t; dibujarMenu(); if (actual() === 'inicio') inicio();
@@ -280,7 +281,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=125"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=126"></iframe>';
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -575,10 +576,20 @@ var SUBIR = 'Subir al PJN';
 function nivelSubir() { var s = perfil.secciones.filter(function (p) { return p.seccion === SUBIR; })[0]; return s ? s.nivel : ''; }
 function solapasM() {
   return '<div class="tabs" role="tablist">' + [['ingresos', 'Ingresos'], ['expedientes', 'Expedientes']].concat(nivelSubir() ? [['subir', 'Para subir']] : []).map(function (t) {
-    return '<button type="button" class="tab" role="tab" data-sm="' + t[0] + '" aria-selected="' + (t[0] === m.solapa) + '">' + t[1] + '</button>';
+    return '<button type="button" class="tab" role="tab" data-sm="' + t[0] + '" aria-selected="' + (t[0] === m.solapa) + '">' + t[1] + (t[0] === 'subir' ? '<span class="cuantos"></span>' : '') + '</button>';
   }).join('') + '</div>';
 }
-function clicsSolapasM() { $('cuerpo').querySelectorAll('[data-sm]').forEach(function (b) { b.onclick = function () { if (m.solapa === b.dataset.sm) return; m.solapa = b.dataset.sm; mesa(); $('cuerpo').querySelector('[data-sm="' + m.solapa + '"]').focus(); }; }); }
+function clicsSolapasM() { pintarSubir(); $('cuerpo').querySelectorAll('[data-sm]').forEach(function (b) { b.onclick = function () { if (m.solapa === b.dataset.sm) return; m.solapa = b.dataset.sm; mesa(); $('cuerpo').querySelector('[data-sm="' + m.solapa + '"]').focus(); }; }); }
+/** La solapa "Para subir" queda en dorado, con la cantidad, mientras haya algo; brilla una vez al entrar a Mesa y cuando se suma uno. */
+var brilloS = 0;
+function pintarSubir() {
+  if (!perfil || actual() !== 'mesa') { brilloS = 0; return; }
+  var b = $('cuerpo').querySelector('[data-sm=subir]'), n = nivelSubir() && leidoD.mesa ? leidoD.mesa.subir : 0; if (!b) return;
+  b.classList.toggle('hay', n > 0); b.querySelector('.cuantos').textContent = n || '';
+  if (n > brilloS) { b.classList.remove('brilla'); void b.offsetWidth; b.classList.add('brilla'); }
+  brilloS = n;
+}
+window.addEventListener('hashchange', pintarSubir);
 function enIngresosM() { return actual() === 'mesa' && m.solapa === 'ingresos'; }
 function mesa() {
   if (m.solapa === 'subir' && !nivelSubir()) m.solapa = 'ingresos';
