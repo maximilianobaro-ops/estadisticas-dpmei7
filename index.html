@@ -111,6 +111,7 @@ select:focus,input:focus,button:focus-visible{outline:none;border-color:var(--na
 .kpi-t{font-size:11px;color:var(--ink2);text-transform:uppercase;letter-spacing:.5px}
 .kpi-n{font-size:28px;font-weight:700;line-height:1.15;margin-top:4px;color:var(--ink)}
 .kpi-s{font-size:11.5px;color:var(--ink2);margin-top:2px}
+.kpi-c{font-size:11.5px;color:var(--ink);margin-top:4px}.kpi-c span{white-space:nowrap}.kpi-c b{font-size:9px;vertical-align:1px}
 .kpi.crit{border-left-color:var(--crit)} .kpi.crit .kpi-n{color:var(--crit-ink)}
 .kpi.warn{border-left-color:var(--warn)}
 .kpi.good{border-left-color:var(--good)}
@@ -727,6 +728,13 @@ function periodo(){
   if (a<MIN) a=MIN;
   return {a:a,b:b,t:t};
 }
+/** Con qué se compara el período: los 7 días anteriores o los mismos días del mes pasado (el mes entero, si ya terminó). Null si no corresponde o si la planilla no lo cubre completo. */
+function periodoAnterior(){
+  var a,b;
+  if(st.p==='semana'){ b=FIN-7; a=b-6; }
+  else if(st.p==='mes'){ var d=dia2date(FIN), uno=FIN-d.getUTCDate()+1, ult=uno-1; a=ult-dia2date(ult).getUTCDate()+1; b=dia2date(FIN+1).getUTCDate()===1?ult:Math.min(ult,a+FIN-uno); }
+  return a==null||a<MIN?null:{a:a,b:b};
+}
 function en(n,P){ return n!=null && n>=P.a && n<=P.b; }
 
 /* ===== Filtro por persona / juzgado ===== */
@@ -804,7 +812,7 @@ $('cuerpo').addEventListener('keydown',function(e){
 });
 
 /* --- KPIs --- */
-function kpi(t,n,s,cls,ir){ return '<div class="kpi '+(cls||'')+(ir?' clic':'')+'"'+(ir?' data-ir="'+ir+'"':'')+'><div class="kpi-t">'+t+'</div><div class="kpi-n">'+n+'</div>'+(s?'<div class="kpi-s">'+s+'</div>':'')+'</div>'; }
+function kpi(t,n,s,cls,ir,mas){ return '<div class="kpi '+(cls||'')+(ir?' clic':'')+'"'+(ir?' data-ir="'+ir+'"':'')+'><div class="kpi-t">'+t+'</div><div class="kpi-n">'+n+'</div>'+(s?'<div class="kpi-s">'+s+'</div>':'')+(mas||'')+'</div>'; }
 function stock(R){
   var s={pend:0,sin:0,falta:0,firma:0,obs:0,mesa:0,venc:0,vSin:0};
   R.forEach(function(r){ if(!r.pend) return; s.pend++;
@@ -819,11 +827,10 @@ function slot(fn,arg){ var id='g'+GRAF.length+'_'+Math.random().toString(36).sli
 function dibujar(){ var g=GRAF; GRAF=[]; g.forEach(function(x){ var el=$(x.id); if(el) x.fn(el,x.arg); }); }
 
 function vResumen(R,P){
-  var ing=R.filter(function(r){return en(r.ing,P);}).length;
-  var des=R.filter(function(r){return en(r.afirmar,P);}).length;
-  var fir=R.filter(function(r){return r.pase!=null && r.pase>=0 && en(r.pase,P);}).length;
-  var egr=R.filter(function(r){return en(r.pjn,P);}).length;
-  var dias=diasActivos(P);
+  function hubo(k,Q){ return R.filter(function(r){ return en(r[k],Q); }).length; }
+  var ing=hubo('ing',P), des=hubo('afirmar',P), fir=hubo('pase',P), egr=hubo('pjn',P), dias=diasActivos(P), ant=periodoAnterior(), diasA=ant?diasActivos(ant).length:0;
+  function contra(k,n){ if(!ant) return ''; var x=hubo(k,ant), p=x?Math.round(Math.abs(n-x)*100/x):0;
+    return '<div class="kpi-c">'+(n===x?'Igual':'<b>'+(n>x?'▲':'▼')+'</b> '+(!x?'Más':(p?nf(p)+' %':'Menos de 1 %')+(n>x?' más':' menos')))+' <span>(antes '+nf(x)+')</span></div>'; }
   var s=stock(R);
   // Primero lo que hay que atender; después, lo que se hizo.
   var h='<div class="seccion">Situación actual <span>· al '+fmt(HOY)+', no depende del período</span></div>';
@@ -841,12 +848,12 @@ function vResumen(R,P){
   var pend=R.filter(function(r){return r.pend;});
   var items=buckets.map(function(b){ return {k:b[0],v:pend.filter(b[1]).length,c:b[2]}; });
   h+='<div class="card"><h3>Atraso de los pendientes</h3><div class="nota">Días corridos desde el vencimiento.</div>'+slot(barras,{items:items,unidad:'expedientes'})+'</div></div>';
-  h+='<div class="seccion" style="margin-top:18px">Movimiento del período <span>· '+esc(P.t)+' · '+dias.length+' día'+(dias.length===1?'':'s')+' hábil'+(dias.length===1?'':'es')+' con actividad</span></div>';
+  h+='<div class="seccion" style="margin-top:18px">Movimiento del período <span>· '+esc(P.t)+' · '+dias.length+' día'+(dias.length===1?'':'s')+' hábil'+(dias.length===1?'':'es')+' con actividad'+(ant?' · comparado con el '+fmtc(ant.a)+' al '+fmtc(ant.b)+', '+(diasA===1?'1 día hábil':diasA+' días hábiles'):'')+'</span></div>';
   h+='<div class="kpis">'+
-     kpi('Ingresos',nf(ing),dias.length>1?nf(Math.round(ing/dias.length))+' por día':'', '', 'ingresos')+
-     kpi('Despachados',nf(des),'pasados a la firma','', 'despacho')+
-     kpi('Firmados',nf(fir),'pase a mesa','gold','firma')+
-     kpi('Egresos PJN',nf(egr),ing?('balance '+(egr-ing>=0?'+':'')+nf(egr-ing)):'', egr>=ing?'good':'','egresos')+
+     kpi('Ingresos',nf(ing),dias.length>1?nf(Math.round(ing/dias.length))+' por día':'', '', 'ingresos',contra('ing',ing))+
+     kpi('Despachados',nf(des),'pasados a la firma','', 'despacho',contra('afirmar',des))+
+     kpi('Firmados',nf(fir),'pase a mesa','gold','firma',contra('pase',fir))+
+     kpi('Egresos PJN',nf(egr),ing?('balance '+(egr-ing>=0?'+':'')+nf(egr-ing)):'', egr>=ing?'good':'','egresos',contra('pjn',egr))+
      '</div>';
   h+=tarjetaPeriodo(R,P,'Ingresos y egresos por período');
   // Por revisor: lo que ya espera su firma o visado y, aparte, lo que probablemente le llegue de su equipo. Sin destino no es de ningún revisor.
