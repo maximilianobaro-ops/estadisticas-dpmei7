@@ -1483,6 +1483,7 @@ function quienTiene(r){
 }
 var PARTES=[['sin','Sin despacho','var(--s0)'],['cor','A corregir','var(--warn)'],['fir','A la firma','var(--s1)'],['mesa','Pase a mesa','var(--good)']], QUIEN_TODOS=false;
 function cuadroVencidos(pend){
+  function conV(t,v){ return '<b>'+nf(t)+'</b> ('+nf(v)+(v===1?' vencido)':' vencidos)'); }
   var g={}; pend.forEach(function(r){ var k=quienTiene(r), x=g[k]=g[k]||{k:k,n:0,max:0,sin:0,cor:0,fir:0,mesa:0,tot:0,de:{}}, p=r.estado==='Sin despacho'?'sin':r.estado==='A la firma'?'fir':r.estado==='Pase a mesa'?'mesa':'cor';
     x.tot++; x.de[p]=(x.de[p]||0)+1; if(!r.venc) return; // de: todos los pendientes de cada parte, vencidos o no, que son los que cuentan los botones del listado
     x.n++; x.max=Math.max(x.max,r.atraso); x[p]++; });
@@ -1490,7 +1491,7 @@ function cuadroVencidos(pend){
   return '<div class="card" style="margin-bottom:14px"><h3>Quién tiene los vencidos</h3><div class="nota">Cuenta solo los vencidos y, a la derecha, los días de atraso del más viejo. A corregir: observados y sin destino. Tocá una persona para ver los suyos.</div>'+
     '<div class="leyenda">'+PARTES.map(function(p){ return '<span><i style="background:'+p[2]+'"></i>'+p[1]+'</span>'; }).join('')+'</div>'+
     '<div class="quien'+(QUIEN_TODOS||l.length<9?' todos':'')+'">'+l.map(function(x){ var on=st.quien===x.k;
-      return '<button type="button" class="q'+(on?' on':'')+'" aria-pressed="'+on+'" data-quien="'+esc(x.k)+'" data-tip="'+esc('<b>'+esc(x.k)+': '+nf(x.n)+(x.n===1?' vencido':' vencidos')+'</b><br>de '+nf(x.tot)+(x.tot===1?' pendiente':' pendientes')+PARTES.map(function(p){ return x.de[p[0]]?'<br>'+p[1]+': <b>'+nf(x[p[0]])+'</b> de '+nf(x.de[p[0]]):''; }).join('')+'<br>El más viejo: '+x.max+(x.max===1?' día':' días'))+'"><span class="q-k">'+esc(x.k)+'</span><span class="q-b"><i style="width:'+Math.max(2,x.n*100/l[0].n)+'%">'+
+      return '<button type="button" class="q'+(on?' on':'')+'" aria-pressed="'+on+'" data-quien="'+esc(x.k)+'" data-tip="'+esc('<b>'+esc(x.k)+'</b><br>Pendientes: '+conV(x.tot,x.n)+PARTES.map(function(p){ return x.de[p[0]]?'<br>'+p[1]+': '+conV(x.de[p[0]],x[p[0]]):''; }).join('')+'<br>El más viejo: '+x.max+(x.max===1?' día':' días'))+'"><span class="q-k">'+esc(x.k)+'</span><span class="q-b"><i style="width:'+Math.max(2,x.n*100/l[0].n)+'%">'+
         PARTES.map(function(p){ return x[p[0]]?'<u style="flex:'+x[p[0]]+';background:'+p[2]+'"></u>':''; }).join('')+'</i></span><b>'+nf(x.n)+'</b><span class="q-d">'+x.max+' d</span></button>'; }).join('')+'</div>'+
     (l.length<9?'':'<button type="button" class="btn q-mas" data-quienes>'+(QUIEN_TODOS?'Ver menos':'Ver a todos ('+l.length+')')+'</button>')+'</div>';
 }
