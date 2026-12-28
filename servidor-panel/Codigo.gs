@@ -816,7 +816,8 @@ function subidoHoy_(ctx, f, hoy, marcas) {
 function marcarSubido_(ctx, b) { return firmarEn_(ctx, ingresosId_(), b, 'subido'); }
 
 /* A firmar: el despachante lo pasa a quien visa o firma. Completa lo que falte de "A firmar" (H, fecha del día) y "Destino" (I).
- * Si estaba observado, lo vuelve a mandar al mismo destino: actualiza la fecha y vacía "Pase Mesa" (J). */
+ * Si estaba observado, lo vuelve a mandar al mismo destino: actualiza la fecha y vacía "Pase Mesa" (J).
+ * Si en "A firmar" había una anotación, la reemplaza por la fecha; queda en Registro y vuelve si se deshace. */
 var ENVIOS = ['reenviado', 'enviado HI', 'enviado I', 'enviado H'];
 function puedeEnviar_(ctx) { return ctx.perfil.secciones.some(function (s) { return s.seccion === 'Despacho'; }); }
 /** Sin egreso, y sin enviar u observado. Cada uno, solo lo suyo, cualquiera sea su nivel de acceso. */
@@ -828,8 +829,10 @@ function sinEnviar_(f) { return !!texto_(f[0]) && !texto_(f[9]) && (observado_(f
 function dictaminable_(ctx, f) {
   return enviable_(ctx, f) || sinEnviar_(f) && ctx.perfil.secciones.some(function (s) { return s.seccion === 'Despacho' && NIVELES.indexOf(s.nivel) >= NIVELES.indexOf('Ver todo'); });
 }
+/** ¿Hay una fecha en "A firmar"? Muchos anotan ahí mientras lo tienen ("AUD 11/03", "falta informe"): eso no es una fecha y, al pasarlo a la firma, se reemplaza. */
+function conFecha_(f) { var dia = lectorDias_(0), i = dia(f[0]); return dia(f[6], i === null ? undefined : i) !== null; }
 function observado_(f) { return /^obs/i.test(texto_(f[8])); }
-/** Lo que tenía cada observado antes de volver a mandarlo hoy ([fecha, destino, pase]), para poder deshacerlo. Con "datos", lo guarda. */
+/** Lo que tenía cada observado (o con una anotación) antes de volver a mandarlo hoy ([fecha, destino, pase]), para poder deshacerlo. Con "datos", lo guarda. */
 function reenvios_(ctx, hoy, prueba, datos) {
   var pr = PropertiesService.getScriptProperties(), k = 'reenvios_' + ctx.persona.ID, m = JSON.parse(pr.getProperty(k) || '{}'), t = prueba.slice(0, 12);
   if (m.dia !== hoy) m = { dia: hoy, l: [] };
@@ -878,9 +881,9 @@ function enviarEn_(ctx, id, b) {
       if (!a.length) throw aviso_('Ya no puedo deshacerlo. Corregilo en la planilla.');
       Sheets.Spreadsheets.Values.update({ values: [a] }, id, hoja + 'H' + r.fila + ':J' + r.fila, { valueInputOption: 'USER_ENTERED' });
       if (!a[1]) Sheets.Spreadsheets.Values.clear({}, id, hoja + 'P' + r.fila);
-      registrar_(ctx, [['A firmar: deshacer', exp, texto_(f[6]) + ' · ' + texto_(f[7]), a.join(' · ')]]);
+      registrar_(ctx, [['A firmar: deshacer', exp, texto_(f[6]) + ' · ' + texto_(f[7]), a.filter(String).join(' · ')]]);
       guardarMarca_(ctx, hoy, b.deshacer, true);
-      return { fila: r.fila, clave: claveFila_(leer()), fecha: a[0], destino: a[1], obs: true };
+      return { fila: r.fila, clave: claveFila_(leer()), fecha: /^obs/i.test(a[2] || '') ? a[0] : '', destino: a[1], obs: /^obs/i.test(a[2] || '') };
     }
     var c = tipo.split(' ')[1], celdas = [hoja + (c === 'HI' ? 'H' + r.fila + ':I' : c) + r.fila];
     if (c !== 'H') celdas.push(hoja + 'P' + r.fila);
@@ -890,22 +893,22 @@ function enviarEn_(ctx, id, b) {
     return { fila: r.fila, clave: claveFila_(leer()), fecha: c === 'I', destino: c === 'H' ? texto_(f[7]) : '' };
   }
   if (!enviable_(ctx, f)) throw aviso_(texto_(f[8]) && !observado_(f) || texto_(f[9]) || !texto_(f[8]) && texto_(f[6]) && texto_(f[7]) ? 'Ese expediente ya se había pasado a la firma. No cambié nada.' : 'Ese expediente no está a tu nombre. No cambié nada.', { conflicto: true });
-  var obs = observado_(f), falta = (texto_(f[6]) ? '' : 'H') + (texto_(f[7]) ? '' : 'I'), destino = texto_(f[7]) || texto_(b.destino);
+  var obs = observado_(f), nota = !!texto_(f[6]) && !conFecha_(f), falta = (conFecha_(f) ? '' : 'H') + (texto_(f[7]) ? '' : 'I'), destino = texto_(f[7]) || texto_(b.destino);
   if (!texto_(f[7]) && destinosPosibles_(id).indexOf(destino) < 0) throw aviso_('Elegí a quién se lo pasás.');
   var correo = falta.indexOf('I') < 0 ? '' : correoDestino_(id, destino), vecinas = leerIngresos_(id, 'B' + Math.max(2, r.fila - 40) + ':K' + (r.fila + 40));
   var celda = hoja + 'H' + r.fila + (obs ? ':J' : ':I') + r.fila;
-  Sheets.Spreadsheets.Values.update({ values: [obs ? [fecha, destino, ''] : [texto_(f[6]) || fecha, destino]] }, id, celda, { valueInputOption: 'USER_ENTERED' });
+  Sheets.Spreadsheets.Values.update({ values: [obs ? [fecha, destino, ''] : [conFecha_(f) ? texto_(f[6]) : fecha, destino]] }, id, celda, { valueInputOption: 'USER_ENTERED' });
   var x = leer();
-  if (base(x) !== base(f) || !texto_(x[6]) || texto_(x[7]) !== destino || texto_(x[8])) {
+  if (base(x) !== base(f) || !conFecha_(x) || texto_(x[7]) !== destino || texto_(x[8])) {
     // Justo se insertaron o borraron filas y se escribió en la de al lado: se le devuelve lo que tenía.
     var otra = base(x), antes = vecinas.filter(function (y) { return base(y) === otra; });
     if (otra !== base(f) && texto_(x[7]) === destino && (antes.length === 1 || !texto_(x[0]))) Sheets.Spreadsheets.Values.update({ values: [(antes.length ? [antes[0][6] || '', antes[0][7] || '', antes[0][8] || ''] : ['', '', '']).slice(0, obs ? 3 : 2)] }, id, celda, { valueInputOption: 'USER_ENTERED' });
     throw aviso_('La planilla se estaba modificando y no pude confirmarlo. Actualizá la lista y revisá ese expediente.', { conflicto: true });
   }
   if (correo) Sheets.Spreadsheets.Values.update({ values: [[correo]] }, id, hoja + 'P' + r.fila, { valueInputOption: 'RAW' });
-  var nueva = claveFila_(x), prueba = comprobante_(ctx, obs ? 'reenviado' : 'enviado ' + falta, hoy, nueva);
-  if (obs) reenvios_(ctx, hoy, prueba, [f[6], f[7], f[8]].map(texto_));
-  registrar_(ctx, [['A firmar', exp, obs ? [f[6], f[7], f[8]].map(texto_).join(' · ') : '', texto_(x[6]) + ' · ' + destino]]);
+  var nueva = claveFila_(x), prueba = comprobante_(ctx, obs || nota ? 'reenviado' : 'enviado ' + falta, hoy, nueva);
+  if (obs || nota) reenvios_(ctx, hoy, prueba, [f[6], f[7], f[8]].map(texto_));
+  registrar_(ctx, [['A firmar', exp, obs || nota ? [f[6], f[7], f[8]].map(texto_).filter(String).join(' · ') : '', texto_(x[6]) + ' · ' + destino]]);
   guardarMarca_(ctx, hoy, prueba);
   return { fila: r.fila, clave: nueva, hoy: hoy, destino: destino, deshacer: prueba, firmar: puedeFirmar_(ctx) && firmable_(ctx, x) };
 }
