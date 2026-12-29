@@ -99,7 +99,7 @@ function atender_(correo, body) {
 }
 
 /* ===== Quién está conectado =====
- * Cada panel abierto avisa una vez por minuto en qué sección está. El aviso se guarda solo en la memoria temporal y se borra a los dos minutos y medio: no queda ningún historial.
+ * Cada panel abierto avisa una vez por minuto en qué sección está y, con un asterisco, si hace media hora que no se lo usa. El aviso se guarda solo en la memoria temporal y se borra a los dos minutos y medio: no queda ningún historial.
  * Para no leer el padrón en cada aviso, la lista de quienes pueden entrar se guarda cinco minutos. Acá no se entrega ningún otro dato. */
 var SEG_PRESENTE = 150;
 function presentes_(correo, b) {
@@ -112,11 +112,11 @@ function presentes_(correo, b) {
     });
     cache.put('gente', JSON.stringify(l), 300);
   }
-  var clave = 'en_' + l[correo][0];
+  var clave = 'en_' + l[correo][0], antes = cache.get(clave), sec = /^[a-z]{1,20}$/.test(b.seccion) ? b.seccion : 'inicio';
   if (b.sale) { cache.remove(clave); return { presentes: [] }; }
-  cache.put(clave, /^[a-z]{1,20}$/.test(b.seccion) ? b.seccion : 'inicio', SEG_PRESENTE);
+  if (!b.quieto || !antes || /\*$/.test(antes)) cache.put(clave, sec + (b.quieto ? '*' : ''), SEG_PRESENTE); // si lo está usando en otra PC, vale esa
   var todos = Object.keys(l).map(function (c) { return l[c]; }), en = cache.getAll(todos.map(function (p) { return 'en_' + p[0]; }));
-  return { presentes: todos.filter(function (p) { return en['en_' + p[0]]; }).map(function (p) { return { id: p[0], nombre: p[1], apellido: p[2], seccion: en['en_' + p[0]] }; }) };
+  return { presentes: todos.filter(function (p) { return en['en_' + p[0]]; }).map(function (p) { var e = en['en_' + p[0]]; return { id: p[0], nombre: p[1], apellido: p[2], seccion: e.replace('*', ''), quieto: /\*$/.test(e) }; }) };
 }
 
 /* ===== Identidad y permisos ===== */
