@@ -273,7 +273,10 @@ addEventListener('pagehide', salirGente);
 addEventListener('pageshow', function (e) { if (e.persisted) avisarGente(); });
 function inicialesP(p) { return (p.nombre.charAt(0) + p.apellido.charAt(0)).toUpperCase(); }
 function dondeP(p) { var s = SECCIONES.filter(function (x) { return x.id === p.seccion; })[0]; return (s ? s.nombre : '') + (p.quieto ? ' · sin usarlo hace más de media hora' : ''); }
-function caraP(p) { return '<span class="ini-g' + (p.quieto ? ' quieto' : '') + '">' + esc(inicialesP(p)) + '</span>'; }
+function caraP(p) { return '<span class="ini-g' + (p.quieto ? ' quieto' : '') + '">' + esc(inicialesP(p)) + (p.foto && !sinFoto[p.foto] ? '<img src="' + esc(p.foto) + '" alt="" referrerpolicy="no-referrer" draggable="false">' : '') + '</span>'; }
+/** Si una foto no carga, quedan las iniciales, que están debajo. */
+var sinFoto = {};
+document.addEventListener('error', function (e) { if (e.target.matches && e.target.matches('.ini-g img')) { sinFoto[e.target.getAttribute('src')] = 1; e.target.remove(); } }, true);
 function quienP(p) { return p.id === perfil.usuario.id ? 'Vos' : p.nombre + ' ' + p.apellido; }
 function pintarGente() {
   var b = $('gente'), n = gente.length, tope = n > 5 ? 4 : 5, t = gente.map(function (p) { return quienP(p) + ', en ' + dondeP(p); }).join('\n');
@@ -345,7 +348,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=141"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=142"></iframe>';
   $('cuerpo').firstChild.onload = function () { var d = this.contentDocument; if (d) USOS.forEach(function (t) { d.addEventListener(t, usando, { passive: true, capture: true }); }); };
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
@@ -1329,7 +1332,7 @@ function detalleM() {
         f.nota ? 'Nota: ' + esc(f.nota) : '', f.motivo ? 'Asignación: ' + esc(f.motivo) : '', f.pasado ? 'Aprobado el ' + dm(f.pasado) + ' ' + esc(f.pasado.slice(11)) : ''].filter(String).join(' · ');
       if (ed && f.pendiente) b = ico('editar', f, '✎', 'Corregir') + ico('rechazar', f, '✕', 'Rechazar');
       else if (ed && f.estado === 'Rechazado' && !f.pasado) b = ico('reabrir', f, '↺', 'Volver a pendiente');
-      return '<tr class="expte' + (f.pendiente && urgenteM(f) ? ' urg' : '') + (extra ? ' con' : '') + '"><td>' + estadoM(f.estado) + '</td><td class="nro">' + (esc(f.nro) || falta('falta')) + (f.juz && f.juz !== unico ? ' ' + chipM(f.juz) : '') + '</td><td class="ini-g">' + (esc(f.caratula) || falta('sin carátula')) + '</td>' +
+      return '<tr class="expte' + (f.pendiente && urgenteM(f) ? ' urg' : '') + (extra ? ' con' : '') + '"><td>' + estadoM(f.estado) + '</td><td class="nro">' + (esc(f.nro) || falta('falta')) + (f.juz && f.juz !== unico ? ' ' + chipM(f.juz) : '') + '</td><td class="cara">' + (esc(f.caratula) || falta('sin carátula')) + '</td>' +
         '<td data-t="Urgente">' + (urgenteM(f) ? '<b class="mal">Sí</b>' : 'No') + '</td><td data-t="Despacha">' + (esc(f.despacha) || falta('sin asignar')) + '</td><td data-t="Vence">' + (f.vence ? dm(f.vence) + '/' + f.vence.slice(0, 4) : '–') + '</td><td class="acc">' + b + '</td></tr>' + (extra ? '<tr class="extra"><td></td><td colspan="6">' + extra + '</td></tr>' : '');
     }).join('') + '</tbody></table>';
   $('volverM').onclick = function () { m.abierto = false; $('cuerpo').querySelector('.mesa').classList.remove('abierto'); var x = $('correosM').querySelector('.on button'); if (x) x.focus(); };

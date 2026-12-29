@@ -41,7 +41,7 @@ function doGet() {
 }
 
 function doPost(e) {
-  var r;
+  var r; fotoIngreso_ = null;
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var correo = body.token ? verificarToken_(body.token) : leerSesion_(body.sesion);
@@ -59,7 +59,7 @@ function doPost(e) {
 }
 
 var ACCIONES = {
-  entrar: function (ctx) { ctx.perfil.turnos = proximosTurnos_(ctx); ctx.perfil.licencias = proximasLicencias_(ctx); ctx.perfil.audiencias = proximasAudiencias_(ctx); if (administra_(ctx.padron, ctx.persona.roles)) ctx.perfil.respaldo = estadoRespaldo_(); return ctx.perfil; },
+  entrar: function (ctx) { guardarFoto_(ctx); ctx.perfil.turnos = proximosTurnos_(ctx); ctx.perfil.licencias = proximasLicencias_(ctx); ctx.perfil.audiencias = proximasAudiencias_(ctx); if (administra_(ctx.padron, ctx.persona.roles)) ctx.perfil.respaldo = estadoRespaldo_(); return ctx.perfil; },
   usuarios: function (ctx) { exigir_(ctx, SECCION_USUARIOS, 'Ver todo'); return listarUsuarios_(ctx); },
   guardarPersona: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPersona_(identificar_(ctx.correo), b); }); },
   guardarPermiso: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPermiso_(identificar_(ctx.correo), b); }); },
@@ -109,10 +109,10 @@ var SEG_PRESENTE = 150;
 function presentes_(correo, b) {
   var cache = CacheService.getScriptCache(), l = JSON.parse(cache.get('gente') || 'null');
   if (!l || !l[correo]) {
-    var padron = identificar_(correo).padron; l = {};
+    var padron = identificar_(correo).padron, fotos = PropertiesService.getScriptProperties().getProperties(); l = {};
     padron.personas.forEach(function (p) {
       var c = p['Cuenta de Google'].toLowerCase();
-      if (c && p.Estado === 'Activo' && (!CFG.SOLO_ADMINISTRADORES || administra_(padron, p.roles))) l[c] = [p.ID, p.Nombres, p.Apellido];
+      if (c && p.Estado === 'Activo' && (!CFG.SOLO_ADMINISTRADORES || administra_(padron, p.roles))) l[c] = [p.ID, p.Nombres, p.Apellido, fotos['foto_' + p.ID] || ''];
     });
     cache.put('gente', JSON.stringify(l), 300);
   }
@@ -120,7 +120,18 @@ function presentes_(correo, b) {
   if (b.sale) { cache.remove(clave); return { presentes: [] }; }
   if (!b.quieto || !antes || /\*$/.test(antes)) cache.put(clave, sec + (b.quieto ? '*' : ''), SEG_PRESENTE); // si lo está usando en otra PC, vale esa
   var todos = Object.keys(l).map(function (c) { return l[c]; }), en = cache.getAll(todos.map(function (p) { return 'en_' + p[0]; }));
-  return { presentes: todos.filter(function (p) { return en['en_' + p[0]]; }).map(function (p) { var e = en['en_' + p[0]]; return { id: p[0], nombre: p[1], apellido: p[2], seccion: e.replace('*', ''), quieto: /\*$/.test(e) }; }) };
+  return { presentes: todos.filter(function (p) { return en['en_' + p[0]]; }).map(function (p) { var e = en['en_' + p[0]]; return { id: p[0], nombre: p[1], apellido: p[2], foto: p[3] || '', seccion: e.replace('*', ''), quieto: /\*$/.test(e) }; }) };
+}
+
+/** La foto de la cuenta de Google llega solo al ingresar con la cuenta. Se guarda su dirección, una por persona, y se reemplaza en cada ingreso. */
+var fotoIngreso_ = null;
+function guardarFoto_(ctx) {
+  if (fotoIngreso_ === null) return; // entró con la sesión guardada: no hay foto nueva
+  var props = PropertiesService.getScriptProperties(), clave = 'foto_' + ctx.persona.ID, foto = /^https:\/\/lh3\.googleusercontent\.com\/[\w\-.\/=]{1,600}$/.test(fotoIngreso_) ? fotoIngreso_ : '';
+  fotoIngreso_ = null;
+  if ((props.getProperty(clave) || '') === foto) return;
+  if (foto) props.setProperty(clave, foto); else props.deleteProperty(clave);
+  CacheService.getScriptCache().remove('gente');
 }
 
 /* ===== Identidad y permisos ===== */
@@ -1530,6 +1541,7 @@ function verificarToken_(token) {
   var t = JSON.parse(resp.getContentText());
   if (t.aud !== CFG.CLIENT_ID || String(t.email_verified) !== 'true' || +t.exp * 1000 < Date.now()) return '';
   if (['accounts.google.com', 'https://accounts.google.com'].indexOf(t.iss) < 0) return '';
+  fotoIngreso_ = String(t.picture || '');
   return String(t.email || '').toLowerCase();
 }
 
