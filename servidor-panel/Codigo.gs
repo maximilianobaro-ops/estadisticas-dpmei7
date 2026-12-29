@@ -91,8 +91,32 @@ var ACCIONES = {
 
 function atender_(correo, body) {
   var accion = String(body.accion || 'entrar');
+  if (accion === 'presentes') return presentes_(correo, body);
   if (!Object.prototype.hasOwnProperty.call(ACCIONES, accion)) throw aviso_('Acción desconocida.');
-  return ACCIONES[accion](identificar_(correo), body);
+  var r = ACCIONES[accion](identificar_(correo), body);
+  if (/^(guardar|borrar)(Persona|Permiso|Rol)$/.test(accion)) CacheService.getScriptCache().remove('gente');
+  return r;
+}
+
+/* ===== Quién está conectado =====
+ * Cada panel abierto avisa una vez por minuto en qué sección está. El aviso se guarda solo en la memoria temporal y se borra a los dos minutos y medio: no queda ningún historial.
+ * Para no leer el padrón en cada aviso, la lista de quienes pueden entrar se guarda cinco minutos. Acá no se entrega ningún otro dato. */
+var SEG_PRESENTE = 150;
+function presentes_(correo, b) {
+  var cache = CacheService.getScriptCache(), l = JSON.parse(cache.get('gente') || 'null');
+  if (!l || !l[correo]) {
+    var padron = identificar_(correo).padron; l = {};
+    padron.personas.forEach(function (p) {
+      var c = p['Cuenta de Google'].toLowerCase();
+      if (c && p.Estado === 'Activo' && (!CFG.SOLO_ADMINISTRADORES || administra_(padron, p.roles))) l[c] = [p.ID, p.Nombres, p.Apellido];
+    });
+    cache.put('gente', JSON.stringify(l), 300);
+  }
+  var clave = 'en_' + l[correo][0];
+  if (b.sale) { cache.remove(clave); return { presentes: [] }; }
+  cache.put(clave, /^[a-z]{1,20}$/.test(b.seccion) ? b.seccion : 'inicio', SEG_PRESENTE);
+  var todos = Object.keys(l).map(function (c) { return l[c]; }), en = cache.getAll(todos.map(function (p) { return 'en_' + p[0]; }));
+  return { presentes: todos.filter(function (p) { return en['en_' + p[0]]; }).map(function (p) { return { id: p[0], nombre: p[1], apellido: p[2], seccion: en['en_' + p[0]] }; }) };
 }
 
 /* ===== Identidad y permisos ===== */

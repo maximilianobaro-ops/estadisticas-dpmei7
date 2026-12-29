@@ -127,7 +127,7 @@ function mandarPedido(accion, datos) {
         if (d.reingresar) { er.reingresar = true; cerrar(d.error); }
         throw er;
       }
-      if (d.sesion) guardado(CLAVE, d.sesion);
+      if (d.sesion && (perfil || accion === 'entrar')) guardado(CLAVE, d.sesion); // si salió mientras tanto, no se lo vuelve a ingresar
       return d;
     });
 }
@@ -158,6 +158,7 @@ function entrar(token) {
   }).catch(function (e) { if (!e.reingresar) mostrarIngreso(e.message); });
 }
 function cerrar(aviso) {
+  salirGente();
   guardarEstado(); guardado(CLAVE, null); perfil = null; recuerdo = null; datosU = null; datosH = null; lunesH = null; modoH = 'Todos'; personaH = ''; datosL = null; datosM = null; datosX = null; x = nuevaX(); datosB = null; bib = nuevaB(); llenadoB = {}; sinCitaB = {}; audX = null; leidaAudX = 0; m.solapa = 'ingresos'; datosA = null; datosD = {}; mesaLeida = 0; leidoD = {}; pedidoD = 0; avisosVistos = ''; clearInterval(relojM); m.avance = null; m.abierto = false; m.sinTildar = {}; $('cuerpo').innerHTML = '';
   mostrarIngreso(aviso);
 }
@@ -242,7 +243,56 @@ function avisos() {
 function vigilarMesa(siPasaron) {
   if (perfil && permiso('mesa') && actual() !== 'mesa' && !m.ocupado && !document.hidden && Date.now() - mesaLeida > siPasaron) { mesaLeida = Date.now(); pedirMesa(true); }
 }
-setInterval(function () { vigilarMesa(290000); vigilarFirma(); }, 60000);
+setInterval(function () { vigilarMesa(290000); vigilarFirma(); avisarGente(); }, 60000);
+
+/* ===== Quién está conectado =====
+ * Una vez por minuto el panel avisa que está abierto y en qué sección, y recibe quiénes más lo están. Si nadie lo usa durante media hora deja de avisar. */
+var gente = [], relojP, avisoP = 0, usoP = Date.now(), USOS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
+function usando(e) {
+  usoP = Date.now();
+  if (e.type === 'pointerdown' && $('genteL') && !e.target.closest('#genteL,#gente')) cerrarGente();
+  if (perfil && usoP - avisoP > 90000) avisarGente(); // volvió después de un rato
+}
+USOS.forEach(function (t) { document.addEventListener(t, usando, { passive: true, capture: true }); });
+function avisarGente() {
+  if (!perfil) return;
+  if (Date.now() - usoP > 1800000) { gente = []; pintarGente(); return; }
+  var u = perfil.usuario.id; avisoP = Date.now();
+  pedir('presentes', { seccion: actual() }).then(function (r) {
+    if (!perfil || perfil.usuario.id !== u) return;
+    var o = function (p) { return p.id === u ? 1 : 0; };
+    gente = r.presentes.sort(function (a, b) { return o(a) - o(b) || (a.nombre + a.apellido).localeCompare(b.nombre + b.apellido, 'es'); }); pintarGente();
+  }).catch(function () { gente = []; pintarGente(); });
+}
+/** Al cerrar la página o salir, avisa para desaparecer enseguida. */
+function salirGente() {
+  var s = guardado(CLAVE); clearTimeout(relojP); gente = []; pintarGente();
+  if (perfil && s && navigator.sendBeacon) navigator.sendBeacon(window.PANEL.API_URL, JSON.stringify({ accion: 'presentes', sale: 1, sesion: s }));
+}
+addEventListener('pagehide', salirGente);
+addEventListener('pageshow', function (e) { if (e.persisted) avisarGente(); });
+function inicialesP(p) { return (p.nombre.charAt(0) + p.apellido.charAt(0)).toUpperCase(); }
+function dondeP(p) { var s = SECCIONES.filter(function (x) { return x.id === p.seccion; })[0]; return s ? s.nombre : ''; }
+function quienP(p) { return p.id === perfil.usuario.id ? 'Vos' : p.nombre + ' ' + p.apellido; }
+function pintarGente() {
+  var b = $('gente'), n = gente.length, tope = n > 5 ? 4 : 5, t = gente.map(function (p) { return quienP(p) + ', en ' + dondeP(p); }).join('\n');
+  b.hidden = !n; if (!n) { cerrarGente(); return; }
+  b.classList.toggle('solo-g', n === 1 && gente[0].id === perfil.usuario.id); // en el celular no ocupa lugar si no hay nadie más
+  b.title = t; b.setAttribute('aria-label', cuantos(n, 'conectado') + ': ' + t.replace(/\n/g, '; '));
+  b.innerHTML = gente.slice(0, tope).map(function (p) { return '<span class="ini-g">' + esc(inicialesP(p)) + '</span>'; }).join('') + (n > tope ? '<span class="ini-g mas-g">+' + (n - tope) + '</span>' : '') + '<span class="cuantos-g"><i></i>' + n + '</span>';
+  if ($('genteL')) abrirGente();
+}
+function abrirGente() {
+  cerrarGente();
+  var d = document.createElement('div'), r = $('gente').getBoundingClientRect();
+  d.id = 'genteL'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Conectados al panel');
+  d.innerHTML = '<b class="tit-g">Conectados ahora</b>' + gente.map(function (p) { return '<div><span class="ini-g">' + esc(inicialesP(p)) + '</span><span><b>' + esc(quienP(p)) + '</b><small>' + esc(dondeP(p)) + '</small></span></div>'; }).join('');
+  d.style.top = r.bottom + 8 + 'px'; d.style.right = Math.max(8, Math.min(innerWidth - r.right, innerWidth - 268)) + 'px';
+  document.body.appendChild(d); $('gente').setAttribute('aria-expanded', 'true');
+}
+function cerrarGente() { if ($('genteL')) $('genteL').remove(); $('gente').setAttribute('aria-expanded', 'false'); }
+$('gente').onclick = function () { if ($('genteL')) cerrarGente(); else abrirGente(); };
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('genteL')) { cerrarGente(); $('gente').focus(); } });
 /** Lectura del correo en esta PC: 'bien' si está encendida y funcionando, 'mal' si está encendida pero no puede leer, '' si está apagada o no hay extensión. */
 function lecturaActiva() {
   var l, d = document.documentElement.dataset; if (!d.mesaEntradas || !permiso('mesa')) return '';
@@ -275,7 +325,7 @@ function actual() {
 function ir() {
   if (!perfil) return;
   cerrarCapa(); dibujarMenu(); $('cuerpo').classList.remove('con-marco');
-  vigilarMesa(290000); vigilarFirma();
+  vigilarMesa(290000); vigilarFirma(); clearTimeout(relojP); relojP = setTimeout(avisarGente, 1500);
   var id = actual(), s = SECCIONES.filter(function (x) { return x.id === id; })[0];
   $('titulo').textContent = s.nombre; document.title = s.nombre + ' · DPMEI N° 7'; $('cuerpo').scrollTop = 0;
   if (id === 'inicio') inicio();
@@ -294,7 +344,8 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=138"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=139"></iframe>';
+  $('cuerpo').firstChild.onload = function () { var d = this.contentDocument; if (d) USOS.forEach(function (t) { d.addEventListener(t, usando, { passive: true, capture: true }); }); };
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
 window.panelDatos = function (id, releer) {
@@ -1277,7 +1328,7 @@ function detalleM() {
         f.nota ? 'Nota: ' + esc(f.nota) : '', f.motivo ? 'Asignación: ' + esc(f.motivo) : '', f.pasado ? 'Aprobado el ' + dm(f.pasado) + ' ' + esc(f.pasado.slice(11)) : ''].filter(String).join(' · ');
       if (ed && f.pendiente) b = ico('editar', f, '✎', 'Corregir') + ico('rechazar', f, '✕', 'Rechazar');
       else if (ed && f.estado === 'Rechazado' && !f.pasado) b = ico('reabrir', f, '↺', 'Volver a pendiente');
-      return '<tr class="expte' + (f.pendiente && urgenteM(f) ? ' urg' : '') + (extra ? ' con' : '') + '"><td>' + estadoM(f.estado) + '</td><td class="nro">' + (esc(f.nro) || falta('falta')) + (f.juz && f.juz !== unico ? ' ' + chipM(f.juz) : '') + '</td><td class="cara">' + (esc(f.caratula) || falta('sin carátula')) + '</td>' +
+      return '<tr class="expte' + (f.pendiente && urgenteM(f) ? ' urg' : '') + (extra ? ' con' : '') + '"><td>' + estadoM(f.estado) + '</td><td class="nro">' + (esc(f.nro) || falta('falta')) + (f.juz && f.juz !== unico ? ' ' + chipM(f.juz) : '') + '</td><td class="ini-g">' + (esc(f.caratula) || falta('sin carátula')) + '</td>' +
         '<td data-t="Urgente">' + (urgenteM(f) ? '<b class="mal">Sí</b>' : 'No') + '</td><td data-t="Despacha">' + (esc(f.despacha) || falta('sin asignar')) + '</td><td data-t="Vence">' + (f.vence ? dm(f.vence) + '/' + f.vence.slice(0, 4) : '–') + '</td><td class="acc">' + b + '</td></tr>' + (extra ? '<tr class="extra"><td></td><td colspan="6">' + extra + '</td></tr>' : '');
     }).join('') + '</tbody></table>';
   $('volverM').onclick = function () { m.abierto = false; $('cuerpo').querySelector('.mesa').classList.remove('abierto'); var x = $('correosM').querySelector('.on button'); if (x) x.focus(); };
