@@ -822,7 +822,7 @@ function anchoTotal(){ var c=$('cuerpo'), e=getComputedStyle(c); return c.client
 function limitarAncho(w){ return Math.round(Math.max(240,Math.min(w,anchoTotal()-440))); }
 function vPartido(R,P){
   var w=limitarAncho(+local(CLAVE_ANCHO)||ANCHO_DEF), izq=anchoTotal()-w-16;
-  $('cuerpo').innerHTML='<div class="partido" style="grid-template-columns:minmax(0,1fr) 16px '+w+'px"><div class="part-l"><div class="vuelta" role="group" aria-label="Filtros del listado"></div>'+vPendientes(R,P,izq-32)+'</div>'+
+  $('cuerpo').innerHTML='<div class="partido" style="grid-template-columns:minmax(0,1fr) 16px '+w+'px"><div class="part-l"><div class="fl" role="group" aria-label="Filtros del listado"></div>'+vPendientes(R,P,izq-32)+'</div>'+
     '<div class="divisor" role="separator" aria-orientation="vertical" aria-label="Ancho del rendimiento" aria-valuenow="'+w+'" tabindex="0" title="Arrastrá para cambiar el ancho. Doble clic: ancho original"><i></i></div>'+
     '<div class="part-r"><div class="fr" role="group" aria-label="Período del rendimiento"><b>'+(!D.todo?'Tu rendimiento':!st.eq?'Rendimiento de todos':CABEZAS.indexOf(st.eq)<0?'Rendimiento: '+esc(st.eq.toLowerCase()):'Rendimiento del equipo de '+esc(st.eq))+'</b><span>'+esc(P.t)+'</span></div>'+(SECC==='despacho'?vDespacho:vFirma)(st.eq?F.filter(function(r){ return r.equipo===st.eq; }):F,P,w-24)+'</div></div>';
   dibujar();
