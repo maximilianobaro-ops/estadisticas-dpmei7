@@ -26,6 +26,7 @@ var SECCION_MESA = 'Mesa de Entradas', HOJA_BANDEJA = 'Bandeja';
 var DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 var COL_HO = 'Home office', COL_HO_TURNO = 'Home office en turno'; // columnas de Personas, con los días separados por coma
 var HOJA_FECHAS = 'Turnos y feriados', HOJA_CAMBIOS = 'Cambios de home office';
+var HOJA_RESOL = 'Resoluciones'; // Vale para, Desde, Hasta, Nombre, Archivo (id|nombre), Cargó, Cargada el
 var TIPOS_FECHA = ['Turno', 'No laborable'], MODALIDADES = ['Remoto', 'Presencial'];
 
 /** Error con un mensaje que se le puede mostrar al usuario. */
@@ -70,6 +71,9 @@ var ACCIONES = {
   guardarCambio: function (ctx, b) { return editarHomeOffice_(ctx, b, guardarCambio_); },
   agregarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, agregarFecha_); },
   borrarFecha: function (ctx, b) { return editarHomeOffice_(ctx, b, borrarFecha_); },
+  adjuntarResolucion: function (ctx, b) { return editarHomeOffice_(ctx, b, adjuntarResolucion_); },
+  quitarResolucion: function (ctx, b) { return editarHomeOffice_(ctx, b, quitarResolucion_); },
+  abrirResolucion: function (ctx, b) { exigir_(ctx, SECCION_HO, 'Lo propio'); return abrirResolucion_(b); },
   mesa: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Lo propio'); return verMesa_(ctx, b); },
   mesaOrden: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Ver y editar'); return ordenMesa_(ctx, b); },
   expedientes: function (ctx) { return verExpedientes_(ctx); },
@@ -490,6 +494,7 @@ function verHomeOffice_(ctx) {
   var personas = ctx.padron.personas.filter(function (p) { return p.Estado === 'Activo' && (todos || p.ID === ctx.persona.ID); });
   var ids = personas.map(function (p) { return p.ID; });
   return {
+    resoluciones: leerResoluciones_().map(function (r) { return { id: r.id, tipo: r.tipo, desde: r.desde, hasta: r.hasta, nombre: r.nombre, archivo: r.archivo }; }),
     // Solo las fechas: el motivo y la resolución se ven en Licencias.
     licencias: leerLicencias_().filter(function (l) { return ids.indexOf(l.idPersona) >= 0; }).map(function (l) { return { id: l.idPersona, desde: l.Desde, hasta: l.Hasta }; }),
     personas: personas.map(function (p) { return { id: p.ID, nombre: p.Nombres, apellido: p.Apellido, alias: p.Alias, comun: dias_(p[COL_HO]), turno: dias_(p[COL_HO_TURNO]) }; }),
@@ -566,6 +571,48 @@ function borrarFecha_(ctx, b) {
   if (!f) throw aviso_('Esa fecha ya no está. Actualizá la página.', { conflicto: true });
   borrarFila_(HOJA_FECHAS, f.fila);
   registrar_(ctx, [['Fecha borrada', f.tipo, fecha_(f.desde).texto + ' al ' + fecha_(f.hasta).texto + (f.detalle ? ' · ' + f.detalle : ''), '']]);
+}
+
+/* ----- Resoluciones: el PDF o Word que dispone los turnos o los días no laborables de un período. Van a la carpeta "Resoluciones", al lado del padrón. ----- */
+function leerResoluciones_() {
+  var v = Sheets.Spreadsheets.Values.get(padronId_(), "'" + HOJA_RESOL + "'!A2:G", { valueRenderOption: 'UNFORMATTED_VALUE' }).values || [];
+  return v.map(function (f, i) {
+    var a = texto_(f[4]).split('|');
+    return { fila: i + 2, tipo: texto_(f[0]), desde: iso_(f[1]), hasta: iso_(f[2]), nombre: texto_(f[3]) || a.slice(1).join('|'), id: a[0], archivo: a.slice(1).join('|') };
+  }).filter(function (r) { return r.id && r.desde && r.hasta && TIPOS_FECHA.indexOf(r.tipo) >= 0; }).sort(function (a, b) { return a.desde < b.desde ? 1 : a.desde > b.desde ? -1 : 0; });
+}
+function resolucion_(id) {
+  var r = leerResoluciones_().filter(function (x) { return x.id === id; })[0];
+  if (!r) throw aviso_('Esa resolución ya no está. Actualizá la página.', { conflicto: true });
+  return r;
+}
+/** b: { tipo, desde, hasta, titulo, nombre (del archivo), datos (base64) } */
+function adjuntarResolucion_(ctx, b) {
+  var d = fecha_(b.desde), h = fecha_(b.hasta), nombre = texto_(b.nombre).replace(/[\n|\/\\]/g, ' ').slice(-150), tipo = tipoBib_(nombre), titulo = texto_(b.titulo).replace(/\s+/g, ' ').slice(0, 120), bytes;
+  if (TIPOS_FECHA.indexOf(b.tipo) < 0) throw aviso_('Elegí si dispone turnos o días no laborables.');
+  if (h.serie < d.serie) throw aviso_('La fecha final es anterior a la inicial.');
+  if (!titulo) throw aviso_('Poné el nombre de la resolución.');
+  if (!tipo) throw aviso_('Solo se guardan archivos PDF o Word.');
+  try { bytes = Utilities.base64Decode(texto_(b.datos)); } catch (e) { throw aviso_('El archivo llegó dañado. Probá de nuevo.'); }
+  if (!bytes.length) throw aviso_('El archivo llegó vacío.');
+  var padre = DriveApp.getFileById(padronId_()).getParents().next(), it = padre.getFoldersByName('Resoluciones');
+  var id = (it.hasNext() ? it.next() : padre.createFolder('Resoluciones')).createFile(Utilities.newBlob(bytes, tipo, nombre)).getId();
+  var hoy = fecha_(Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd')).serie;
+  Sheets.Spreadsheets.Values.append({ values: [[b.tipo, d.serie, h.serie, titulo, id + '|' + nombre, ctx.persona.Alias || ctx.persona.Nombres, hoy]] }, padronId_(), "'" + HOJA_RESOL + "'!A1:G1", { valueInputOption: 'RAW', insertDataOption: 'OVERWRITE' });
+  registrar_(ctx, [['Resolución adjuntada', b.tipo, '', titulo + ' · ' + d.texto + ' al ' + h.texto]]);
+}
+/** b: { id }. El archivo va a la papelera de Drive, de donde se puede recuperar. */
+function quitarResolucion_(ctx, b) {
+  var r = resolucion_(b.id);
+  borrarFila_(HOJA_RESOL, r.fila);
+  try { DriveApp.getFileById(r.id).setTrashed(true); } catch (e) { console.warn('No se pudo enviar a la papelera la resolución: ' + e.message); }
+  registrar_(ctx, [['Resolución quitada', r.tipo, r.nombre, '']]);
+}
+/** b: { id }. El archivo viaja por el panel, sin compartir la carpeta de Drive. */
+function abrirResolucion_(b) {
+  var r = resolucion_(b.id), blob;
+  try { var f = DriveApp.getFileById(r.id); if (f.isTrashed()) throw new Error('en la papelera'); blob = f.getBlob(); } catch (e) { throw aviso_('No se encontró el archivo en Drive.'); }
+  return { nombre: r.archivo, tipo: tipoBib_(r.archivo) || 'application/octet-stream', datos: Utilities.base64Encode(blob.getBytes()) };
 }
 
 /* ===== Despacho, Firma y visado y Estadísticas ===== */

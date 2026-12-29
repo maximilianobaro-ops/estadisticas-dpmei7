@@ -93,7 +93,7 @@ function avisarCon(t, boton, fn) {
 
 /* ===== Servidor ===== */
 /* Mientras se guarda: cartel abajo, línea en movimiento arriba y ruedita en lo que se tocó. Las que ya muestran su propio avance no están en la lista. */
-var GUARDAN = { firmar: 1, enviar: 1, subir: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, cargarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1, bibliotecaGuardar: 1, bibliotecaEstado: 1, bibliotecaVerificar: 1, bibliotecaArchivo: 1 };
+var GUARDAN = { firmar: 1, enviar: 1, subir: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, cargarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, adjuntarResolucion: 1, quitarResolucion: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1, bibliotecaGuardar: 1, bibliotecaEstado: 1, bibliotecaVerificar: 1, bibliotecaArchivo: 1 };
 var guardandose = 0, relojG, tocado = null;
 document.addEventListener('click', function (e) { tocado = e.target.closest && e.target.closest('button'); }, true);
 document.addEventListener('change', function (e) { tocado = e.target; }, true);
@@ -345,7 +345,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=140"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=141"></iframe>';
   $('cuerpo').firstChild.onload = function () { var d = this.contentDocument; if (d) USOS.forEach(function (t) { d.addEventListener(t, usando, { passive: true, capture: true }); }); };
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
@@ -1521,6 +1521,14 @@ function periodo(a, b) {
   return x[2] + (x[1] === y[1] && x[0] === y[0] ? '' : mes(x, x[0] !== y[0])) + ' al ' + y[2] + mes(y, anio);
 }
 function fechaDe(tipo, desde, hasta) { return datosH.fechas.filter(function (f) { return f.tipo === tipo && f.desde <= hasta && f.hasta >= desde; })[0]; }
+/** Las resoluciones que disponen esa fecha: del mismo tipo y con un período que la abarca. */
+function resolucionesDe(f) { return (datosH.resoluciones || []).filter(function (r) { return r.tipo === f.tipo && r.desde <= f.hasta && r.hasta >= f.desde; }); }
+function botonesResol(f, texto) { return resolucionesDe(f).map(function (r) { return '<button type="button" class="lnk" data-res="' + esc(r.id) + '" title="' + esc(r.nombre) + '">' + texto + '</button>'; }).join(' '); }
+function activarResol() {
+  $('vistaH').querySelectorAll('[data-res]').forEach(function (b) {
+    b.onclick = function () { var r = datosH.resoluciones.filter(function (x) { return x.id === b.dataset.res; })[0]; abrirArchivo('abrirResolucion', r.id, r.archivo, r.nombre, b); };
+  });
+}
 function editaH() { return permiso('homeoffice').nivel === 'Ver y editar'; }
 
 function homeoffice() {
@@ -1537,7 +1545,7 @@ function dibujarHome() {
 }
 function cartelTurno(lunes, viernes) {
   var t = fechaDe('Turno', lunes, viernes), hoy = hoyIso();
-  if (t) return '<div class="cartel turno"><b>Semana de turno</b> · del ' + periodo(t.desde, t.hasta) + '</div>';
+  if (t) return '<div class="cartel turno"><b>Semana de turno</b> · del ' + periodo(t.desde, t.hasta) + (resolucionesDe(t).length ? ' · ' + botonesResol(t, 'Ver resolución') : '') + '</div>';
   var p = datosH.fechas.filter(function (f) { return f.tipo === 'Turno' && f.desde > viernes && f.desde > hoy; })[0];
   if (!p) return '<div class="cartel">No hay próximos turnos cargados.</div>';
   var n = Math.round((new Date(p.desde) - new Date(hoy)) / 86400000);
@@ -1587,7 +1595,8 @@ function verSemana() {
   $('personaH').onchange = function () { personaH = this.value; verSemana(); $('personaH').focus(); };
   $('vistaH').querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { modoH = b.dataset.m; verSemana(); $('vistaH').querySelector('[data-m=' + modoH + ']').focus(); }; });
   if ($('hoyH')) $('hoyH').onclick = function () { lunesH = esta; verSemana(); };
-  $('vistaH').querySelectorAll('.lnk').forEach(function (b) { b.onclick = function () { fichaDias(datosH.personas.filter(function (p) { return p.id === b.dataset.id; })[0]); }; });
+  activarResol();
+  $('vistaH').querySelectorAll('.lnk[data-id]').forEach(function (b) { b.onclick = function () { fichaDias(datosH.personas.filter(function (p) { return p.id === b.dataset.id; })[0]); }; });
   $('vistaH').querySelectorAll('button.dia').forEach(function (b) {
     b.onclick = function () {
       var p = datosH.personas.filter(function (x) { return x.id === b.dataset.p; })[0], i = +b.dataset.i, c = cambio(p, fechas[i]), base = habitual(p, i);
@@ -1611,8 +1620,7 @@ function fichaHome(titulo, campos, leer, ok) {
   f.querySelector('[data-x]').onclick = cerrarCapa;
   f.onsubmit = function (ev) {
     ev.preventDefault(); b.disabled = true; b.textContent = 'Guardando…'; err.hidden = true;
-    var x = leer(f);
-    pedir(x[0], x[1]).then(function (d) { datosH = d; cerrarCapa(); dibujarMenu(); dibujarHome(); avisar(ok); })
+    Promise.resolve().then(function () { return leer(f); }).then(function (x) { return pedir(x[0], x[1]); }).then(function (d) { datosH = d; cerrarCapa(); dibujarMenu(); dibujarHome(); avisar(ok); })
       .catch(function (e) { err.textContent = e.message; err.hidden = false; b.disabled = false; b.textContent = 'Guardar'; });
   };
 }
@@ -1630,17 +1638,42 @@ function verFechas() {
   var l = datosH.fechas.filter(function (f) { return f.hasta >= hoy; }), pasadas = datosH.fechas.filter(function (f) { return f.hasta < hoy; }).reverse();
   function tabla(x, borrar) {
     return '<div class="tabla"><table class="fechas"><tbody>' + x.map(function (f) {
-      return '<tr><td><b>' + periodo(f.desde, f.hasta) + '</b></td><td><span class="pill ' + (f.tipo === 'Turno' ? 'warn' : '') + '">' + esc(f.tipo) + '</span></td><td class="gris">' + esc(f.detalle) + '</td>' +
+      return '<tr><td><b>' + periodo(f.desde, f.hasta) + '</b></td><td><span class="pill ' + (f.tipo === 'Turno' ? 'warn' : '') + '">' + esc(f.tipo) + '</span></td><td class="gris res-h">' + [esc(f.detalle), botonesResol(f, 'Resolución')].filter(Boolean).join(' · ') + '</td>' +
         (borrar ? '<td class="fin"><button type="button" class="lnk" data-n="' + datosH.fechas.indexOf(f) + '" aria-label="Borrar ' + esc(f.tipo) + ', ' + periodo(f.desde, f.hasta) + '">Borrar</button></td>' : '') + '</tr>';
     }).join('') + '</tbody></table></div>';
   }
+  var res = datosH.resoluciones || [], anio = hoy.slice(5) >= '12-01' ? +hoy.slice(0, 4) + 1 : hoy.slice(0, 4);
+  var tablaR = res.length || ed ? '<div class="fila-h res-t"><h2 class="sub-h">Resoluciones</h2>' + (ed ? '<button type="button" class="btn der" id="altaR">Adjuntar resolución</button>' : '') + '</div>' + (res.length ? '<div class="tabla"><table class="fechas resol"><tbody>' + res.map(function (r) {
+    return '<tr><td><button type="button" class="lnk" data-res="' + esc(r.id) + '" title="Abrir ' + esc(r.archivo) + '">' + esc(r.nombre) + '</button></td><td class="gris">' + (r.tipo === 'Turno' ? 'Turnos' : 'Días no laborables') + ', ' + periodo(r.desde, r.hasta) + '</td>' + (ed ? '<td class="fin"><button type="button" class="lnk" data-quita="' + esc(r.id) + '" aria-label="Quitar ' + esc(r.nombre) + '">Quitar</button></td>' : '') + '</tr>';
+  }).join('') + '</tbody></table></div>' : '<p class="gris">Todavía no hay ninguna adjunta.</p>') : '';
   $('vistaH').innerHTML = '<div class="fila-h"><span class="gris">En las semanas de turno se usan los días de home office de turno de cada persona.</span>' + (ed ? '<button type="button" class="btn pri der" id="altaF">Agregar fecha</button>' : '') + '</div>' +
-    (l.length ? tabla(l, ed) : '<p class="gris">No hay próximas fechas cargadas.</p>') + (pasadas.length ? '<h2 class="sub-h">Anteriores</h2>' + tabla(pasadas, false) : '');
+    (l.length ? tabla(l, ed) : '<p class="gris">No hay próximas fechas cargadas.</p>') + tablaR + (pasadas.length ? '<h2 class="sub-h">Anteriores</h2>' + tabla(pasadas, false) : '');
   if (ed) $('altaF').onclick = function () {
     fichaHome('Agregar fecha', '<label class="c ancho">Tipo<select name="tipo"><option>Turno</option><option>No laborable</option></select></label><label class="c">Desde<input type="date" name="desde"></label><label class="c">Hasta<input type="date" name="hasta"></label><label class="c ancho">Detalle (opcional)<input type="text" name="detalle" maxlength="100" autocomplete="off"></label>', function (f) {
       return ['agregarFecha', { tipo: f.tipo.value, desde: f.desde.value, hasta: f.hasta.value, detalle: f.detalle.value }];
     }, 'Fecha agregada');
   };
+  if (ed) $('altaR').onclick = function () {
+    fichaHome('Adjuntar resolución', '<label class="c ancho">Archivo <span class="ayuda">(PDF o Word)</span><input type="file" name="archivo" accept="' + ACEPTA_B + '"></label><label class="c ancho">Nombre<input type="text" name="titulo" maxlength="120" autocomplete="off" placeholder="Res. DGN 1234/25, Anexo IV"></label><label class="c ancho">Dispone<select name="tipo"><option value="Turno">Turnos</option><option value="No laborable">Días no laborables</option></select></label><label class="c">Desde<input type="date" name="desde" value="' + anio + '-01-01"></label><label class="c">Hasta<input type="date" name="hasta" value="' + anio + '-12-31"></label><p class="gris chico ancho" style="margin:0">Va a aparecer al lado de cada fecha cargada de ese período.</p>', function (f) {
+      var a = f.archivo.files[0], mal = a ? malArchivoB(a) : 'Elegí el archivo.'; if (mal) throw new Error(mal);
+      if (!f.titulo.value.trim()) throw new Error('Poné el nombre de la resolución.');
+      return enBase64(a).then(function (t) { return ['adjuntarResolucion', { tipo: f.tipo.value, desde: f.desde.value, hasta: f.hasta.value, titulo: f.titulo.value, nombre: a.name, datos: t }]; });
+    }, 'Resolución adjuntada');
+    var f = $('capa').firstChild; f.archivo.onchange = function () { // propone el nombre y el año que dice el archivo
+      var n = this.files[0] ? this.files[0].name.replace(/\.\w+$/, '').replace(/[_\s]+/g, ' ').trim() : '', y = (n.match(/\b20\d\d\b/) || [])[0];
+      if (n && !f.titulo.value.trim()) f.titulo.value = n.slice(0, 120);
+      if (y) { f.desde.value = y + '-01-01'; f.hasta.value = y + '-12-31'; }
+    };
+  };
+  activarResol();
+  $('vistaH').querySelectorAll('[data-quita]').forEach(function (b) {
+    b.onclick = function () {
+      if (!b.dataset.si) { b.dataset.si = 1; b.textContent = 'Confirmar'; return; }
+      b.disabled = true;
+      pedir('quitarResolucion', { id: b.dataset.quita }).then(function (d) { datosH = d; avisar('Resolución quitada'); })
+        .catch(function (e) { if (!e.reingresar) avisar(e.message); if (e.conflicto) homeoffice(); }).then(function () { if (perfil && actual() === 'homeoffice') dibujarHome(); });
+    };
+  });
   $('vistaH').querySelectorAll('[data-n]').forEach(function (b) {
     b.onclick = function () {
       if (!b.dataset.si) { b.dataset.si = 1; b.textContent = 'Confirmar'; return; } // primer toque: pide confirmación en el mismo botón
@@ -2320,11 +2353,12 @@ function bajarArchivo(d, w) {
   setTimeout(function () { URL.revokeObjectURL(url); }, 600000);
 }
 /** Abre el fallo completo: el PDF, en otra pestaña; en el celular y con Word, se descarga. La pestaña se abre antes de pedirlo para que el navegador no la bloquee. */
-function abrirArchivoB(id, b) {
-  var f = falloB(id), pdf = /\.pdf$/i.test(f.Archivo) && matchMedia('(pointer:fine)').matches, w = pdf ? window.open('', '_blank') : null, t = b.textContent;
-  if (w) { w.document.title = f['Título']; w.document.body.textContent = 'Abriendo el archivo…'; }
+function abrirArchivoB(id, b) { var f = falloB(id); abrirArchivo('bibliotecaAbrir', id, f.Archivo, f['Título'], b); }
+function abrirArchivo(accion, id, nombre, titulo, b) {
+  var pdf = /\.pdf$/i.test(nombre) && matchMedia('(pointer:fine)').matches, w = pdf ? window.open('', '_blank') : null, t = b.textContent;
+  if (w) { w.document.title = titulo; w.document.body.textContent = 'Abriendo el archivo…'; }
   b.disabled = true; b.textContent = 'Abriendo…';
-  pedir('bibliotecaAbrir', { id: id }).then(function (d) {
+  pedir(accion, { id: id }).then(function (d) {
     bajarArchivo(d, w);
   }).catch(function (e) { if (w) w.close(); if (!e.reingresar) avisar(e.message); }).then(function () { b.disabled = false; b.textContent = t; });
 }
