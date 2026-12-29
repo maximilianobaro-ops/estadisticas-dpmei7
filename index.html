@@ -207,7 +207,8 @@ td .mb{display:inline-block;height:8px;border-radius:0 4px 4px 0;background:var(
 /* Para subir: dorado mientras quede algo; el brillo pasa una vez al entrar y cuando se suma uno */
 .chip.hay{border-color:var(--gold)}.chip.hay:not(.on){background:var(--warn-bg);color:var(--warn-ink);font-weight:600}.chip.hay span{opacity:1}
 .chip.brilla{position:relative;overflow:hidden}.chip.brilla::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 30%,rgba(201,162,39,.6) 50%,transparent 70%);transform:translateX(-120%);animation:brillo 1.1s .35s ease-out}@keyframes brillo{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
-@media (prefers-reduced-motion:reduce){.chip.brilla::after{animation:none}}
+#recargar{display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative;overflow:hidden;vertical-align:middle}.vuelta{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#recargar.girando{cursor:progress;opacity:1;border-color:var(--gold)!important;background:rgba(201,162,39,.16)!important;box-shadow:0 0 0 2px rgba(201,162,39,.28)}#recargar.girando .vuelta{animation:vuelta .9s linear infinite}#recargar.girando::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 30%,rgba(201,162,39,.5) 50%,transparent 70%);transform:translateX(-120%);animation:brillo 1.3s ease-in-out infinite}@keyframes vuelta{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.chip.brilla::after,#recargar::after,#recargar .vuelta{animation:none!important}}
 .btn{border:1px solid #c3cad6;background:var(--card);color:var(--ink);border-radius:8px;height:30px;padding:0 12px;font-size:12.5px;cursor:pointer;font-weight:600}
 .btn:hover{background:var(--line2)}
 .mas{display:block;margin:10px auto 0}
@@ -336,7 +337,7 @@ html,body{overflow-x:hidden}
   </div>
   <div class="cab-der">
     <span class="usuario" id="usuario">—</span><button id="salir" class="salir" type="button" title="Cerrar la sesión en este navegador" hidden>Salir</button>
-    <div class="actualizado"><span id="actualizado"></span><button id="recargar" type="button" title="Volver a leer la planilla">↻ Actualizar</button><span id="cuenta" class="cuenta" title="Próxima actualización automática"></span></div>
+    <div class="actualizado"><span id="actualizado"></span><button id="recargar" type="button" title="Volver a leer la planilla"><svg class="vuelta" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 2.8v5h-5"/></svg><span>Actualizar</span></button><span id="cuenta" class="cuenta" title="Próxima actualización automática"></span></div>
   </div>
 </header>
 
@@ -459,14 +460,15 @@ function ingresar(){
   google.accounts.id.renderButton($('botonGoogle'),{theme:'filled_blue',size:'large',text:'continue_with',locale:'es'});
   google.accounts.id.prompt();
 }
+function actualizando(si){ var b=$('recargar'); b.classList.toggle('girando',si); b.setAttribute('aria-busy',si); b.lastElementChild.textContent=si?'Actualizando…':'Actualizar'; $('cuenta').style.visibility=si?'hidden':''; }
 function pedirDatos(silencioso){
   AUD_VENCE=true; // se vuelve a leer si la solapa está a la vista
   if (!silencioso){ devolverFiltros(); $('cuerpo').innerHTML='<div class="cargando">Cargando datos de la planilla…</div>'; }
-  else $('recargar').classList.add('girando');
+  else actualizando(true);
   if (EN){
     parent.panelDatos(SECC, silencioso).then(function(d){ SEG=d.segundos; iniciar(d, !!D); programar(); })
       .catch(function(e){ if (e.reingresar) return; if (D) programar(); else error('No se pudieron leer los datos: '+e.message); })
-      .then(function(){ $('recargar').classList.remove('girando'); });
+      .then(function(){ actualizando(false); });
     return;
   }
   var cuerpo = TOKEN && tokenVigente(TOKEN) ? {token:TOKEN} : {sesion:sesion()};
@@ -486,7 +488,7 @@ function pedirDatos(silencioso){
       if (!sesion()){ try { google.accounts.id.disableAutoSelect(); } catch(x){} ingresar(); var m=document.createElement('p'); m.className='aviso'; m.textContent=(e && e.message) || String(e); $('cuerpo').firstChild.insertBefore(m,$('cuerpo').firstChild.firstChild); return; }
       error('No se pudieron leer los datos: '+(e && e.message || e));
     })
-    .then(function(){ $('recargar').classList.remove('girando'); });
+    .then(function(){ actualizando(false); });
 }
 function salir(){
   sesion(null); TOKEN=null; D=null; clearTimeout(RELOJ); PROXIMO=0; $('salir').hidden=true;
@@ -507,7 +509,7 @@ function programar(){
 /* Cuenta regresiva hasta la próxima actualización automática. */
 setInterval(function(){
   var el=$('cuenta'); if (!el) return;
-  if ($('recargar').classList.contains('girando')){ el.textContent='· actualizando…'; return; }
+  if ($('recargar').classList.contains('girando')) return;
   if (!PROXIMO){ el.textContent=''; return; }
   var r=Math.max(0,Math.ceil((PROXIMO-Date.now())/1000));
   el.textContent='· se actualiza en '+Math.floor(r/60)+':'+('0'+r%60).slice(-2);
@@ -820,7 +822,7 @@ function anchoTotal(){ var c=$('cuerpo'), e=getComputedStyle(c); return c.client
 function limitarAncho(w){ return Math.round(Math.max(240,Math.min(w,anchoTotal()-440))); }
 function vPartido(R,P){
   var w=limitarAncho(+local(CLAVE_ANCHO)||ANCHO_DEF), izq=anchoTotal()-w-16;
-  $('cuerpo').innerHTML='<div class="partido" style="grid-template-columns:minmax(0,1fr) 16px '+w+'px"><div class="part-l"><div class="fl" role="group" aria-label="Filtros del listado"></div>'+vPendientes(R,P,izq-32)+'</div>'+
+  $('cuerpo').innerHTML='<div class="partido" style="grid-template-columns:minmax(0,1fr) 16px '+w+'px"><div class="part-l"><div class="vuelta" role="group" aria-label="Filtros del listado"></div>'+vPendientes(R,P,izq-32)+'</div>'+
     '<div class="divisor" role="separator" aria-orientation="vertical" aria-label="Ancho del rendimiento" aria-valuenow="'+w+'" tabindex="0" title="Arrastrá para cambiar el ancho. Doble clic: ancho original"><i></i></div>'+
     '<div class="part-r"><div class="fr" role="group" aria-label="Período del rendimiento"><b>'+(!D.todo?'Tu rendimiento':!st.eq?'Rendimiento de todos':CABEZAS.indexOf(st.eq)<0?'Rendimiento: '+esc(st.eq.toLowerCase()):'Rendimiento del equipo de '+esc(st.eq))+'</b><span>'+esc(P.t)+'</span></div>'+(SECC==='despacho'?vDespacho:vFirma)(st.eq?F.filter(function(r){ return r.equipo===st.eq; }):F,P,w-24)+'</div></div>';
   dibujar();
@@ -1829,7 +1831,7 @@ $('desde').addEventListener('change',render); $('hasta').addEventListener('chang
 $('fEquipo').addEventListener('change',function(){ st.eq=this.value; st.desp=st.desp.filter(function(d){ return F.some(function(r){ return r.desp===d&&(!st.eq||r.equipo===st.eq); }); }); render(); });
 $('fFuero').addEventListener('change',function(){ st.fuero=this.value; render(); });
 $('limpiar').addEventListener('click',function(){ st.rev=[]; st.desp=[]; st.juz=[]; st.eq=st.fuero=st.quien=st.buscar=''; ['fEquipo','fFuero'].forEach(function(i){$(i).value='';}); render(); });
-$('recargar').addEventListener('click',function(){ if (!EN && window.API_URL && D && sesion()) pedirDatos(true); else cargar(); });
+$('recargar').addEventListener('click',function(){ if(this.classList.contains('girando')) return; if (!EN && window.API_URL && D && sesion()) pedirDatos(true); else cargar(); });
 $('salir').addEventListener('click',function(){ if (window.API_URL && sesion() && confirm('¿Cerrar la sesión en este navegador?')) salir(); });
 $('btnFiltros').addEventListener('click',function(){ document.querySelector('.filtros').classList.toggle('abiertos'); });
 document.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(!b) return; st.vista=b.dataset.v; st.limite=200; if(LISTA&&EN) local(CLAVE_PART,st.vista==='partido'?'1':null); render(); });

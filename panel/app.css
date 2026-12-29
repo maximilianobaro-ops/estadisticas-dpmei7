@@ -348,6 +348,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
   .pasos-x{grid-template-columns:1fr;gap:0}.pasos-x li{padding:0 0 14px 26px}.pasos-x li::before{top:4px;left:4px}.pasos-x li:not(:last-child)::after{top:16px;bottom:-4px;left:9px;right:auto;width:2px;height:auto}.pasos-x li:last-child{padding-bottom:0}
   #buscarC{height:50px;font-size:17px}.res-c button{grid-template-columns:auto 1fr}.res-c .c{grid-column:1/-1}.res-c .pill{justify-self:start;grid-column:1/-1}.ficha-c{padding:15px 14px}.ficha-c .pjn-c{margin:6px 0 0;width:100%;justify-content:center;min-height:42px}
 }
+.btn.act{display:inline-flex;align-items:center;justify-content:center;gap:6px;position:relative;overflow:hidden;vertical-align:middle}.vuelta{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.btn.act.girando{cursor:progress;opacity:1;border-color:var(--gold)!important;background:rgba(201,162,39,.16)!important;box-shadow:0 0 0 2px rgba(201,162,39,.28)}.btn.act.girando .vuelta{animation:vuelta .9s linear infinite}.btn.act.girando::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 30%,rgba(201,162,39,.5) 50%,transparent 70%);transform:translateX(-120%);animation:brillo 1.3s ease-in-out infinite}@keyframes vuelta{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* Hoja impresa: solo el contenido, en fondo claro */
