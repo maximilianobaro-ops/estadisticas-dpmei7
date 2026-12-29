@@ -9,8 +9,8 @@ var CFG = {
   // ID de las planillas: propiedades de script "padronId" y "mesaId"; "mesaUrl" es la aplicación web del script de esa planilla (Configuración del proyecto → Propiedades).
   CLIENT_ID: '712318095805-kn9nb8vd23uai5bb4dv5an1diet29stv.apps.googleusercontent.com',
   DIAS_SESION: 30,
-  // Etapa de prueba: solo entran quienes pueden editar Usuarios y permisos. Poner en false para abrirlo a la oficina.
-  SOLO_ADMINISTRADORES: true,
+  // En true solo entran quienes pueden editar Usuarios y permisos. En false, toda persona activa del padrón con su cuenta de Google cargada.
+  SOLO_ADMINISTRADORES: false,
   // Último número de ID usado en la carga inicial del padrón (los ID no se reutilizan).
   ULTIMO_ID: 21
 };
@@ -884,7 +884,7 @@ function subidoHoy_(ctx, f, hoy, marcas) {
   return marcas.indexOf(t.slice(0, 12)) >= 0 ? t : '';
 }
 /** b: { fila, clave } o { fila, clave, deshacer }. */
-function marcarSubido_(ctx, b) { return firmarEn_(ctx, ingresosId_(), b, 'subido'); }
+function marcarSubido_(ctx, b) { if (!nivelSubir_(ctx)) throw aviso_('No tenés habilitado marcar expedientes como subidos.'); return firmarEn_(ctx, ingresosId_(), b, 'subido'); }
 
 /* A firmar: el despachante lo pasa a quien visa o firma. Completa lo que falte de "A firmar" (H, fecha del día) y "Destino" (I).
  * Si estaba observado, lo vuelve a mandar al mismo destino: actualiza la fecha y vacía "Pase Mesa" (J).
