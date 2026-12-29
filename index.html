@@ -1568,7 +1568,7 @@ function vPendientes(R,P,an){
     '<span class="busca"><input type="search" id="buscar" placeholder="'+(LISTA&&!salidos?'Buscar número, carátula, despachante…':'Buscar nro., carátula…')+'" value="'+esc(st.buscar)+'" style="width:'+(LISTA&&!salidos?280:190)+'px">'+
     '<button class="btn" id="csv" type="button" title="Descargar CSV">'+(salidos?'CSV':'Descargar CSV')+'</button></span></div>'+
     '<div class="nota">'+(mira?'Pasados a la firma: '+esc(P.t.charAt(0).toLowerCase()+P.t.slice(1))+'. ':'Situación al '+fmt(HOY)+'. '+(LISTA?'No depende del período. ':''))+nf(L.length)+' expediente'+(L.length===1?'':'s')+(fsel[0]==='porvencer'?' que '+(L.length===1?'vence':'vencen')+' hasta el '+DIAS_L[dow(lim)]+' '+fmtc(lim):'')+'.'+(fsel[0]==='subir'?(D.subeTodos?' Ya están firmados':' Son los tuyos ya firmados')+': al subir el dictamen al PJN, tocá Subido.':'')+(!LISTA&&st.quien?' Solo lo que tiene <b>'+esc(st.quien)+'</b>. <button type="button" class="nomrev" data-quien="'+esc(st.quien)+'" style="color:var(--s1);text-decoration:underline">Ver lo de todos</button>':'')+'</div>';
-  if(!L.length) return h+'<div class="vacio">'+(fsel[0]==='subir'&&!Object.keys(D.subir||{}).length?'No te queda nada para subir.':'No hay expedientes con estos filtros.')+'</div></div>';
+  if(!L.length) return h+'<div class="vacio">'+(q?'Ningún expediente contiene <b>“'+esc(st.buscar.trim())+'”</b>. <button type="button" class="limpiar" id="sinBuscar" style="font-size:inherit">Quitar la búsqueda</button>':fsel[0]==='subir'&&!Object.keys(D.subir||{}).length?'No te queda nada para subir.':'No hay expedientes con estos filtros.')+'</div></div>';
   var ch=an&&an<1000, uno=['vencidos','todos','despachados'].indexOf(fsel[0])<0, vIng=!ch, vEst=!ch||!uno, vEsp=espera&&(!ch||uno&&an>=680), fe=ch?fmtc:fmt;
   var cols=7+(acc?1:0)+(vIng?1:0)+(vEst?1:0)+(espera?1:0)+(vEsp?1:0);
   function fecha(d,cls){ return '<td class="'+cls+'"'+(ch&&d!=null?' title="'+fmt(d)+'"':'')+'>'+(d==null?'—':fe(d))+'</td>'; }
@@ -1828,7 +1828,7 @@ $('periodo').addEventListener('click',function(e){ var b=e.target.closest('butto
 $('desde').addEventListener('change',render); $('hasta').addEventListener('change',render);
 $('fEquipo').addEventListener('change',function(){ st.eq=this.value; st.desp=st.desp.filter(function(d){ return F.some(function(r){ return r.desp===d&&(!st.eq||r.equipo===st.eq); }); }); render(); });
 $('fFuero').addEventListener('change',function(){ st.fuero=this.value; render(); });
-$('limpiar').addEventListener('click',function(){ st.rev=[]; st.desp=[]; st.juz=[]; st.eq=st.fuero=st.quien=''; ['fEquipo','fFuero'].forEach(function(i){$(i).value='';}); render(); });
+$('limpiar').addEventListener('click',function(){ st.rev=[]; st.desp=[]; st.juz=[]; st.eq=st.fuero=st.quien=st.buscar=''; ['fEquipo','fFuero'].forEach(function(i){$(i).value='';}); render(); });
 $('recargar').addEventListener('click',function(){ if (!EN && window.API_URL && D && sesion()) pedirDatos(true); else cargar(); });
 $('salir').addEventListener('click',function(){ if (window.API_URL && sesion() && confirm('¿Cerrar la sesión en este navegador?')) salir(); });
 $('btnFiltros').addEventListener('click',function(){ document.querySelector('.filtros').classList.toggle('abiertos'); });
@@ -1852,6 +1852,7 @@ $('cuerpo').addEventListener('click',function(e){
   if(k){ var v=k.dataset.ir.split(':'); if(EN && !EN.vistas[v[0]]){ parent.panelIr(v[0]); return; } st.vista=v[0]; st.quien=''; if(v[1]) st.estado=v[1]; st.limite=200; render(); scrollTo(0,0); return; }
   var c=e.target.closest('[data-estado]'); if(c){ st.estado=c.dataset.estado; st.limite=200; render(); return; }
   var t=e.target.closest('[data-ord]'); if(t){ var p=t.dataset.ord.split(':'); var o=p[0]==='P'?st.ordP:p[0]==='H'?st.ordH:p[0]==='D'?st.ordD:p[0]==='E'?st.ordE:p[0]==='R'?st.ordR:p[0]==='S'?st.ordS:p[0]==='T'?st.ordT:st.ordF; if(o.k===p[1]) o.d=-o.d; else { o.k=p[1]; o.d=(p[1]==='k'||p[0]==='P')?1:-1; } render(); return; }
+  if(e.target.id==='sinBuscar'){ st.buscar=''; render(); $('buscar').focus(); return; }
   if(e.target.id==='mas'){ st.limite+=300; render(); return; }
   if(e.target.id==='csv'){ descargarCSV(); }
 });
