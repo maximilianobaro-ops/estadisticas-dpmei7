@@ -59,7 +59,7 @@ function doPost(e) {
 }
 
 var ACCIONES = {
-  entrar: function (ctx) { guardarFoto_(ctx); ctx.perfil.turnos = proximosTurnos_(ctx); ctx.perfil.licencias = proximasLicencias_(ctx); ctx.perfil.audiencias = proximasAudiencias_(ctx); if (administra_(ctx.padron, ctx.persona.roles)) ctx.perfil.respaldo = estadoRespaldo_(); return ctx.perfil; },
+  entrar: function (ctx) { guardarFoto_(ctx); ctx.perfil.turnos = proximosTurnos_(ctx); ctx.perfil.licencias = proximasLicencias_(ctx); ctx.perfil.audiencias = proximasAudiencias_(ctx); ctx.perfil.miVista = miVista_(ctx); if (administra_(ctx.padron, ctx.persona.roles)) ctx.perfil.respaldo = estadoRespaldo_(); return ctx.perfil; },
   usuarios: function (ctx) { exigir_(ctx, SECCION_USUARIOS, 'Ver todo'); return listarUsuarios_(ctx); },
   guardarPersona: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPersona_(identificar_(ctx.correo), b); }); },
   guardarPermiso: function (ctx, b) { exigir_(ctx, SECCION_USUARIOS, 'Ver y editar'); return conCandado_(function () { return guardarPermiso_(identificar_(ctx.correo), b); }); },
@@ -88,6 +88,7 @@ var ACCIONES = {
   despacho: function (ctx, b) { return verDespacho_(ctx, b); },
   caratulas: function (ctx) { return caratulasEgresados_(ctx); },
   avisosDespacho: function (ctx) { return avisosDespacho_(ctx); },
+  miVista: function (ctx, b) { exigir_(ctx, 'Estadísticas', 'Lo propio'); return conCandado_(function () { return guardarMiVista_(ctx, b); }); },
   firmar: function (ctx, b) { return conCandado_(function () { return marcarFirmado_(ctx, b); }); },
   enviar: function (ctx, b) { return conCandado_(function () { return pasarAFirmar_(ctx, b); }); },
   subir: function (ctx, b) { return conCandado_(function () { return marcarSubido_(ctx, b); }); }
@@ -100,6 +101,26 @@ function atender_(correo, body) {
   var r = ACCIONES[accion](identificar_(correo), body);
   if (/^(guardar|borrar)(Persona|Permiso|Rol)$/.test(accion)) CacheService.getScriptCache().remove('gente');
   return r;
+}
+
+/* ===== Mi vista: los gráficos de Estadísticas que fijó cada persona, en su orden =====
+ * Se guarda solo el nombre de cada gráfico, en una propiedad por persona. Los datos los calcula la página con lo que esa persona puede ver.
+ * b: { op: 'poner', g, en (posición, opcional) }, { op: 'sacar', g } o { op: 'cambiar', g, con } (se cambian de lugar). Cada cambio se aplica sobre lo guardado, así dos computadoras abiertas no se pisan. */
+var TOPE_MI_VISTA = 40;
+function miVista_(ctx) { return JSON.parse(PropertiesService.getScriptProperties().getProperty('mivista_' + ctx.persona.ID) || '[]'); }
+function guardarMiVista_(ctx, b) {
+  var l = miVista_(ctx), g = String(b.g || ''), i = l.indexOf(g);
+  if (!/^[a-z][a-z0-9:-]{1,39}$/.test(g)) throw aviso_('Ese gráfico no se puede fijar.');
+  if (b.op === 'poner') {
+    if (i < 0) {
+      if (l.length >= TOPE_MI_VISTA) throw aviso_('Mi vista ya tiene ' + TOPE_MI_VISTA + ' gráficos: quitá alguno para sumar otro.');
+      l.splice(typeof b.en === 'number' && b.en >= 0 ? b.en : l.length, 0, g);
+    }
+  } else if (b.op === 'sacar') { if (i >= 0) l.splice(i, 1); }
+  else if (b.op === 'cambiar') { var j = l.indexOf(String(b.con || '')); if (i >= 0 && j >= 0) { l[i] = l[j]; l[j] = g; } }
+  else throw aviso_('Acción desconocida.');
+  PropertiesService.getScriptProperties().setProperty('mivista_' + ctx.persona.ID, JSON.stringify(l));
+  return { lista: l };
 }
 
 /* ===== Quién está conectado =====
