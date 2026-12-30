@@ -351,7 +351,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=146"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=147"></iframe>';
   $('cuerpo').firstChild.onload = function () { var d = this.contentDocument; if (d) USOS.forEach(function (t) { d.addEventListener(t, usando, { passive: true, capture: true }); }); };
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
@@ -769,7 +769,7 @@ function pedirX(callado) {
   }).catch(function (e) {
     leidaX = 0; if (e.reingresar || !enExpedientes() || callado) return;
     if (datosX) { avisar(e.message); pintarX(); }
-    else if ($('listaC')) $('listaC').innerHTML = '<div class="vacio"><b>No se pudieron cargar los expedientes</b><p>' + esc(e.message) + '</p></div>';
+    else if ($('listaC')) { actualizando($('actC'), false); $('listaC').innerHTML = '<div class="vacio"><b>No se pudieron cargar los expedientes</b><p>' + esc(e.message) + '</p></div>'; }
     else { $('cuerpo').innerHTML = solapasM() + '<div class="vacio"><b>No se pudieron cargar los expedientes</b><p>' + esc(e.message) + '</p></div>'; clicsSolapasM(); }
   });
 }
@@ -973,8 +973,9 @@ function respuestaX(g) {
   return 'Tiene ' + p.length + ' vistas pendientes. La última ingresó el ' + cortaX(p[0].fIng) + '. ' + fraseX(p[0]);
 }
 function dibujarC() {
-  $('cuerpo').innerHTML = '<div class="pag-x pag-c">' + solapasM() + '<div class="busca-c"><input type="search" id="buscarC" placeholder="Número o apellido" aria-label="Buscar un expediente por número o apellido" autocomplete="off" value="' + esc(x.buscarC) + '"></div><div id="listaC" aria-live="polite"></div><p class="gris chico" id="datosC"></p></div>';
+  $('cuerpo').innerHTML = '<div class="pag-x pag-c">' + solapasM() + '<div class="busca-c"><input type="search" id="buscarC" placeholder="Número o apellido" aria-label="Buscar un expediente por número o apellido" autocomplete="off" value="' + esc(x.buscarC) + '"><span class="act-c"><span class="gris chico" id="datosC"></span><button type="button" class="btn mini act" id="actC">' + ACTUALIZAR + '</button></span></div><div id="listaC" aria-live="polite"></div><p class="gris chico" id="notaC">Busca en todos los expedientes de la Defensoría.</p></div>';
   clicsSolapasM(); cabeceraC(); listaC();
+  $('actC').onclick = function () { actualizando($('actC'), true); leidaAudX = 0; pedirX(); };
   var espera; $('buscarC').oninput = function () { var v = this.value; clearTimeout(espera); espera = setTimeout(function () { x.buscarC = v; x.abiertoC = ''; if ($('listaC')) listaC(); }, 150); };
   $('listaC').onclick = function (e) {
     if (clicComunX(e)) return;
@@ -984,7 +985,7 @@ function dibujarC() {
   };
   if (matchMedia('(hover:hover)').matches) { $('buscarC').focus(); $('buscarC').select(); }
 }
-function cabeceraC() { $('datosC').textContent = datosX ? 'Busca en todos los expedientes de la Defensoría. Datos al ' + dm(datosX.hoy) + ' ' + datosX.hora + '.' : ''; }
+function cabeceraC() { $('datosC').textContent = datosX ? 'Datos al ' + dm(datosX.hoy) + ' ' + datosX.hora : ''; actualizando($('actC'), !datosX); }
 /* La columna de al lado: números, cuándo entró, audiencias y relacionados. Nada por persona: la ve toda la oficina. */
 var audX = null, leidaAudX = 0;
 function pedirAudX() {
