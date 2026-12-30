@@ -1318,14 +1318,14 @@ function probarCarga() {
   deshacerExpediente_(ctx, id, { fila: r.fila, id: r.id, valores: r.valores, deshacer: true });
   console.log(todo() === antes ? 'quitada: quedó igual' : 'DISTINTA');
 }
-/** Audiencias con número de expediente, en breve, para la Consulta de Mesa: [número, fecha, hora, modalidad, quién va, ID, estado de la ficha, archivos]. Cada archivo: [nombre, enlace si no está en Drive]. De toda la oficina: todos los empleados pueden ver todos los casos. */
+/** Audiencias con número de expediente, en breve, para la Consulta de Mesa: [número, fecha, hora, modalidad, quién va, ID, estado de la ficha, archivos, qué pasó, resultado]. Cada archivo: [nombre, enlace si no está en Drive]. De toda la oficina: todos los empleados pueden ver todos los casos. */
 function audienciasExptes_(ctx) {
   if (!PropertiesService.getScriptProperties().getProperty('audienciasId')) return { filas: [] };
   var porId = {}; ctx.padron.personas.forEach(function (p) { porId[p.ID] = p; });
   return { filas: leerAud_().lista.filter(function (a) { return !a.Estado && /\d+\s*\/\s*\d{2}/.test(a['Expte.']); }).map(function (a) {
     var p = porId[a['ID asignado']];
     return [a['Expte.'], a.Fecha, a.Hora, a.Modalidad, a['ID asignado'] === NO_VAMOS ? NO_VAMOS : p ? p.Alias || p.Nombres : a.Asignado,
-      a.ID, a.Ficha, archivos_(a.Archivos).map(function (x) { return [x.nombre].concat(idDrive_(x.enlace) ? [] : x.enlace); })];
+      a.ID, a.Ficha, archivos_(a.Archivos).map(function (x) { return [x.nombre].concat(idDrive_(x.enlace) ? [] : x.enlace); })].concat(a['Qué pasó'] ? [a['Qué pasó'], a.Resultado] : []);
   }) };
 }
 function idDrive_(enlace) { return (String(enlace).match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]{20,})/) || [])[1]; }
