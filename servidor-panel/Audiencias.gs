@@ -6,8 +6,9 @@
  * de la Web de audiencias, donde se copia cada día; y "audienciasWeb", la dirección de esa web (opcional).
  */
 var SECCION_AUD = 'Audiencias';
-var COLS_AUD = ['ID', 'Fecha', 'Hora', 'Juzgado', 'Carátula', 'Expte.', 'Objeto', 'Modalidad', 'Despachante', 'ID asignado', 'Asignado', 'Ficha', 'Archivos', 'Conexión', 'Código', 'Teléfono', 'Observación', 'Va', 'A revisar', 'Estado', 'Correo', 'Original'];
+var COLS_AUD = ['ID', 'Fecha', 'Hora', 'Juzgado', 'Carátula', 'Expte.', 'Objeto', 'Modalidad', 'Despachante', 'ID asignado', 'Asignado', 'Ficha', 'Archivos', 'Conexión', 'Código', 'Teléfono', 'Observación', 'Va', 'A revisar', 'Estado', 'Correo', 'Original', 'Qué pasó', 'Resultado', 'Nueva audiencia', 'Cargó'];
 var EDITA_AUD = ['Fecha', 'Hora', 'Juzgado', 'Carátula', 'Expte.', 'Objeto', 'Modalidad', 'Despachante', 'Ficha', 'Conexión', 'Código', 'Teléfono', 'Observación']; // lo que se corrige a mano y lo que trae el mail
+var PASO_AUD = ['Se hizo', 'Pasó a otra fecha', 'No se hizo'], DE_AUD = 'aud:'; // DE_AUD + ID en Correo: la creó el resultado de esa audiencia
 var MODALIDADES_AUD = ['Presencial', 'Virtual', 'Mixta', 'Entrevista'];
 var NO_VAMOS = 'NO', TZ_AUD = 'America/Argentina/Buenos_Aires', DESDE_DEFENSORA = '09:30';
 var PATRIMONIALES = [13, 17, 39, 44, 54, 58, 59, 60, 96, 97, 101, 107]; // si no alcanza la gente, primero se cubren las de familia
@@ -18,13 +19,14 @@ ACCIONES.audienciasFicha = function (ctx, b) { return editarAudiencias_(ctx, b, 
 ACCIONES.audienciasAdjuntar = function (ctx, b) { return editarAudiencias_(ctx, b, adjuntarFichaAud_); };
 ACCIONES.audienciasAsignar = function (ctx, b) { return editarAudiencias_(ctx, b, asignarAud_); };
 ACCIONES.audienciasGuardar = function (ctx, b) { return editarAudiencias_(ctx, b, guardarAud_); };
+ACCIONES.audienciasResultado = function (ctx, b) { return editarAudiencias_(ctx, b, resultadoAud_, 'Lo propio'); }; // qué puede tocar cada uno se controla adentro
 ACCIONES.audienciasCopiar = function (ctx, b) { return editarAudiencias_(ctx, b, copiarDiaAud_); };
 
-function editarAudiencias_(ctx, b, fn) {
-  exigir_(ctx, SECCION_AUD, 'Ver y editar');
+function editarAudiencias_(ctx, b, fn, nivel) {
+  nivel = nivel || 'Ver y editar'; exigir_(ctx, SECCION_AUD, nivel);
   return conCandado_(function () {
     var c = identificar_(ctx.correo);
-    exigir_(c, SECCION_AUD, 'Ver y editar');
+    exigir_(c, SECCION_AUD, nivel);
     var extra = fn(c, b) || {};
     if (b.breve) return extra; // al guardar muchas fichas seguidas no se relee todo cada vez: Google limita las lecturas por minuto
     var dentro = !extra.dia || (b.desde && b.desde <= extra.dia && (b.hasta || b.desde) >= extra.dia); // si el cambio cae en lo que se está mirando, se devuelve eso
@@ -175,7 +177,7 @@ function audId_() {
 function archivos_(t) { return texto_(t).split('\n').filter(String).map(function (l) { var i = l.lastIndexOf(' | '); return i < 0 ? { nombre: l, enlace: '' } : { nombre: l.slice(0, i), enlace: l.slice(i + 3) }; }); }
 function deArchivos_(l) { return l.map(function (x) { return x.nombre + (x.enlace ? ' | ' + x.enlace : ''); }).join('\n'); }
 function leerAud_() {
-  var r = Sheets.Spreadsheets.Values.batchGet(audId_(), { ranges: ["'Audiencias'!A1:V", "'Correos'!A2:H", "'Visado'!A2:F"], valueRenderOption: 'UNFORMATTED_VALUE' }).valueRanges;
+  var r = Sheets.Spreadsheets.Values.batchGet(audId_(), { ranges: ["'Audiencias'!A1:Z", "'Correos'!A2:H", "'Visado'!A2:F"], valueRenderOption: 'UNFORMATTED_VALUE' }).valueRanges;
   var v = r[0].values || [], cab = (v[0] || []).map(texto_);
   COLS_AUD.forEach(function (c, i) { if (cab[i] !== c) throw new Error('La hoja Audiencias tiene cambiada la columna "' + c + '".'); });
   return {
@@ -200,7 +202,7 @@ function agregarAud_(d, l) {
   var n = d.lista.reduce(function (m, a) { return Math.max(m, parseInt(a.ID.replace(/\D/g, ''), 10) || 0); }, +pr.getProperty('ultimaAudiencia') || 0);
   l.forEach(function (a) { n++; a.ID = 'A' + ('0000' + n).slice(-Math.max(5, String(n).length)); });
   pr.setProperty('ultimaAudiencia', String(n));
-  Sheets.Spreadsheets.Values.append({ values: l.map(filaAud_) }, audId_(), "'Audiencias'!A1:V1", { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' });
+  Sheets.Spreadsheets.Values.append({ values: l.map(filaAud_) }, audId_(), "'Audiencias'!A1:Z1", { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' });
 }
 function seLlamaAud_(a) { return 'Audiencia ' + a.ID + ' · ' + fecha_(a.Fecha).texto + ' ' + a.Hora + (a['Expte.'] ? ' · ' + a['Expte.'] : ''); }
 
@@ -433,6 +435,44 @@ function guardarAud_(ctx, b) {
   return b.id ? null : { dia: a.Fecha };
 }
 
+/** Resultado de una audiencia que ya empezó: lo carga quien fue o quien edita la agenda. Con fecha nueva, deja esa audiencia en la agenda, sin asignar.
+ *  b: { id, antes: { paso, resultado }, paso, resultado, fecha, hora, borrar } */
+function resultadoAud_(ctx, b) {
+  var d = leerAud_(), a = audDe_(d, b.id), antes = b.antes || {}, previo = [a['Qué pasó'], a.Resultado].filter(String).join(': ');
+  var edita = ctx.perfil.secciones.filter(function (s) { return s.seccion === SECCION_AUD; })[0].nivel === 'Ver y editar';
+  if (!edita && a['ID asignado'] !== ctx.persona.ID) throw aviso_('El resultado lo carga quien fue a la audiencia.');
+  if (a['ID asignado'] === NO_VAMOS) throw aviso_('En esa audiencia dice que no vamos. Corregilo primero.');
+  if (a.Fecha + ' ' + a.Hora > Utilities.formatDate(new Date(), TZ_AUD, 'yyyy-MM-dd HH:mm')) throw aviso_('Esa audiencia todavía no empezó.');
+  if (texto_(antes.paso) !== a['Qué pasó'] || texto_(antes.resultado) !== a.Resultado) throw aviso_('Otra persona cambió este resultado mientras lo editabas. Actualizá y volvé a intentar.', { conflicto: true });
+  var vieja = d.lista.filter(function (x) { return a['Nueva audiencia'] && x.ID === a['Nueva audiencia'] && !x.Estado; })[0], propia = vieja && vieja.Correo === DE_AUD + a.ID, lineas = [], otras = [], nueva = null;
+  var paso = b.borrar ? '' : texto_(b.paso), txt = b.borrar ? '' : texto_(b.resultado), f = b.borrar || !texto_(b.fecha) ? null : fecha_(b.fecha), h = texto_(b.hora).match(/^(\d{1,2}):(\d{2})$/);
+  if (!b.borrar && PASO_AUD.indexOf(paso) < 0) throw aviso_('Elegí qué pasó con la audiencia.');
+  if (txt.length > 3000) throw aviso_('El resultado es demasiado largo: hasta 3000 letras.');
+  if (f) {
+    if (!h || +h[1] > 23 || +h[2] > 59) throw aviso_('Completá la hora de la nueva audiencia.');
+    h = hora_(h[1], h[2]);
+    if (f.iso + h <= a.Fecha + a.Hora) throw aviso_('La nueva fecha tiene que ser posterior a esta audiencia.');
+    if (vieja && vieja.Fecha === f.iso && vieja.Hora === h) nueva = vieja;
+    else nueva = d.lista.filter(function (x) { return !x.Estado && x !== a && x.Fecha === f.iso && x.Hora === h && (a['Expte.'] ? x['Expte.'] === a['Expte.'] : norm_(x['Carátula']) === norm_(a['Carátula'])); })[0]; // ya estaba cargada
+    if (!nueva && propia) {
+      lineas.push(['Audiencia cambiada de fecha', seLlamaAud_(vieja), fecha_(vieja.Fecha).texto + ' ' + vieja.Hora, f.texto + ' ' + h]);
+      vieja.Fecha = f.iso; vieja.Hora = h; nueva = vieja; otras.push(vieja);
+    }
+    if (!nueva) {
+      nueva = { Fecha: f.iso, Hora: h, Estado: '', Correo: DE_AUD + a.ID };
+      ['Juzgado', 'Carátula', 'Expte.', 'Objeto', 'Modalidad', 'Despachante', 'Teléfono'].forEach(function (c) { nueva[c] = a[c]; });
+      if (a.Modalidad !== 'Virtual' && !/^(https:|Zoom )/.test(a['Conexión'])) nueva['Conexión'] = a['Conexión']; // la dirección sirve; el enlace suele cambiar
+      nueva.Original = JSON.stringify(EDITA_AUD.reduce(function (o, c) { o[c] = nueva[c] || ''; return o; }, {})); // así el mail de ese día la completa
+      agregarAud_(d, [nueva]); lineas.push(['Audiencia agregada', seLlamaAud_(nueva), '', 'Desde el resultado de ' + a.ID]);
+    }
+  }
+  if (propia && vieja !== nueva) { vieja.Estado = 'Quitada'; otras.push(vieja); lineas.push(['Audiencia quitada', seLlamaAud_(vieja), '', '']); }
+  a['Qué pasó'] = paso; a.Resultado = txt; a['Nueva audiencia'] = nueva ? nueva.ID : '';
+  a['Cargó'] = b.borrar ? '' : (ctx.persona.Alias || ctx.persona.Nombres) + ', ' + Utilities.formatDate(new Date(), TZ_AUD, 'dd/MM/yyyy HH:mm');
+  escribirAud_([a].concat(otras));
+  registrar_(ctx, [['Resultado de audiencia', seLlamaAud_(a), previo, [paso, txt].filter(String).join(': ')]].concat(lineas));
+}
+
 /* ----- Reparto ----- */
 
 /** Cómo está cada persona ese día: Licencia, Remoto o Presencial. */
@@ -585,6 +625,10 @@ function verAudiencias_(ctx, b) {
     audiencias: lista.filter(function (a) { return todas || esPropia_(ctx, a); }).map(function (a) {
       var o = { id: a.ID, asignado: a['ID asignado'], quien: a.Asignado, archivos: archivos_(a.Archivos), revisar: edita ? a['A revisar'].split('\n').filter(String) : [], mia: a['ID asignado'] === ctx.persona.ID };
       EDITA_AUD.forEach(function (c) { o[c] = a[c]; });
+      if (a['Qué pasó']) {
+        var y = a['Nueva audiencia'] && vivas.filter(function (x) { return x.ID === a['Nueva audiencia']; })[0];
+        o.res = { paso: a['Qué pasó'], texto: a.Resultado, cargo: a['Cargó'], fecha: y ? y.Fecha : '', hora: y ? y.Hora : '' };
+      }
       return o;
     }).sort(function (a, b) { return a.Fecha + a.Hora < b.Fecha + b.Hora ? -1 : a.Fecha + a.Hora > b.Fecha + b.Hora ? 1 : 0; }),
     personas: ctx.padron.personas.filter(function (p) { return (edita && vaAAudiencias_(p)) || lista.some(function (a) { return a['ID asignado'] === p.ID; }); }).map(function (p) {

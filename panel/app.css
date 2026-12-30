@@ -334,7 +334,7 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 .fic{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:2px;min-width:30px;height:30px;padding:0 6px;border:0;border-radius:7px;background:none;color:var(--azul);font:inherit;text-decoration:none;cursor:pointer}.fic svg.i{width:18px;height:18px}.fic small{font-size:11.5px;font-weight:700}.fic:hover,.fic:focus-visible{background:var(--line2)}
 .fic.guarda svg,.fic.guarda small{display:none}.fic.guarda::before{margin:0}
 @media(pointer:coarse){.fic{min-width:38px;height:38px}}
-#audC ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px}#audC li span{color:var(--ink2)}#audC .prox{padding:7px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-ink)}#audC .prox span{color:inherit}.lado-c .gris{font-size:13.5px}.lado-c .chico{font-size:12px}
+#audC ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px}#audC li span:not(.pill){color:var(--ink2)}#audC .prox{padding:7px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-ink)}#audC .prox span:not(.pill){color:inherit}.lado-c .gris{font-size:13.5px}.lado-c .chico{font-size:12px}
 .rel-c{display:grid;gap:2px}.rel-c button{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:6px 8px;margin:0 -8px;border:0;border-radius:8px;background:none;text-align:left;font-size:13.5px}.rel-c button:hover{background:var(--line2)}.rel-c b{color:var(--azul)}.rel-c span{color:var(--ink2)}
 @media(min-width:1000px){.cols-c{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px}.lado-c{border-left:1px solid var(--line);padding-left:26px}.lado-c section:first-child{border-top:0;padding-top:0}}
 /* Nuevo registro y ver un registro */
@@ -356,6 +356,9 @@ legend{font-weight:600;font-size:13px;padding:0 5px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* Hoja impresa: solo el contenido, en fondo claro */
+.res-a{margin-top:8px;padding:7px 11px;border-radius:8px;background:var(--bg);font-size:13.5px;overflow-wrap:anywhere}.res-a p{margin:0 0 3px}.res-a .tx,.res-x{white-space:pre-line}.res-a small{color:var(--ink2);font-size:12px}.res-a .ico{vertical-align:middle;margin:-5px 0}
+#audC .res-x{flex:0 0 100%;margin:0 0 5px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.paso-a button{flex:1;height:auto;min-height:44px;padding:5px 6px}
 /* Audiencias, vista compacta. */
 .corte{display:none}
 #compactaA[aria-pressed=true]{background:var(--info-bg);color:var(--info-ink)}

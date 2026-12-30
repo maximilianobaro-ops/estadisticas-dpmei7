@@ -97,7 +97,7 @@ function avisarCon(t, boton, fn) {
 
 /* ===== Servidor ===== */
 /* Mientras se guarda: cartel abajo, línea en movimiento arriba y ruedita en lo que se tocó. Las que ya muestran su propio avance no están en la lista. */
-var GUARDAN = { firmar: 1, enviar: 1, subir: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, cargarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, adjuntarResolucion: 1, quitarResolucion: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1, bibliotecaGuardar: 1, bibliotecaEstado: 1, bibliotecaVerificar: 1, bibliotecaArchivo: 1 };
+var GUARDAN = { firmar: 1, enviar: 1, subir: 1, guardarPersona: 1, guardarPermiso: 1, guardarRol: 1, guardarEquipo: 1, borrarRol: 1, guardarExpediente: 1, cargarExpediente: 1, guardarCambio: 1, guardarDias: 1, agregarFecha: 1, borrarFecha: 1, adjuntarResolucion: 1, quitarResolucion: 1, guardarLicencia: 1, borrarLicencia: 1, audienciasAsignar: 1, audienciasGuardar: 1, audienciasResultado: 1, bibliotecaGuardar: 1, bibliotecaEstado: 1, bibliotecaVerificar: 1, bibliotecaArchivo: 1 };
 var guardandose = 0, relojG, tocado = null;
 document.addEventListener('click', function (e) { tocado = e.target.closest && e.target.closest('button'); }, true);
 document.addEventListener('change', function (e) { tocado = e.target; }, true);
@@ -352,7 +352,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=150"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=151"></iframe>';
   $('cuerpo').firstChild.onload = function () { var d = this.contentDocument; if (d) USOS.forEach(function (t) { d.addEventListener(t, usando, { passive: true, capture: true }); }); };
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
@@ -996,7 +996,7 @@ var audX = null, leidaAudX = 0;
 function pedirAudX() {
   if (Date.now() - leidaAudX < 600000) return; leidaAudX = Date.now();
   pedir('audienciasExptes').then(function (r) {
-    audX = {}; r.filas.forEach(function (f) { var p = partesNro(f[0]), k = p && p.num + '/' + p.anio; if (k) (audX[k] = audX[k] || []).push({ dia: f[1], hora: f[2], mod: f[3], va: f[4], id: f[5], ficha: f[6], archivos: (f[7] || []).map(function (y, i) { return { nombre: y[0], enlace: y[1], n: i }; }) }); });
+    audX = {}; r.filas.forEach(function (f) { var p = partesNro(f[0]), k = p && p.num + '/' + p.anio; if (k) (audX[k] = audX[k] || []).push({ dia: f[1], hora: f[2], mod: f[3], va: f[4], id: f[5], ficha: f[6], archivos: (f[7] || []).map(function (y, i) { return { nombre: y[0], enlace: y[1], n: i }; }), paso: f[8], res: f[9] }); });
     pintarAudX();
   }).catch(function (e) { leidaAudX = 0; if (e.reingresar) return; var z = $('audC'); if (z && !audX) z.innerHTML = '<p class="gris">No se pudieron leer. Volvé a buscarlo.</p>'; });
 }
@@ -1005,7 +1005,7 @@ function pintarAudX() {
   l = (audX[z.dataset.k] || []).slice().sort(function (a, b) { return a.dia + a.hora < b.dia + b.hora ? 1 : -1; });
   var prox = l.filter(function (a) { return a.dia >= datosX.hoy; }).reverse(), ya = l.filter(function (a) { return a.dia < datosX.hoy; });
   z.innerHTML = l.length ? '<ul>' + prox.concat(ya).slice(0, 5).map(function (a) {
-    var fut = a.dia >= datosX.hoy; return '<li' + (fut ? ' class="prox"' : '') + '><b>' + (a.dia === datosX.hoy ? 'Hoy' : cortaX(a.dia)) + (a.hora ? ' ' + esc(a.hora) : '') + '</b> <span class="t-au">' + esc([a.mod, a.va === 'NO' ? 'No se asiste' : a.va ? (fut ? 'Va ' : 'Fue ') + a.va : fut ? 'Sin asignar' : ''].filter(Boolean).join(' · ')) + '</span>' + fichasX(a, fut) + '</li>';
+    var fut = a.dia >= datosX.hoy && !a.paso; return '<li' + (fut ? ' class="prox"' : '') + '><b>' + (a.dia === datosX.hoy ? 'Hoy' : cortaX(a.dia)) + (a.hora ? ' ' + esc(a.hora) : '') + '</b> <span class="t-au">' + esc([a.mod, a.va === 'NO' ? 'No se asiste' : a.va ? (fut ? 'Va ' : 'Fue ') + a.va : fut ? 'Sin asignar' : ''].filter(Boolean).join(' · ')) + '</span>' + fichasX(a, fut) + (a.paso ? '<p class="res-x">' + pasoA(a.paso) + (a.res ? ' ' + esc(a.res) : '') + '</p>' : '') + '</li>';
   }).join('') + '</ul>' + (l.length > 5 ? '<p class="gris chico">Y ' + (l.length - 5) + ' anteriores.</p>' : '') : '<p class="gris">No tiene audiencias cargadas.</p>';
 }
 /** Las fichas de una audiencia: se abren por el servidor, así no hace falta tener permiso en Drive. */
@@ -1929,6 +1929,7 @@ function dibujarAudiencias() {
   $('cuerpo').querySelectorAll('[data-ok]').forEach(function (b) { b.onclick = function () { var a = de(b.dataset.ok), p = datosA.propuesta[a.id].persona; asignar([{ id: a.id, antes: '', persona: p }], hm(a.Hora) + ': va ' + personaA(p).alias); }; });
   $('cuerpo').querySelectorAll('[data-per]').forEach(function (b) { b.onclick = function () { var k = b.dataset.per; filtroA.persona = filtroA.persona === k ? '' : k; dibujarAudiencias(); $('cuerpo').querySelector('[data-per="' + k + '"]').focus(); }; });
   $('cuerpo').querySelectorAll('[data-ed]').forEach(function (b) { b.onclick = function () { fichaA(de(b.dataset.ed)); }; });
+  $('cuerpo').querySelectorAll('[data-res]').forEach(function (b) { b.onclick = function () { ventanaResA(de(b.dataset.res)); }; });
   $('cuerpo').querySelectorAll('[data-copiar]').forEach(function (b) { b.onclick = function () { copiarA(b.dataset.copiar, 'Copiado: ' + b.dataset.copiar); }; });
   if ($('todasA')) $('todasA').onclick = function () { asignar(aceptar.map(function (a) { return { id: a.id, antes: '', persona: datosA.propuesta[a.id].persona }; }), 'Reparto confirmado'); };
   if ($('wspA')) $('wspA').onclick = function () { copiarA(whatsappA(delDia), 'Copiado. Pegalo en WhatsApp.'); };
@@ -1998,10 +1999,43 @@ function listaA(todas) {
     return '<article class="aud' + (hora ? ' con-hora' : '') + (pasada ? ' pasada' : '') + (a.asignado === 'NO' ? ' no' : '') + ' ' + colorA(a.asignado) + '"><div class="hora">' + hm(a.Hora) + '<span class="pill ' + (a.Modalidad === 'Virtual' ? 'info' : a.Modalidad === 'Presencial' ? 'good' : 'warn') + '">' + esc(a.Modalidad) + '</span>' + (a.Juzgado ? '<span class="juz">Jdo. ' + esc(a.Juzgado) + '</span>' : '') + (lugarA(a) ? '<span class="lugar">' + esc(lugarA(a)) + '</span>' : '') + (a['Teléfono'] ? '<span class="lugar">Tel. ' + a['Teléfono'].split(' / ').map(function (t) { return '<span class="tel">' + esc(t) + '</span>'; }).join(' / ') + '</span>' : '') +
       '</div><div class="cuerpo-a"><h3>' + (a['Expte.'] ? '<span class="nro">' + esc(a['Expte.']) + '</span>' : '') + '<span class="car"><span class="tit">' + esc(a['Carátula']) + '</span>' + (a.Despachante ? ' <span class="desp" title="Despachante">(' + esc(a.Despachante) + ')</span>' : '') + (ed ? ' <button type="button" class="ico" data-ed="' + esc(a.id) + '" title="Corregir" aria-label="Corregir la de las ' + hm(a.Hora) + '">✎</button>' : '') + '</span></h3>' +
       (a.Objeto ? '<div class="meta">' + esc(a.Objeto) + '</div>' : '') +
-      '<div class="meta">' + [conexionA(a), fichas].filter(Boolean).join('') + '</div>' +
-      (a['Observación'] ? '<p class="obs">' + esc(a['Observación']) + '</p>' : '') + (a.revisar.length ? '<p class="obs alerta">⚠ ' + a.revisar.map(esc).join('. ') + '</p>' : '') +
+      '<div class="meta">' + [conexionA(a), fichas, pasada && !a.res && a.asignado !== 'NO' && (ed || a.mia) ? '<button type="button" class="btn mini' + (a.mia ? ' pri' : '') + '" data-res="' + esc(a.id) + '" title="Contar qué pasó en la audiencia">Resultado</button>' : ''].filter(Boolean).join('') + '</div>' +
+      (a['Observación'] ? '<p class="obs">' + esc(a['Observación']) + '</p>' : '') + (a.revisar.length ? '<p class="obs alerta">⚠ ' + a.revisar.map(esc).join('. ') + '</p>' : '') + (a.res ? resultadoA(a, ed || a.mia) : '') +
       '</div><div class="quien-a">' + quien + '</div></article>';
   }).join('') + '</div>';
+}
+/** Etiqueta de qué pasó con la audiencia. */
+function pasoA(t) { return '<span class="pill ' + (t === 'Se hizo' ? 'good' : t === 'No se hizo' ? 'crit' : 'warn') + '">' + esc(t) + '</span>'; }
+function resultadoA(a, puede) {
+  var r = a.res;
+  return '<div class="res-a"><p>' + pasoA(r.paso) + (r.texto ? ' <span class="tx">' + esc(r.texto) + '</span>' : '') + (puede ? ' <button type="button" class="ico" data-res="' + esc(a.id) + '" title="Corregir el resultado" aria-label="Corregir el resultado de la de las ' + hm(a.Hora) + '">' + icono('lapiz') + '</button>' : '') + '</p>' +
+    (r.fecha ? '<p><b>Nueva fecha:</b> ' + esc(diaLargo(r.fecha)) + ' ' + r.fecha.split('-').reverse().join('/') + ', ' + hm(r.hora) + '</p>' : '') + '<small>Cargó ' + esc(r.cargo) + '</small></div>';
+}
+/** Lo completa quien fue, muchas veces desde el celular al salir: solo es obligatorio decir qué pasó. */
+function ventanaResA(a) {
+  var r = a.res || { paso: '', texto: '', fecha: '', hora: '' }, paso = r.paso;
+  var f = ventanaM('Resultado de la audiencia', '<p class="gris ancho" style="margin:0">' + esc([a['Expte.'], a['Carátula']].filter(Boolean).join(' · ')) + '</p>' +
+    '<div class="modos paso-a ancho" role="group" aria-label="Qué pasó">' + ['Se hizo', 'Pasó a otra fecha', 'No se hizo'].map(function (t) { return '<button type="button" data-p="' + t + '" aria-pressed="' + (t === paso) + '">' + t + '</button>'; }).join('') + '</div>' +
+    '<label class="c ancho">Resultado <span class="ayuda">(opcional; lo puede leer toda la oficina)</span><textarea name="t" rows="6" maxlength="3000" placeholder="Acuerdo, qué se dispuso, qué hay que hacer">' + esc(r.texto) + '</textarea></label>' +
+    '<label class="c">Nueva fecha <span class="ayuda">(si la hay)</span><input type="date" name="fecha" min="' + a.Fecha + '" value="' + r.fecha + '"></label><label class="c">Hora<input type="time" name="hora" value="' + r.hora + '"></label>' +
+    '<p class="gris chico ancho" style="margin:0">La nueva audiencia queda en la agenda, sin asignar.</p>', 'Guardar', function () {
+      var e = f.elements; if (!paso) return 'Elegí qué pasó con la audiencia.';
+      if (e.fecha.validity.badInput || e.hora.validity.badInput) return 'Revisá la nueva fecha y la hora.';
+      if (e.fecha.value && !e.hora.value) return 'Completá la hora de la nueva audiencia.'; if (e.hora.value && !e.fecha.value) return 'Completá la fecha de la nueva audiencia.';
+      if (e.fecha.value && e.fecha.value + e.hora.value <= a.Fecha + a.Hora) return 'La nueva fecha tiene que ser posterior a esta audiencia.';
+      mandar({ paso: paso, resultado: e.t.value.trim(), fecha: e.fecha.value, hora: e.hora.value }, 'Resultado guardado');
+    });
+  function mandar(d, ok) {
+    var bs = f.querySelectorAll('.pie button'), err = f.querySelector('.err'); bs.forEach(function (b) { b.disabled = true; }); err.hidden = true;
+    mandarA('audienciasResultado', Object.assign({ id: a.id, antes: { paso: r.paso, resultado: r.texto } }, d), ok).then(function () { leidaAudX = 0; cerrarCapa(); })
+      .catch(function (e) { if (e.reingresar) return; err.textContent = e.message; err.hidden = false; bs.forEach(function (b) { b.disabled = false; }); });
+  }
+  f.querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { paso = b.dataset.p; f.querySelectorAll('[data-p]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); f.querySelector('.err').hidden = true; }; });
+  if (a.res) {
+    var q = document.createElement('button'), seguro = false; q.type = 'button'; q.className = 'btn borrar'; q.textContent = 'Borrar resultado';
+    q.onclick = function () { if (!seguro) { seguro = true; q.textContent = 'Confirmar: borrarlo'; return; } mandar({ borrar: true }, 'Resultado borrado'); };
+    f.querySelector('.pie').insertBefore(q, f.querySelector('[data-x]'));
+  }
 }
 function grillaA(sem) {
   var hoy = hoyIso(), dias = [0, 1, 2, 3, 4].map(function (i) { return mas(sem.desde, i); });
