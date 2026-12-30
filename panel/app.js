@@ -351,7 +351,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=147"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=148"></iframe>';
   $('cuerpo').firstChild.onload = function () { var d = this.contentDocument; if (d) USOS.forEach(function (t) { d.addEventListener(t, usando, { passive: true, capture: true }); }); };
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
@@ -979,6 +979,7 @@ function dibujarC() {
   var espera; $('buscarC').oninput = function () { var v = this.value; clearTimeout(espera); espera = setTimeout(function () { x.buscarC = v; x.abiertoC = ''; if ($('listaC')) listaC(); }, 150); };
   $('listaC').onclick = function (e) {
     if (clicComunX(e)) return;
+    var fic = e.target.closest('[data-fic]'); if (fic) { abrirArchivo('abrirFichaAud', fic.dataset.fic, fic.title, 'Ficha', fic); return; }
     var rel = e.target.closest('[data-rel]'); if (rel) { verRecorrido(datosX.grupos[rel.dataset.rel][0]); return; }
     var b = e.target.closest('[data-g]'); if (b) { x.abiertoC = b.dataset.g; listaC(); $('cuerpo').scrollTop = 0; $('listaC').querySelector('h2').focus(); }
     if (e.target.closest('#volverC')) { var k = x.abiertoC, r; x.abiertoC = ''; listaC(); if (r = [].filter.call($('listaC').querySelectorAll('[data-g]'), function (y) { return y.dataset.g === k; })[0]) r.focus(); }
@@ -991,7 +992,7 @@ var audX = null, leidaAudX = 0;
 function pedirAudX() {
   if (Date.now() - leidaAudX < 600000) return; leidaAudX = Date.now();
   pedir('audienciasExptes').then(function (r) {
-    audX = {}; r.filas.forEach(function (f) { var p = partesNro(f[0]), k = p && p.num + '/' + p.anio; if (k) (audX[k] = audX[k] || []).push({ dia: f[1], hora: f[2], mod: f[3], va: f[4] }); });
+    audX = {}; r.filas.forEach(function (f) { var p = partesNro(f[0]), k = p && p.num + '/' + p.anio; if (k) (audX[k] = audX[k] || []).push({ dia: f[1], hora: f[2], mod: f[3], va: f[4], id: f[5], ficha: f[6], archivos: (f[7] || []).map(function (y, i) { return { nombre: y[0], enlace: y[1], n: i }; }) }); });
     pintarAudX();
   }).catch(function (e) { leidaAudX = 0; if (e.reingresar) return; var z = $('audC'); if (z && !audX) z.innerHTML = '<p class="gris">No se pudieron leer. Volvé a buscarlo.</p>'; });
 }
@@ -1000,8 +1001,13 @@ function pintarAudX() {
   l = (audX[z.dataset.k] || []).slice().sort(function (a, b) { return a.dia + a.hora < b.dia + b.hora ? 1 : -1; });
   var prox = l.filter(function (a) { return a.dia >= datosX.hoy; }).reverse(), ya = l.filter(function (a) { return a.dia < datosX.hoy; });
   z.innerHTML = l.length ? '<ul>' + prox.concat(ya).slice(0, 5).map(function (a) {
-    var fut = a.dia >= datosX.hoy; return '<li' + (fut ? ' class="prox"' : '') + '><b>' + (a.dia === datosX.hoy ? 'Hoy' : cortaX(a.dia)) + (a.hora ? ' ' + esc(a.hora) : '') + '</b> <span>' + esc([a.mod, a.va === 'NO' ? 'No se asiste' : a.va ? (fut ? 'Va ' : 'Fue ') + a.va : fut ? 'Sin asignar' : ''].filter(Boolean).join(' · ')) + '</span></li>';
+    var fut = a.dia >= datosX.hoy; return '<li' + (fut ? ' class="prox"' : '') + '><b>' + (a.dia === datosX.hoy ? 'Hoy' : cortaX(a.dia)) + (a.hora ? ' ' + esc(a.hora) : '') + '</b> <span>' + esc([a.mod, a.va === 'NO' ? 'No se asiste' : a.va ? (fut ? 'Va ' : 'Fue ') + a.va : fut ? 'Sin asignar' : ''].filter(Boolean).join(' · ')) + '</span>' + fichasX(a, fut) + '</li>';
   }).join('') + '</ul>' + (l.length > 5 ? '<p class="gris chico">Y ' + (l.length - 5) + ' anteriores.</p>' : '') : '<p class="gris">No tiene audiencias cargadas.</p>';
+}
+/** Las fichas de una audiencia: se abren por el servidor, así no hace falta tener permiso en Drive. */
+function fichasX(a, fut) {
+  var l = rotulosA(a.archivos).map(function (o) { return o.x.enlace ? enlaceA(o.x.enlace, o.t, 'btn mini') : '<button type="button" class="btn mini" data-fic="' + esc(a.id + ':' + o.x.n) + '" title="' + esc(o.x.nombre) + '">' + o.t + '</button>'; }).join('') || (fut && a.ficha === 'Pendiente' ? '<span class="pill crit">Ficha pendiente</span>' : '');
+  return l && '<div class="fic-x">' + l + '</div>';
 }
 function partesX(car) { return norm(car).replace(/\s+s\s*\/.*$/, '').replace(/[^a-z0-9ñ]+/g, ' ').trim(); }
 function relacionadosX(g) {
@@ -1020,7 +1026,7 @@ function ladoC(g) {
   function tarda(n) { return n === 0 ? 'el mismo día' : dias(n); }
   setTimeout(function () { pintarAudX(); pedirAudX(); }, 0);
   return '<section><h3>En números</h3><dl class="num-c"><div><dt>Vistas en el semestre</dt><dd>' + g.length + '</dd></div>' + (sal.length > 1 ? '<div><dt>Suele salir en</dt><dd>' + tarda(med) + '</dd></div>' : '') + (ult ? '<div><dt>Última salida al PJN</dt><dd>' + cortaX(ult.fPjn) + '</dd></div>' : '') + (datosX.enSalir !== null ? '<div><dt>En la oficina, lo habitual</dt><dd>' + tarda(datosX.enSalir) + '</dd></div>' : '') + '</dl></section>' +
-    '<section><h3>Cuándo entró</h3>' + lineaC(g) + '</section>' + (k ? '<section><h3>Audiencias</h3><div id="audC" data-k="' + esc(k) + '"><p class="gris">Buscando…</p></div></section>' : '') +
+    '<section><h3>Cuándo entró</h3>' + lineaC(g) + '</section>' + (k ? '<section><h3 class="con-i">' + icono('audiencias') + 'Audiencias</h3><div id="audC" data-k="' + esc(k) + '"><p class="gris">Buscando…</p></div></section>' : '') +
     (rel.length ? '<section><h3>Relacionados</h3><div class="rel-c">' + rel.slice(0, 6).map(function (r) { return '<button type="button" data-rel="' + esc(r.f.clave) + '"><b>' + (esc(r.f.nro) || 'Sin número') + '</b><span>' + (r.inc ? 'Mismo expediente' : 'Misma carátula') + ' · Jdo. ' + esc(r.f.juz) + '</span></button>'; }).join('') + '</div>' + (rel.length > 6 ? '<p class="gris chico">Y ' + (rel.length - 6) + ' más.</p>' : '') + '</section>' : '');
 }
 /** Todas las vistas sobre el semestre: cada barra va desde que ingresó hasta que salió (o hasta hoy). */
@@ -1957,6 +1963,12 @@ function resumenA(l, n) {
       '<span class="der">' + (ed && n ? '<button type="button" class="btn ok" id="todasA">Confirmar reparto (' + n + ')</button> ' : '') + '<button type="button" class="btn" id="wspA">Copiar para WhatsApp</button>' + (ed ? ' <button type="button" class="btn" id="webA" title="Crea la carpeta, las fichas y la planilla del día en la Web de audiencias">Crear en la web</button>' : '') + '</span></div>' : '');
 }
 function enlaceA(url, t, cl) { return /^https:\/\//.test(url) ? '<a' + (cl ? ' class="' + cl + '"' : '') + ' target="_blank" rel="noopener" href="' + esc(url) + '">' + t + '</a>' : t; }
+/** Los archivos de una audiencia con lo que dice su botón: primero la ficha y después los anexos, en orden. */
+function rotulosA(archivos) {
+  var n = 0;
+  return archivos.map(function (x) { return { x: x, anexo: (x.nombre.match(/anexo\s*\d*(?=\.\w+$|\s*$)/i) || [''])[0].replace(/\s+/g, ' ').toLowerCase() }; }).sort(function (p, q) { return p.anexo.localeCompare(q.anexo, 'es', { numeric: true }); })
+    .map(function (o) { o.t = o.anexo ? 'A' + esc(o.anexo.slice(1)) : ++n > 1 ? 'Ficha ' + n : 'Ver ficha'; return o; });
+}
 /** Dirección del juzgado o indicación escrita: lo que no es un enlace para conectarse. */
 function lugarA(a) { return /^(Zoom \d+$|https:\/\/)/.test(a['Conexión']) ? '' : a['Conexión']; }
 function conexionA(a) {
@@ -1976,8 +1988,7 @@ function listaA(todas) {
       '<div class="va ' + colorA(a.asignado) + '">' + avatarA(a.asignado, a.quien) + selectorA(a) + '</div>') +
       (p ? '<p class="motivo">' + esc(p.motivo) + '</p>' : mal ? '<p class="motivo mal">Atención: ' + esc(a.quien) + ', ' + esc(mal) + '.</p>' : '') :
       '<div class="va ' + colorA(a.asignado) + '">' + avatarA(a.asignado, a.quien) + '<span class="n-va"><b>' + esc(a.mia ? 'Vas vos' : a.asignado ? a.quien : 'Sin asignar') + '</b></span></div>';
-    var orden = a.archivos.map(function (x) { return { x: x, anexo: (x.nombre.match(/anexo\s*\d*(?=\.\w+$|\s*$)/i) || [''])[0].replace(/\s+/g, ' ').toLowerCase() }; }).sort(function (p, q) { return p.anexo.localeCompare(q.anexo, 'es', { numeric: true }); }), sinAnexo = 0;
-    var fichas = orden.map(function (o) { return enlaceA(o.x.enlace, o.anexo ? 'A' + esc(o.anexo.slice(1)) : ++sinAnexo > 1 ? 'Ficha ' + sinAnexo : 'Ver ficha', 'btn mini'); }).join(' ') || (a.Ficha === 'Pendiente' ? '<span class="pill crit">Ficha pendiente</span>' : a.Ficha === 'Hay' ? '<span class="pill">Ficha en el mail</span>' : '');
+    var fichas = rotulosA(a.archivos).map(function (o) { return enlaceA(o.x.enlace, o.t, 'btn mini'); }).join(' ') || (a.Ficha === 'Pendiente' ? '<span class="pill crit">Ficha pendiente</span>' : a.Ficha === 'Hay' ? '<span class="pill">Ficha en el mail</span>' : '');
     return '<article class="aud' + (hora ? ' con-hora' : '') + (pasada ? ' pasada' : '') + (a.asignado === 'NO' ? ' no' : '') + ' ' + colorA(a.asignado) + '"><div class="hora">' + hm(a.Hora) + '<span class="pill ' + (a.Modalidad === 'Virtual' ? 'info' : a.Modalidad === 'Presencial' ? 'good' : 'warn') + '">' + esc(a.Modalidad) + '</span>' + (a.Juzgado ? '<span class="juz">Jdo. ' + esc(a.Juzgado) + '</span>' : '') + (lugarA(a) ? '<span class="lugar">' + esc(lugarA(a)) + '</span>' : '') + (a['Teléfono'] ? '<span class="lugar">Tel. ' + a['Teléfono'].split(' / ').map(function (t) { return '<span class="tel">' + esc(t) + '</span>'; }).join(' / ') + '</span>' : '') +
       '</div><div class="cuerpo-a"><h3>' + (a['Expte.'] ? '<span class="nro">' + esc(a['Expte.']) + '</span>' : '') + '<span class="car"><span class="tit">' + esc(a['Carátula']) + '</span>' + (a.Despachante ? ' <span class="desp" title="Despachante">(' + esc(a.Despachante) + ')</span>' : '') + (ed ? ' <button type="button" class="ico" data-ed="' + esc(a.id) + '" title="Corregir" aria-label="Corregir la de las ' + hm(a.Hora) + '">✎</button>' : '') + '</span></h3>' +
       (a.Objeto ? '<div class="meta">' + esc(a.Objeto) + '</div>' : '') +
@@ -2374,7 +2385,9 @@ function abrirArchivo(accion, id, nombre, titulo, b) {
   if (w) { w.document.title = titulo; w.document.body.textContent = 'Abriendo el archivo…'; }
   b.disabled = true; b.textContent = 'Abriendo…';
   pedir(accion, { id: id }).then(function (d) {
-    bajarArchivo(d, w);
+    if (!d.enlace) bajarArchivo(d, w);
+    else if (w) w.location.replace(d.enlace);
+    else avisarCon('Está guardado en Drive.', 'Abrir', function () { window.open(d.enlace, '_blank', 'noopener'); });
   }).catch(function (e) { if (w) w.close(); if (!e.reingresar) avisar(e.message); }).then(function () { b.disabled = false; b.textContent = t; });
 }
 function cuerpoFalloB(o) {

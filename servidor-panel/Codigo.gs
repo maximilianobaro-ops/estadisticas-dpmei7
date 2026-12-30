@@ -82,6 +82,7 @@ var ACCIONES = {
   registroNuevo: function (ctx) { exigir_(ctx, SECCION_MESA, 'Ver y editar'); return paraCargar_(ctx, ingresosId_()); },
   cargarExpediente: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Ver y editar'); return conCandado_(function () { return cargarExpediente_(ctx, ingresosId_(), b); }); },
   audienciasExptes: function (ctx) { exigir_(ctx, SECCION_MESA, 'Lo propio'); return audienciasExptes_(ctx); },
+  abrirFichaAud: function (ctx, b) { exigir_(ctx, SECCION_MESA, 'Lo propio'); return abrirFichaAud_(b); },
   licencias: function (ctx) { exigir_(ctx, SECCION_LIC, 'Lo propio'); return verLicencias_(ctx); },
   guardarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, guardarLicencia_); },
   borrarLicencia: function (ctx, b) { return editarLicencias_(ctx, b, borrarLicencia_); },
@@ -1317,14 +1318,30 @@ function probarCarga() {
   deshacerExpediente_(ctx, id, { fila: r.fila, id: r.id, valores: r.valores, deshacer: true });
   console.log(todo() === antes ? 'quitada: quedó igual' : 'DISTINTA');
 }
-/** Audiencias con número de expediente, en breve, para la Consulta de Mesa: [número, fecha, hora, modalidad, quién va]. De toda la oficina: todos los empleados pueden ver todos los casos. */
+/** Audiencias con número de expediente, en breve, para la Consulta de Mesa: [número, fecha, hora, modalidad, quién va, ID, estado de la ficha, archivos]. Cada archivo: [nombre, enlace si no está en Drive]. De toda la oficina: todos los empleados pueden ver todos los casos. */
 function audienciasExptes_(ctx) {
   if (!PropertiesService.getScriptProperties().getProperty('audienciasId')) return { filas: [] };
   var porId = {}; ctx.padron.personas.forEach(function (p) { porId[p.ID] = p; });
   return { filas: leerAud_().lista.filter(function (a) { return !a.Estado && /\d+\s*\/\s*\d{2}/.test(a['Expte.']); }).map(function (a) {
     var p = porId[a['ID asignado']];
-    return [a['Expte.'], a.Fecha, a.Hora, a.Modalidad, a['ID asignado'] === NO_VAMOS ? NO_VAMOS : p ? p.Alias || p.Nombres : a.Asignado];
+    return [a['Expte.'], a.Fecha, a.Hora, a.Modalidad, a['ID asignado'] === NO_VAMOS ? NO_VAMOS : p ? p.Alias || p.Nombres : a.Asignado,
+      a.ID, a.Ficha, archivos_(a.Archivos).map(function (x) { return [x.nombre].concat(idDrive_(x.enlace) ? [] : x.enlace); })];
   }) };
+}
+function idDrive_(enlace) { return (String(enlace).match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]{20,})/) || [])[1]; }
+/** b: { id: "A00012:0" (audiencia y número de archivo) }. Entrega la ficha sin pedir permiso en Drive a quien consulta. Solo lee la carpeta de fichas del panel: de otro archivo devuelve el enlace. */
+function abrirFichaAud_(b) {
+  var k = texto_(b.id).split(':'), a = leerAud_().lista.filter(function (x) { return x.ID === k[0] && !x.Estado; })[0], x = a && archivos_(a.Archivos)[+k[1]];
+  if (!x) throw aviso_('Esa ficha ya no está. Tocá Actualizar.');
+  var id = idDrive_(x.enlace), raiz = PropertiesService.getScriptProperties().getProperty('fichasId'), f, dia, blob;
+  if (!id) return { enlace: x.enlace };
+  try {
+    f = DriveApp.getFileById(id); if (f.isTrashed()) throw new Error('en la papelera');
+    dia = f.getParents(); dia = dia.hasNext() && dia.next().getParents();
+    if (!raiz || !dia || !dia.hasNext() || dia.next().getId() !== raiz) return { enlace: x.enlace };
+    blob = f.getBlob();
+  } catch (e) { throw aviso_('No se encontró la ficha en Drive.'); }
+  return { nombre: x.nombre, tipo: tipoBib_(x.nombre) || 'application/octet-stream', datos: Utilities.base64Encode(blob.getBytes()) };
 }
 
 /** Prueba desde el editor, solo en la planilla de prueba: cambia las diez columnas de un registro, las deshace y compara. */
