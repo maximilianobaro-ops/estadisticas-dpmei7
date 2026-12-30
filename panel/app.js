@@ -351,7 +351,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=145"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=146"></iframe>';
   $('cuerpo').firstChild.onload = function () { var d = this.contentDocument; if (d) USOS.forEach(function (t) { d.addEventListener(t, usando, { passive: true, capture: true }); }); };
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
@@ -364,6 +364,14 @@ window.panelDatos = function (id, releer) {
 window.panelCaratulas = function () { return pedir('caratulas', {}); };
 /** Audiencias para la solapa de Estadísticas. */
 window.panelAudiencias = function () { return pedir('audienciasNumeros', {}); };
+window.panelAviso = function (t, boton, fn) { if (boton) avisarCon(t, boton, fn); else avisar(t); };
+/** Mi vista de Estadísticas: sin nada, la lista guardada; con un cambio, lo guarda. Van de a uno, en orden. El marco ya lo mostró: por eso no aparece "Guardando…". */
+var colaV = Promise.resolve();
+window.panelMiVista = function (x) {
+  if (!x) return (perfil && perfil.miVista || []).slice();
+  var p = colaV.then(function () { return pedir('miVista', x); }).then(function (r) { if (perfil) perfil.miVista = r.lista; });
+  colaV = p.catch(function () {}); return p;
+};
 /** Lo que se marca en una sección cambia las otras: las que guardan su propia copia vuelven a leer la planilla al abrirlas. */
 function marcada(p) {
   tocado = null; var aca = actual();

@@ -301,7 +301,7 @@ html,body{overflow-x:hidden}
 
 /* dentro del panel de la Defensoría */
 .en-panel .cab,.en-panel .tab[hidden]{display:none}
-.en-panel .tabs{align-items:center}
+.en-panel .tabs{align-items:center}.en-panel .tab{white-space:nowrap}
 .en-panel .actualizado{order:9;margin:0 0 0 auto;color:var(--ink2);text-align:right}
 .en-panel .actualizado button{border-color:#c3cad6;color:var(--ink)}
 .en-panel .actualizado button:hover{background:var(--line2)}
@@ -319,12 +319,18 @@ html,body{overflow-x:hidden}
 @media print{
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   html,body{overflow:visible}body{background:#fff}
-  .en-panel .tabs,.en-panel .filtros,.chips,.mas,.copiar,.c-pjn,.editar,.firmar,.enviar,.dictamen,.tip,.varias,.multi-l,.nota-firma,.al-final,.pie,.ord{display:none!important}
+  .en-panel .tabs,.en-panel .filtros,.chips,.mas,.copiar,.c-pjn,.editar,.firmar,.enviar,.dictamen,.tip,.varias,.multi-l,.nota-firma,.al-final,.pie,.ord,.alf,.mv-cab .btn,.mv-o{display:none!important}
   .en-panel .cuerpo{padding:0}.card{box-shadow:none;border:1px solid var(--line);break-inside:avoid}.card:has(table.lp){border:0;padding:0;break-inside:auto}.tabla-wrap{overflow:visible}
   #hoja{display:flex;align-items:center;gap:12px;border-bottom:2px solid #c9a227;padding-bottom:8px;margin-bottom:12px}#hoja img{width:42px;height:42px}#hoja div{flex:1}#hoja span,#hoja small,#hoja p{color:var(--ink2);font-size:11.5px;margin:0}#hoja h1{font-size:19px;margin:0}
   thead{display:table-header-group}tr{break-inside:avoid}th{position:static}table.lp th,table.lp td{padding:5px 6px;font-size:11.5px}table.lp td.car{min-width:0;max-width:none;width:45%}
 }
 @media print and (orientation:portrait){.en-panel table.lp th,.en-panel table.lp td{padding:4px 3px;font-size:10px;letter-spacing:0}.en-panel table.lp th{font-size:8.5px}.en-panel table.lp td .pill,.en-panel table.lp .atraso{font-size:9.5px;padding-left:4px;padding-right:4px}.en-panel table.lp td.car{min-width:130px;width:auto}}
+.card:has(>.alf),.kpi:has(>.alf){position:relative}.card:has(>.alf)>h3{padding-right:30px}.kpi:has(>.alf)>.kpi-t{padding-right:14px}
+.alf{position:absolute;top:8px;right:8px;width:28px;height:28px;display:grid;place-items:center;padding:0;border:0;border-radius:7px;background:none;color:var(--ink2);opacity:.6;cursor:pointer}.alf svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.alf:hover,.alf:focus-visible{opacity:1;background:var(--line2)}
+.alf[aria-pressed=true]{opacity:1;color:var(--gold)}.alf[aria-pressed=true] path{fill:currentColor}.kpi .alf{top:4px;right:4px;width:26px;height:26px}.kpi .alf svg{width:14px;height:14px}
+.mv-cab{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 10px;font-size:12.5px;color:var(--ink2)}.mv-cab span{flex:1;min-width:200px}.mv-cab b{color:var(--ink)}.mv-cab .btn[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+@media screen and (max-width:700px){.mv-cab .solo{visibility:hidden}}.mv .card{margin:0!important}.mv .ancha{grid-column:1/-1}.mv-o{display:flex;gap:6px;margin:8px 0}.mv-o .btn{padding:0;width:34px;font-size:12px}.mv-o .btn:disabled{opacity:.35;cursor:default}
+.mv-nada{text-align:center;padding:34px 16px;color:var(--ink2);line-height:1.6}.mv-nada svg{width:22px;height:22px;fill:none;stroke:var(--gold);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 6px}
 .en-audiencias .f-rev,.en-audiencias .pie{display:none}
 </style>
 </head>
@@ -349,6 +355,7 @@ html,body{overflow-x:hidden}
   <button class="tab" data-v="firma" role="tab">Revisión y firma</button>
   <button class="tab" data-v="pendientes" role="tab">Pendientes y vencidos</button>
   <button class="tab" data-v="audiencias" role="tab" hidden>Audiencias</button>
+  <button class="tab" data-v="mia" role="tab" hidden>Mi vista</button>
 </nav>
 
 <div class="filtros">
@@ -400,7 +407,7 @@ var st = { quien:'', p:'mes', desde:null, hasta:null, rev:[], desp:[], eq:'', fu
 var PANELES = {
   despacho: { vistas:{ pendientes:'Expedientes', despacho:'Rendimiento' }, estado:'Sin despacho', estados:['Sin despacho','Falta destino','Observado'] },
   firma: { vistas:{ pendientes:'Expedientes', firma:'Rendimiento' }, estado:'A la firma', estados:['A la firma','Observado','Pase a mesa'] },
-  estadisticas: { vistas:{ resumen:'Resumen', ingresos:'Ingresos', egresos:'Egresos', pendientes:'Pendientes y vencidos', audiencias:'Audiencias' }, estado:'vencidos' }
+  estadisticas: { vistas:{ resumen:'Resumen', ingresos:'Ingresos', egresos:'Egresos', pendientes:'Pendientes y vencidos', audiencias:'Audiencias', mia:'Mi vista' }, estado:'vencidos' }
 };
 var SECC = (/[?&]panel=(\w+)/.exec(location.search)||[])[1], EN = null,
     LISTA = SECC==='despacho' || SECC==='firma'; // listas de trabajo, con vista partida
@@ -606,7 +613,7 @@ function enteros(m){
 function iniciar(datos, refresco){
   if (typeof datos==='string') datos=JSON.parse(datos);
   var prev = refresco ? { desde:$('desde').value, hasta:$('hasta').value, y:window.scrollY } : null;
-  D=datos; D._leido=Date.now();
+  D=datos; D._leido=Date.now(); if(FIJA&&!MIA_VAN) MIA=parent.panelMiVista();
   var b=D.base.split('-'); BASE_MS=Date.UTC(+b[0],+b[1]-1,+b[2]);
   HOY=deIso(D.hoy);
   MIN=1e9; ULT=0; ULTE=0; FIN=0;
@@ -809,9 +816,10 @@ function render(){
   else if (st.vista==='despacho') h=vDespacho(R,P);
   else if (st.vista==='firma') h=vFirma(R,P);
   else if (st.vista==='audiencias') h=vAudiencias(P);
+  else if (st.vista==='mia') h=vMia(R);
   else h=vPendientes(R,P);
   $('cuerpo').innerHTML=h;
-  dibujar(); if(abierta) ubicarMulti();
+  dibujar(); ponerAlfileres(); if(abierta) ubicarMulti();
 }
 
 /* --- Vista partida de Despacho y de Firma y visado: el listado y, angosto, el rendimiento. El divisor se arrastra y el ancho queda guardado en este navegador. --- */
@@ -954,7 +962,7 @@ function traerAud(){
   parent.panelAudiencias().then(function(r){
     AUD=r.filas.map(function(f){ return {dia:deIso(f[0]),hora:f[1],juz:f[2],mod:f[3]||'Sin dato',motivo:f[3]==='Entrevista'?'Entrevista en Defensoría':motivoAud(f[5],f[4]),desp:f[6],quien:f[7],fuero:fueroDe(f[2])}; }).filter(function(a){ return a.dia!=null && a.dia<=HOY; });
     AUD.todas=r.todas;
-  }).catch(function(e){ if(AUD&&AUD.length) return; AUD=[]; AUD.error=e.message; AUD_VENCE=true; }).then(function(){ AUD_PIDE=false; if(st.vista==='audiencias') render(); });
+  }).catch(function(e){ if(AUD&&AUD.length) return; AUD=[]; AUD.error=e.message; AUD_VENCE=true; }).then(function(){ AUD_PIDE=false; if(st.vista==='audiencias'||st.vista==='mia') render(); });
 }
 /* El período se cuenta sobre los días con audiencias, no sobre los ingresos. */
 function periodoAud(){
@@ -1717,7 +1725,7 @@ function tarjetaArmar(I,P,p){
   var x=p+'x', y=p+'y', f=p+'f', med=MEDIR.map(function(m){ return [m.k,m.t]; });
   st[x]=ok(st[x],ARMAR,'desp'); st[y]=st[y]?ok(st[y],ARMAR,''):''; st[f]=ok(st[f],ARMAR_F,'barras'); st.ez=ok(st.ez,med,'egr');
   function lista(id,l,v){ return '<select id="'+id+'">'+l.map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===v?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'; }
-  return '<div class="card" style="margin-top:14px"><h3>Armá tu gráfico</h3><div class="nota">Usa el período y los filtros de arriba. Queda guardado como lo dejes.</div>'+
+  return '<div class="card" style="margin-top:14px"><h3>Armá tu gráfico</h3><div class="nota">Usa el período y los filtros de arriba. Queda guardado como lo dejes.'+(FIJA?' Para tener más de uno, fijalos con el alfiler en Mi vista.':'')+'</div>'+
     '<div class="armar"><label>Ver '+(p==='e'?lista('ez',med,st.ez)+'</label><label>por ':'ingresos por ')+lista(x,ARMAR,st[x])+'</label><label>separados por '+lista(y,[['','nada']].concat(ARMAR),st[y])+'</label><label>en '+lista(f,ARMAR_F,st[f])+'</label></div>'+slot(dibujarArmado,{I:I,P:P,p:p})+'</div>';
 }
 function dibujarArmado(el,a){
@@ -1726,11 +1734,104 @@ function dibujarArmado(el,a){
   var x=st[p+'x'], y=st[p+'y']===x?'':st[p+'y'], f=st[p+'f']==='lineas'&&!enTiempo(x)?'barras':st[p+'f'];
   [].forEach.call(sy.options,function(o){ o.disabled=o.value===x; }); sy.value=y;
   sf.options[1].disabled=!enTiempo(x); sf.options[1].textContent=enTiempo(x)?'líneas':'líneas (por semana o mes)'; sf.value=f;
+  pintarArmado(el,a,m,x,y,f); if(el.closest('#cuerpo')) ponerAlfileres();
+}
+function pintarArmado(el,a,m,x,y,f){
   var d=armarDatos(m?casosDe(a.I,a.P,m):a.I,a.P,x,y,f,m), nx=ARMAR.filter(function(o){ return o[0]===x; })[0][1];
   if(!d.total){ el.innerHTML='<div class="vacio">Sin datos en el período.</div>'; return; }
   if(f==='tabla'){ el.innerHTML=tablaArmada(d,nx,!!y); return; }
   el.innerHTML=(y?'<div class="leyenda">'+d.series.map(function(s){ return '<span><i style="background:'+s.c+'"></i>'+esc(s.n)+'</span>'; }).join('')+'</div>':'')+'<div></div>';
   (f==='lineas'?lineasArmadas:x==='dds'||enTiempo(x)?columnasArmadas:barrasArmadas)(el.lastChild,d,!!y);
+}
+
+/* ===== Mi vista: lo que cada persona fijó con el alfiler, en su orden (solo en Estadísticas del panel) =====
+   La lista queda en el servidor, con el usuario. Cada gráfico se busca por el título que lleva en su solapa: si cambia un título, hay que cambiarlo también acá.
+   GRAFICOS: [clave, solapa, título en la solapa, nombre en Mi vista, a: ancho completo]. Los "k-" son los recuadros con un número. No cambiar las claves: son las que se guardan. */
+var FIJA=SECC==='estadisticas'&&!!EN&&!!parent.panelMiVista, MIA=[], MIA_VAN=0, ORDENANDO=false;
+var ALFILER='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3h7l-1.2 6.2 3.7 3.6V14H6v-1.2l3.7-3.6z"/><path d="M12 14v7"/></svg>';
+var GRAFICOS=[
+  ['k-venc','resumen','Vencidos'],['k-pend','resumen','Pendientes'],['k-sin','resumen','Sin despacho'],['k-firma','resumen','A la firma'],['k-obs','resumen','Observados'],['k-mesa','resumen','Pase a mesa'],
+  ['k-ing','resumen','Ingresos'],['k-des','resumen','Despachados'],['k-fir','resumen','Firmados'],['k-egr','resumen','Egresos PJN'],
+  ['atraso','resumen','¿Nos estamos atrasando?','',1],['dias-atraso','resumen','Atraso de los pendientes'],['mov','resumen','Ingresos y egresos por período','',1],['por-rev','resumen','Pendientes por revisor'],['sin-desp','resumen','Sin despacho por despachante'],
+  ['k-ing-p','ingresos','Ingresos del período'],['k-ing-fam','ingresos','Familia','Ingresos de Familia'],['k-ing-pat','ingresos','Patrimonial','Ingresos patrimoniales'],['k-ing-otr','ingresos','Otros juzgados','Ingresos de otros juzgados'],['k-dnet','ingresos','Cargados en Defensa.net'],
+  ['ing-per','ingresos','Ingresos por período'],['ing-juz','ingresos','Por juzgado','Ingresos por juzgado'],['ing-obj','ingresos','Por objeto','Ingresos por objeto'],['ing-desp','ingresos','Por despachante asignado','Ingresos por despachante asignado'],['ing-dia','ingresos','Ingresos por día'],
+  ['k-egr-p','egresos','Egresos del período'],['k-egr-d','egresos','Egresos por día'],['k-bal','egresos','Balance','Balance de egresos e ingresos'],['k-dem','egresos','Demora total'],['k-pend-e','egresos','Pendientes'],
+  ['egr-per','egresos','Egresos por período','',1],['prod','egresos','Producción por despachante','',1],['rend','egresos','Rendimiento por despachante','',1],['prod-f','egresos','Producción de la firma','',1],['rend-f','egresos','Rendimiento de la firma','',1],['tramos','egresos','Dónde se va el tiempo','',1],
+  ['quien-venc','pendientes','Quién tiene los vencidos','',1],
+  ['k-aud','audiencias','Audiencias'],['k-aud-con','audiencias','Con asistencia','Audiencias con asistencia'],['k-aud-no','audiencias','No fuimos','Audiencias a las que no fuimos'],['k-aud-pre','audiencias','Presenciales','Audiencias presenciales'],['k-aud-vir','audiencias','Virtuales','Audiencias virtuales'],
+  ['aud-quien','audiencias','Quién fue','Quién fue a las audiencias'],['aud-dia','audiencias','Audiencias por día'],['aud-mot','audiencias','Por motivo','Audiencias por motivo'],['aud-juz','audiencias','Por juzgado','Audiencias por juzgado'],['aud-hora','audiencias','Por horario','Audiencias por horario'],['aud-desp','audiencias','Por despachante','Audiencias por despachante']];
+/** Clave de un recuadro o tarjeta de una solapa, o nada si no se puede fijar. */
+function claveGraf(el,v){
+  var k=el.classList.contains('kpi'), h=el.querySelector(k?'.kpi-t':'h3'); if(!h) return '';
+  var t=h.textContent.replace(/^!/,'').trim().replace('Audiencias por semana','Audiencias por día');
+  if(t==='Armá tu gráfico'){ var p=v==='egresos'?'e':'g', x=st[p+'x'], y=st[p+'y']===x?'':st[p+'y']; return ['a',p,p==='e'?st.ez:'',x,y,st[p+'f']==='lineas'&&!enTiempo(x)?'barras':st[p+'f']].join(':'); }
+  var g=GRAFICOS.filter(function(o){ return o[1]===v&&o[2]===t&&(o[0].slice(0,2)==='k-')===k; })[0]; return g?g[0]:'';
+}
+/** Un gráfico armado, desde su clave "a:e:egr:desp::barras". */
+function armadoDe(g){
+  var c=g.split(':'), m=c[1]==='e'?MEDIR.filter(function(o){ return o.k===c[2]; })[0]:null;
+  function nom(k){ var o=ARMAR.filter(function(q){ return q[0]===k; })[0]; return o&&o[1]; }
+  if(c.length!==6||c[1]==='e'&&!m||!nom(c[3])||c[4]&&!nom(c[4])) return null;
+  var t=m?m.t:'ingresos'; return {p:c[1],m:m,x:c[3],y:c[4],f:c[5],n:t.charAt(0).toUpperCase()+t.slice(1)+' por '+nom(c[3])+(c[4]?', separados por '+nom(c[4]):'')};
+}
+function ponerAlfileres(){
+  if(!FIJA) return;
+  $('cuerpo').querySelectorAll('.kpi,.card').forEach(function(el){
+    var g=el.dataset.g||claveGraf(el,st.vista), b=el.querySelector(':scope>.alf'); if(!g) return;
+    if(!b){ b=document.createElement('button'); b.type='button'; b.className='alf'; b.innerHTML=ALFILER; el.appendChild(b); }
+    var on=MIA.indexOf(g)>=0, t=on?'Quitar de Mi vista':'Sumar a Mi vista'; b.dataset.fijar=g; b.setAttribute('aria-pressed',on); b.title=t; b.setAttribute('aria-label',t);
+  });
+}
+/** Aplica el cambio a la vista, lo guarda con el usuario y, si no se pudo, vuelve a lo guardado. */
+function cambiarMia(x){
+  var i=MIA.indexOf(x.g), j=MIA.indexOf(x.con);
+  if(x.op==='poner'){ if(i<0) MIA.splice(x.en==null?MIA.length:x.en,0,x.g); } else if(x.op==='sacar'){ if(i>=0) MIA.splice(i,1); } else if(i>=0&&j>=0){ MIA[i]=x.con; MIA[j]=x.g; }
+  if(st.vista==='mia') render(); else ponerAlfileres();
+  MIA_VAN++; parent.panelMiVista(x).then(function(){ MIA_VAN--; },function(e){ MIA_VAN--; if(e.reingresar) return; MIA=parent.panelMiVista(); if(st.vista==='mia') render(); else ponerAlfileres(); parent.panelAviso(e.message); });
+}
+function fijar(b){
+  var g=b.dataset.fijar, i=MIA.indexOf(g);
+  cambiarMia({op:i<0?'poner':'sacar',g:g});
+  if(i<0) parent.panelAviso('Sumado a Mi vista.'); else parent.panelAviso('Quitado de Mi vista.','Deshacer',function(){ cambiarMia({op:'poner',g:g,en:i}); });
+}
+function mover(b){
+  var g=b.dataset.mover, con=b.dataset.con, s=b.dataset.s; cambiarMia({op:'cambiar',g:g,con:con});
+  var l=[].slice.call(document.querySelectorAll('[data-mover="'+g+'"]')), n=l.filter(function(o){ return o.dataset.s===s&&!o.disabled; })[0]||l.filter(function(o){ return !o.disabled; })[0];
+  if(n){ n.focus({preventScroll:true}); n.closest('.card,.kpi').scrollIntoView({block:'nearest'}); }
+}
+function vMia(R){
+  var kp=[], ca=[], hojas={}, pers={}, otros=[];
+  /* Cada solapa se arma entera, con su propio período, y de ahí se toma lo fijado. */
+  function hoja(v){
+    if(hojas[v]) return hojas[v];
+    var t=document.createElement('template'), P; st.vista=v;
+    try { P=pers[v]=v==='audiencias'?periodoAud():periodo();
+      t.innerHTML=v==='resumen'?vResumen(R,P):v==='ingresos'?vIngresos(R,P):v==='egresos'?vEgresos(R,P):v==='audiencias'?vAudiencias(P):cuadroVencidos(R.filter(function(r){ return r.pend; }));
+      hojas[v]={P:P,el:{},vacio:t.content.querySelector('.cargando')?'Leyendo las audiencias…':v==='audiencias'&&AUD&&AUD.error?'No se pudieron leer las audiencias: '+AUD.error:''};
+      t.content.querySelectorAll('.kpi,.card').forEach(function(e){ var g=claveGraf(e,v); if(g) hojas[v].el[g]=e; });
+    } finally { st.vista='mia'; }
+    return hojas[v];
+  }
+  MIA.forEach(function(g){
+    var o=GRAFICOS.filter(function(q){ return q[0]===g; })[0], a=g.slice(0,2)==='a:'&&armadoDe(g), k=g.slice(0,2)==='k-', e, H, P;
+    if(a){ st.vista=a.p==='e'?'egresos':'ingresos'; P=pers[st.vista]=periodo(); st.vista='mia';
+      ca.push({g:g,ancho:1,h:'<div class="card" data-g="'+esc(g)+'"><h3>'+esc(a.n)+'</h3>'+slot(function(el,z){ pintarArmado(el,z,a.m,a.x,a.y,a.f); },{I:a.m?R:R.filter(function(r){ return en(r.ing,P); }),P:P})+'</div>'}); return; }
+    if(!o) return; // un gráfico que ya no existe
+    H=hoja(o[1]); e=H.el[g];
+    if(e){ if(o[3]) e.querySelector(k?'.kpi-t':'h3').textContent=o[3]; e.dataset.g=g; }
+    (k?kp:ca).push({g:g,ancho:o[4],h:e?e.outerHTML:'<div class="'+(k?'kpi':'card')+'" data-g="'+g+'">'+(k?'<div class="kpi-t">'+esc(o[3]||o[2])+'</div><div class="kpi-n">—</div><div class="kpi-s">':'<h3>'+esc(o[3]||o[2])+'</h3><div class="vacio">')+esc(H.vacio||(g==='quien-venc'?'No hay vencidos con estos filtros.':k?'sin datos en el período':'Sin datos en el período con estos filtros.'))+'</div></div>'});
+  });
+  if(!kp.length&&!ca.length) return '<div class="card mv-nada">'+ALFILER+'Todavía no fijaste nada. Tocá el alfiler de cualquier gráfico o recuadro de las otras solapas y aparece acá.</div>';
+  // Dos angostos seguidos van uno al lado del otro; si queda uno solo, ocupa todo el ancho.
+  for(var i=0;i<ca.length;i++){ if(ca[i].ancho) continue; if(ca[i+1]&&!ca[i+1].ancho) i++; else ca[i].ancho=1; }
+  function pieza(l){ return l.map(function(x,n){
+    function b(s,q,t){ return '<button type="button" class="btn" data-mover="'+esc(x.g)+'" data-s="'+s+'"'+(q?' data-con="'+esc(q.g)+'"':' disabled')+' title="'+t+'" aria-label="'+t+'">'+s+'</button>'; }
+    var h=x.h; if(ORDENANDO){ var o='<div class="mv-o">'+(l===kp?b('◀',l[n-1],'Mover a la izquierda')+b('▶',l[n+1],'Mover a la derecha'):b('▲',l[n-1],'Subir')+b('▼',l[n+1],'Bajar'))+'</div>'; h=l===kp?h.replace(/<\/div>$/,o+'</div>'):h.replace('</h3>','</h3>'+o); }
+    return x.ancho?h.replace('class="card','class="ancha card'):h; }).join(''); }
+  var base=periodo(), P0=pers.resumen||pers.ingresos||base;
+  [['egresos','Egresos'],['audiencias','Audiencias']].forEach(function(v){ var q=pers[v[0]]; if(q&&q.t!==P0.t) otros.push(v[1]+': '+esc(q.t)); });
+  return '<div class="mv-cab"><span'+(otros.length?'':' class="solo"')+'><b>'+esc(P0.t)+'</b>'+(otros.length?' · '+otros.join(' · '):'')+'</span>'+(kp.length>1||ca.length>1?'<button type="button" class="btn" id="mvOrden" aria-pressed="'+ORDENANDO+'">'+(ORDENANDO?'Listo':'Ordenar')+'</button>':'')+'</div>'+
+    '<div class="mv">'+(kp.length?'<div class="kpis">'+pieza(kp)+'</div>':'')+(ca.length?'<div class="grid g2">'+pieza(ca)+'</div>':'')+'</div>';
 }
 function tablaArmada(d,nx,conS){
   var c=conS?d.series:[];
@@ -1836,6 +1937,9 @@ $('salir').addEventListener('click',function(){ if (window.API_URL && sesion() &
 $('btnFiltros').addEventListener('click',function(){ document.querySelector('.filtros').classList.toggle('abiertos'); });
 document.querySelector('.tabs').addEventListener('click',function(e){ var b=e.target.closest('.tab'); if(!b) return; st.vista=b.dataset.v; st.limite=200; if(LISTA&&EN) local(CLAVE_PART,st.vista==='partido'?'1':null); render(); });
 $('cuerpo').addEventListener('click',function(e){
+  var ba=e.target.closest('[data-fijar]'); if(ba){ fijar(ba); return; }
+  var bm=e.target.closest('[data-mover]'); if(bm){ mover(bm); return; }
+  if(e.target.id==='mvOrden'){ ORDENANDO=!ORDENANDO; render(); $('mvOrden').focus({preventScroll:true}); return; }
   var bv=e.target.closest('[data-vistas]'); if(bv){ st.buscar=st.buscar===bv.dataset.vistas?'':bv.dataset.vistas; st.estado=st.buscar?'todos':EN.estado; st.limite=200; render(); return; }
   var bh=e.target.closest('[data-hist]'); if(bh){ var ih=bh.dataset.hist, kh=claveHist(F[ih]); if(HIST[kh]) delete HIST[kh]; else HIST[kh]=1; render(); (document.querySelector('[data-hist="'+ih+'"]')||document.body).focus({preventScroll:true}); return; }
   var bf=e.target.closest('[data-firmar]'); if(bf){ pedirFirma(+bf.dataset.firmar,bf.dataset.marca); return; }
@@ -1845,7 +1949,7 @@ $('cuerpo').addEventListener('click',function(e){
   var bs=e.target.closest('[data-subir],[data-desubir]'); if(bs){ marcarSubido(+(bs.dataset.subir||bs.dataset.desubir),!!bs.dataset.desubir); return; }
   var bx=e.target.closest('[data-editar]'); if(bx){ editar(bx); return; }
   var bc=e.target.closest('[data-copiar]'); if(bc){ copiar(bc); return; }
-  var bq=e.target.closest('[data-quien]'); if(bq){ var qk=bq.dataset.quien, enC=bq.classList.contains('q'); st.quien=st.quien===qk?'':qk; if(st.quien) st.estado='vencidos'; st.limite=200; tip(e,null); render(); if(enC) document.querySelectorAll('.q').forEach(function(b){ if(b.dataset.quien===qk) b.focus({preventScroll:true}); }); return; }
+  var bq=e.target.closest('[data-quien]'); if(bq){ var qk=bq.dataset.quien, enC=bq.classList.contains('q'); st.quien=st.quien===qk?'':qk; if(st.quien) st.estado='vencidos'; if(st.vista==='mia'){ st.vista='pendientes'; enC=0; scrollTo(0,0); } st.limite=200; tip(e,null); render(); if(enC) document.querySelectorAll('.q').forEach(function(b){ if(b.dataset.quien===qk) b.focus({preventScroll:true}); }); return; }
   if(e.target.closest('[data-quienes]')){ QUIEN_TODOS=!QUIEN_TODOS; render(); return; }
   var fr=e.target.closest('[data-rev]');
   if(fr){ var rv=fr.dataset.rev, boton=!!e.target.closest('.nomrev'), hm=!!e.target.closest('.hm'); st[POR]=vistaActual()==='partido'&&solo(rv)?[]:[rv]; st.limite=200; if(vistaActual()!=='partido') st.vista='pendientes'; tip(e,null); render(); scrollTo(0,0);
