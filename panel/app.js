@@ -352,7 +352,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=149"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=150"></iframe>';
   $('cuerpo').firstChild.onload = function () { var d = this.contentDocument; if (d) USOS.forEach(function (t) { d.addEventListener(t, usando, { passive: true, capture: true }); }); };
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
@@ -943,9 +943,11 @@ function pasosX(f) {
   return '<ol class="pasos-x">' + l.map(function (p) { return '<li class="' + p.e + '"><b>' + p.t + (p.f ? ' <span>' + esc(p.f) + '</span>' : '') + '</b>' + (p.s ? '<small>' + esc(p.s) + '</small>' : '') + (p.h ? '<small class="h">' + p.h + '</small>' : '') + '</li>'; }).join('') + '</ol>';
 }
 /** Todas las vistas del expediente, la más nueva arriba. Con más de tres, las anteriores se piden. */
+var NO_EDITA_X = 'Para editar el registro hace falta el permiso «Ver y editar» en Mesa de Entradas.';
 function recorridosX(g) {
+  var si = window.panelPuedeEditar();
   return '<div class="rec">' + (g.length > 1 ? '<b class="rec-t">' + g.length + ' ingresos de ' + esc(g[0].nro) + '</b>' : '') + g.map(function (y, i) {
-    return '<div class="vista-x' + (i >= 3 ? ' mas' : '') + '">' + (g.length > 1 ? '<div class="vista-c"><span class="rec-est">' + estadoX(y) + '</span><span class="gris">Jdo. ' + esc(y.juz) + (y.fVence && y.pjn === null ? ' · Vence ' + cortaX(y.fVence) : '') + '</span></div>' : '') + pasosX(y) + '</div>';
+    return '<div class="vista-x' + (i >= 3 ? ' mas' : '') + '">' + (g.length > 1 ? '<div class="vista-c"><span class="rec-est">' + estadoX(y) + '</span><span class="gris">Jdo. ' + esc(y.juz) + (y.fVence && y.pjn === null ? ' · Vence ' + cortaX(y.fVence) : '') + '</span></div>' : '') + pasosX(y) + '<button type="button" class="edi-c" data-edi="' + y.i + '"' + (si ? '' : ' aria-disabled="true"') + ' title="' + (si ? 'Editar este registro' : NO_EDITA_X) + '" aria-label="Editar el ingreso del ' + cortaX(y.fIng) + '">' + icono('lapiz') + '</button></div>';
   }).join('') + (g.length > 3 ? '<button type="button" class="lnk" data-vistas>Ver los ' + (g.length - 3) + ' anteriores</button>' : '') + '</div>';
 }
 /** Lleva un expediente a la Consulta, con todas sus vistas. */
@@ -980,6 +982,7 @@ function dibujarC() {
   var espera; $('buscarC').oninput = function () { var v = this.value; clearTimeout(espera); espera = setTimeout(function () { x.buscarC = v; x.abiertoC = ''; if ($('listaC')) listaC(); }, 150); };
   $('listaC').onclick = function (e) {
     if (clicComunX(e)) return;
+    var edi = e.target.closest('[data-edi]'); if (edi) { if (edi.getAttribute('aria-disabled')) avisar(NO_EDITA_X); else editarX(datosX.filas.filter(function (y) { return y.i === +edi.dataset.edi; })[0], edi); return; }
     var fic = e.target.closest('[data-fic]'); if (fic) { abrirArchivo('abrirFichaAud', fic.dataset.fic, fic.dataset.arch, 'Ficha', fic); return; }
     var rel = e.target.closest('[data-rel]'); if (rel) { verRecorrido(datosX.grupos[rel.dataset.rel][0]); return; }
     var b = e.target.closest('[data-g]'); if (b) { x.abiertoC = b.dataset.g; listaC(); $('cuerpo').scrollTop = 0; $('listaC').querySelector('h2').focus(); }
@@ -1143,7 +1146,7 @@ var CAMPOS_X = ['Ingreso', 'Juzgado', 'Número', 'Carátula', 'Despacha', 'Vence
 var abriendoX = false;
 function editarX(f, renglon) {
   if (abriendoX) return; abriendoX = true; renglon.classList.add('ab');
-  pedir('expediente', { fila: f.fila, ingreso: f.fIng, juz: f.juz, nro: f.nro }).then(function (d) { if (enExpedientes()) formularioX(d, f); }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { abriendoX = false; renglon.classList.remove('ab'); });
+  pedir('expediente', { fila: f.fila, ingreso: f.fIng, juz: f.juz, nro: f.nro }).then(function (d) { if (enExpedientes()) formularioX(d, m.solapa === 'consulta' ? null : f); }).catch(function (e) { if (!e.reingresar) avisar(e.message); }).then(function () { abriendoX = false; renglon.classList.remove('ab'); });
 }
 /** Despacho: ¿puede editar registros? Lo dice el permiso de Mesa de Entradas. */
 window.panelPuedeEditar = function () { var n = permiso('mesa'); return !!n && n.nivel === 'Ver y editar'; };
