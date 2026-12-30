@@ -12,6 +12,7 @@ var ICONOS = {
   pjn: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>', copiar: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   despacho: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  adjunto: '<path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1l8.2-8.2a3.4 3.4 0 0 1 4.8 4.8l-8.2 8.2a1.7 1.7 0 0 1-2.4-2.4l7.5-7.5"/>',
   audiencias: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
   mesa: '<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 3h4l1-3h5"/>',
   homeoffice: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 20h20"/>',
@@ -351,7 +352,7 @@ function ir() {
 var EN_MARCO = { despacho: 1, firma: 1, estadisticas: 1 }, datosD = {};
 function enMarco(id) {
   $('cuerpo').classList.add('con-marco');
-  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=148"></iframe>';
+  $('cuerpo').innerHTML = '<iframe title="' + esc($('titulo').textContent) + '" src="../index.html?panel=' + id + '&v=149"></iframe>';
   $('cuerpo').firstChild.onload = function () { var d = this.contentDocument; if (d) USOS.forEach(function (t) { d.addEventListener(t, usando, { passive: true, capture: true }); }); };
 }
 /** La usa la página del marco. Quien ve todo recibe los mismos datos en las tres secciones, así que se leen una sola vez. */
@@ -979,7 +980,7 @@ function dibujarC() {
   var espera; $('buscarC').oninput = function () { var v = this.value; clearTimeout(espera); espera = setTimeout(function () { x.buscarC = v; x.abiertoC = ''; if ($('listaC')) listaC(); }, 150); };
   $('listaC').onclick = function (e) {
     if (clicComunX(e)) return;
-    var fic = e.target.closest('[data-fic]'); if (fic) { abrirArchivo('abrirFichaAud', fic.dataset.fic, fic.title, 'Ficha', fic); return; }
+    var fic = e.target.closest('[data-fic]'); if (fic) { abrirArchivo('abrirFichaAud', fic.dataset.fic, fic.dataset.arch, 'Ficha', fic); return; }
     var rel = e.target.closest('[data-rel]'); if (rel) { verRecorrido(datosX.grupos[rel.dataset.rel][0]); return; }
     var b = e.target.closest('[data-g]'); if (b) { x.abiertoC = b.dataset.g; listaC(); $('cuerpo').scrollTop = 0; $('listaC').querySelector('h2').focus(); }
     if (e.target.closest('#volverC')) { var k = x.abiertoC, r; x.abiertoC = ''; listaC(); if (r = [].filter.call($('listaC').querySelectorAll('[data-g]'), function (y) { return y.dataset.g === k; })[0]) r.focus(); }
@@ -1001,12 +1002,14 @@ function pintarAudX() {
   l = (audX[z.dataset.k] || []).slice().sort(function (a, b) { return a.dia + a.hora < b.dia + b.hora ? 1 : -1; });
   var prox = l.filter(function (a) { return a.dia >= datosX.hoy; }).reverse(), ya = l.filter(function (a) { return a.dia < datosX.hoy; });
   z.innerHTML = l.length ? '<ul>' + prox.concat(ya).slice(0, 5).map(function (a) {
-    var fut = a.dia >= datosX.hoy; return '<li' + (fut ? ' class="prox"' : '') + '><b>' + (a.dia === datosX.hoy ? 'Hoy' : cortaX(a.dia)) + (a.hora ? ' ' + esc(a.hora) : '') + '</b> <span>' + esc([a.mod, a.va === 'NO' ? 'No se asiste' : a.va ? (fut ? 'Va ' : 'Fue ') + a.va : fut ? 'Sin asignar' : ''].filter(Boolean).join(' · ')) + '</span>' + fichasX(a, fut) + '</li>';
+    var fut = a.dia >= datosX.hoy; return '<li' + (fut ? ' class="prox"' : '') + '><b>' + (a.dia === datosX.hoy ? 'Hoy' : cortaX(a.dia)) + (a.hora ? ' ' + esc(a.hora) : '') + '</b> <span class="t-au">' + esc([a.mod, a.va === 'NO' ? 'No se asiste' : a.va ? (fut ? 'Va ' : 'Fue ') + a.va : fut ? 'Sin asignar' : ''].filter(Boolean).join(' · ')) + '</span>' + fichasX(a, fut) + '</li>';
   }).join('') + '</ul>' + (l.length > 5 ? '<p class="gris chico">Y ' + (l.length - 5) + ' anteriores.</p>' : '') : '<p class="gris">No tiene audiencias cargadas.</p>';
 }
 /** Las fichas de una audiencia: se abren por el servidor, así no hace falta tener permiso en Drive. */
 function fichasX(a, fut) {
-  var l = rotulosA(a.archivos).map(function (o) { return o.x.enlace ? enlaceA(o.x.enlace, o.t, 'btn mini') : '<button type="button" class="btn mini" data-fic="' + esc(a.id + ':' + o.x.n) + '" title="' + esc(o.x.nombre) + '">' + o.t + '</button>'; }).join('') || (fut && a.ficha === 'Pendiente' ? '<span class="pill crit">Ficha pendiente</span>' : '');
+  var l = rotulosA(a.archivos).map(function (o) {
+    var n = /^Ver/.test(o.t) ? '' : '<small>' + o.t.replace(/\D+/g, '') + '</small>', at = ' class="fic" title="' + o.t + ': ' + esc(o.x.nombre) + '" aria-label="' + o.t + '"', t = icono('adjunto') + n; // el número distingue los anexos
+    return o.x.enlace ? '<a' + at + ' target="_blank" rel="noopener" href="' + esc(/^https:\/\//.test(o.x.enlace) ? o.x.enlace : '#') + '">' + t + '</a>' : '<button type="button"' + at + ' data-fic="' + esc(a.id + ':' + o.x.n) + '" data-arch="' + esc(o.x.nombre) + '">' + t + '</button>'; }).join('') || (fut && a.ficha === 'Pendiente' ? '<span class="pill crit">Ficha pendiente</span>' : '');
   return l && '<div class="fic-x">' + l + '</div>';
 }
 function partesX(car) { return norm(car).replace(/\s+s\s*\/.*$/, '').replace(/[^a-z0-9ñ]+/g, ' ').trim(); }
@@ -2381,14 +2384,14 @@ function bajarArchivo(d, w) {
 /** Abre el fallo completo: el PDF, en otra pestaña; en el celular y con Word, se descarga. La pestaña se abre antes de pedirlo para que el navegador no la bloquee. */
 function abrirArchivoB(id, b) { var f = falloB(id); abrirArchivo('bibliotecaAbrir', id, f.Archivo, f['Título'], b); }
 function abrirArchivo(accion, id, nombre, titulo, b) {
-  var pdf = /\.pdf$/i.test(nombre) && matchMedia('(pointer:fine)').matches, w = pdf ? window.open('', '_blank') : null, t = b.textContent;
+  var pdf = /\.pdf$/i.test(nombre) && matchMedia('(pointer:fine)').matches, w = pdf ? window.open('', '_blank') : null, t = b.innerHTML, solo = b.classList.contains('fic');
   if (w) { w.document.title = titulo; w.document.body.textContent = 'Abriendo el archivo…'; }
-  b.disabled = true; b.textContent = 'Abriendo…';
+  b.disabled = true; if (solo) b.classList.add('guarda'); else b.textContent = 'Abriendo…';
   pedir(accion, { id: id }).then(function (d) {
     if (!d.enlace) bajarArchivo(d, w);
     else if (w) w.location.replace(d.enlace);
     else avisarCon('Está guardado en Drive.', 'Abrir', function () { window.open(d.enlace, '_blank', 'noopener'); });
-  }).catch(function (e) { if (w) w.close(); if (!e.reingresar) avisar(e.message); }).then(function () { b.disabled = false; b.textContent = t; });
+  }).catch(function (e) { if (w) w.close(); if (!e.reingresar) avisar(e.message); }).then(function () { b.disabled = false; if (solo) b.classList.remove('guarda'); else b.innerHTML = t; });
 }
 function cuerpoFalloB(o) {
   var edita = datosB.revisa || o.Estado === 'Propuesto' && o.Propuso === datosB.yo;
